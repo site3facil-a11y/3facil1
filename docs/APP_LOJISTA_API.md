@@ -24,7 +24,6 @@ Authorization: Bearer <token>
     "accessToken": "<jwt>",
     "user": {
       "id": "...",
-      "name": "...",
       "email": "...",
       "role": "lojista",
       "storeId": "store-..."
