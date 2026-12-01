@@ -4,7 +4,7 @@ import { z } from 'zod';
 // HELPERS DE NORMALIZAÇÃO DE LOJAS
 // ==========================================
 
-export type NormalizedStoreType = 'veiculo' | 'imovel' | 'produto' | 'servico' | 'locadora';
+export type NormalizedStoreType = 'veiculo' | 'imovel' | 'produto' | 'servico';
 
 export function normalizeStoreType(rawType?: string | null): NormalizedStoreType {
   const val = (rawType || '').toLowerCase().trim();
@@ -16,9 +16,7 @@ export function normalizeStoreType(rawType?: string | null): NormalizedStoreType
     produto: 'produto',
     produtos: 'produto',
     servico: 'servico',
-    servicos: 'servico',
-    locadora: 'locadora',
-    locadoras: 'locadora'
+    servicos: 'servico'
   };
   return map[val] || 'produto';
 }
@@ -81,7 +79,7 @@ export const registerSchema = z.object({
   name: z.string().trim().min(2, { message: 'Nome da loja deve ter no mínimo 2 caracteres.' }).max(120),
   email: z.string().trim().email({ message: 'E-mail inválido.' }).max(255),
   password: z.string().min(10, { message: 'Senha deve ter no mínimo 10 caracteres.' }).max(128),
-  type: z.enum(['veiculos', 'imoveis', 'produtos', 'servicos', 'veiculo', 'imovel', 'produto', 'servico', 'locadora'], {
+  type: z.enum(['veiculos', 'imoveis', 'produtos', 'servicos', 'veiculo', 'imovel', 'produto', 'servico'], {
     message: 'Tipo de catálogo inválido.'
   }).optional().default('produto'),
   whatsapp: z.string().trim().min(8, { message: 'WhatsApp inválido.' }).max(30),
@@ -106,7 +104,7 @@ export const createStoreSchema = z.object({
   slug: z.string().trim().min(2).max(100).regex(/^[a-z0-9-]+$/, {
     message: 'Slug deve conter apenas letras minúsculas, números e hífens.'
   }),
-  type: z.enum(['veiculo', 'imovel', 'produto', 'servico', 'locadora', 'veiculos', 'imoveis', 'produtos', 'servicos']),
+  type: z.enum(['veiculo', 'imovel', 'produto', 'servico', 'veiculos', 'imoveis', 'produtos', 'servicos']),
   slogan: z.string().trim().max(255).optional().default(''),
   description: z.string().trim().max(2000).optional().default(''),
   themeColor: z.string().trim().max(50).optional().default('#2563eb'),
@@ -150,7 +148,7 @@ export const updateStoreSchema = z.object({
   slug: z.string().trim().min(2).max(100).regex(/^[a-z0-9-]+$/, {
     message: 'Slug deve conter apenas letras minúsculas, números e hífens.'
   }).optional(),
-  type: z.enum(['veiculo', 'imovel', 'produto', 'servico', 'locadora', 'veiculos', 'imoveis', 'produtos', 'servicos']).optional(),
+  type: z.enum(['veiculo', 'imovel', 'produto', 'servico', 'veiculos', 'imoveis', 'produtos', 'servicos']).optional(),
   description: z.string().trim().max(2000).optional(),
   slogan: z.string().trim().max(255).optional(),
   themeColor: z.string().trim().max(50).optional(),
@@ -258,18 +256,62 @@ export const createLeadSchema = z.object({
   clientEmail: z.string().trim().email({ message: 'E-mail inválido.' }).max(255).optional().or(z.literal('')),
   clientMessage: z.string().trim().max(2000).optional().default(''),
   proposalValue: z.number().nonnegative().finite().optional().nullable(),
-  paymentMethod: z.enum(['pix', 'cartao', 'financiamento', 'dinheiro', 'troca', 'outro']).optional().default('outro'),
+  paymentMethod: z.enum([
+    'pix',
+    'cartao',
+    'cartao_credito',
+    'cartao_entrega',
+    'dinheiro',
+    'dinheiro_entrega',
+    'a_vista',
+    'financiamento',
+    'parcelado',
+    'faturamento_pj',
+    'troca',
+    'troca_veiculo',
+    'troca_imovel',
+    'outro'
+  ]).optional().default('outro'),
   tradeDetails: z.string().trim().max(2000).optional(),
   orderType: z.enum(['entrega', 'retirada']).optional(),
   deliveryAddress: z.string().trim().max(300).optional().nullable(),
   quantity: z.number().int().positive().optional().default(1),
-  changeFor: z.number().nonnegative().finite().optional().nullable()
+  changeFor: z.union([z.number().nonnegative().finite(), z.string().trim().max(50)]).optional().nullable()
 }).passthrough();
 
+export const CRM_STATUS_VALUES = [
+  'novo',
+  'em_contato',
+  'em_atendimento',
+  'proposta_enviada',
+  'fechado',
+  'arquivado',
+  'atendido',
+  'perdido',
+  'aprovado',
+  'cancelado'
+] as const;
+
 export const updateLeadStatusSchema = z.object({
-  status: z.enum(['novo', 'em_atendimento', 'fechado', 'perdido', 'aprovado', 'cancelado'], {
+  status: z.enum(CRM_STATUS_VALUES, {
     message: 'Status de lead inválido.'
-  })
+  }),
+  notes: z.string().trim().max(4000).optional()
+}).strict();
+
+export const patchLeadSchema = z.object({
+  status: z.enum(CRM_STATUS_VALUES, {
+    message: 'Status de lead inválido.'
+  }).optional(),
+  notes: z.string().trim().max(4000).optional()
+}).strict().refine((data) => data.status !== undefined || data.notes !== undefined, {
+  message: 'Informe ao menos status ou notes para atualizar o lead.'
+});
+
+export const createLeadMessageSchema = z.object({
+  content: z.string().trim().min(1, { message: 'Mensagem não pode ser vazia.' }).max(4000),
+  channel: z.enum(['app', 'email', 'whatsapp_log', 'nota_interna']).optional().default('app'),
+  subject: z.string().trim().max(200).optional()
 }).strict();
 
 // ==========================================

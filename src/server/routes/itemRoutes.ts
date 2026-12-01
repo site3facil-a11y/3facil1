@@ -13,6 +13,115 @@ import { StoreItem } from '../../types/store.js';
 
 const router = Router();
 
+const ALLOWED_ITEM_TYPES = new Set<SupportedItemType>(['veiculo', 'imovel', 'produto', 'servico']);
+
+/**
+ * GET /api/items
+ * Lista anúncios paginados e filtrados da loja autenticada (ou loja informada por superadmin).
+ */
+router.get('/items', authenticateToken, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const isSuper = req.user?.role === 'superadmin';
+    const userStoreId = req.user?.storeId;
+
+    if (!isSuper && (!userStoreId || req.user?.role !== 'lojista')) {
+      throw AppError.forbidden('Acesso negado aos anúncios.');
+    }
+
+    const requestedStoreId = typeof req.query.storeId === 'string' ? req.query.storeId.trim() : undefined;
+    if (!isSuper && requestedStoreId && requestedStoreId !== userStoreId) {
+      throw AppError.forbidden('Acesso negado: você só pode listar anúncios da sua própria loja.');
+    }
+
+    const effectiveStoreId = isSuper ? requestedStoreId : userStoreId;
+    const rawItemType = typeof req.query.itemType === 'string' ? req.query.itemType.trim() : undefined;
+    const itemType = rawItemType && ALLOWED_ITEM_TYPES.has(rawItemType as SupportedItemType)
+      ? (rawItemType as SupportedItemType)
+      : undefined;
+    const status = typeof req.query.status === 'string' && req.query.status.trim() && req.query.status !== 'todos'
+      ? req.query.status.trim()
+      : undefined;
+    const featured = req.query.featured === 'true' ? true : req.query.featured === 'false' ? false : undefined;
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : undefined;
+    const page = Math.max(1, parseInt(String(req.query.page || '1'), 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(String(req.query.limit || '20'), 10) || 20));
+
+    const pgReady = await isPostgresAvailable();
+    if (pgReady) {
+      const result = await itemRepository.listItems({
+        storeId: effectiveStoreId,
+        itemType,
+        status,
+        featured,
+        q,
+        page,
+        limit,
+      });
+      return res.json({ success: true, ...result });
+    }
+
+    let items = diskStorage.getItems();
+    if (effectiveStoreId) items = items.filter((i) => i.storeId === effectiveStoreId);
+    if (itemType) items = items.filter((i) => i.itemType === itemType);
+    if (status) items = items.filter((i) => i.status === status);
+    if (featured !== undefined) items = items.filter((i) => Boolean(i.featured) === featured);
+    if (q) {
+      const needle = q.toLowerCase();
+      items = items.filter(
+        (i) =>
+          (i.title || '').toLowerCase().includes(needle) ||
+          (i.description || '').toLowerCase().includes(needle)
+      );
+    }
+
+    items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    const total = items.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const paged = items.slice((page - 1) * limit, page * limit);
+
+    return res.json({
+      success: true,
+      items: paged,
+      total,
+      page,
+      limit,
+      totalPages,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+/**
+ * GET /api/items/:id
+ * Detalhe de anúncio com validação estrita de propriedade da loja.
+ */
+router.get('/items/:id', authenticateToken, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+    const isSuper = req.user?.role === 'superadmin';
+    const userStoreId = req.user?.storeId;
+
+    const pgReady = await isPostgresAvailable();
+    const item = pgReady
+      ? await itemRepository.findFullItemById(id).catch(() => null)
+      : diskStorage.getItems().find((i) => i.id === id) || null;
+
+    const fallbackItem = item || diskStorage.getItems().find((i) => i.id === id) || null;
+    if (!fallbackItem) {
+      throw AppError.notFound('Anúncio não encontrado.');
+    }
+
+    if (!isSuper && fallbackItem.storeId !== userStoreId) {
+      throw AppError.forbidden('Acesso negado: este anúncio pertence a outra loja.');
+    }
+
+    return res.json({ success: true, item: fallbackItem });
+  } catch (err) {
+    next(err);
+  }
+});
+
 /**
  * POST /api/items
  * Criação ou edição de item do catálogo.

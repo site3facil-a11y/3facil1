@@ -53,9 +53,11 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('todos');
 
+  const effectiveStoreType = activeStore.type || activeStore.storeType;
+
   // Definição das colunas enxutas (3 a 4 colunas) de acordo com o segmento da loja
   const getColumnsForSegment = (): ColumnConfig[] => {
-    switch (activeStore.storeType) {
+    switch (effectiveStoreType) {
       case 'produto':
         // Loja & Varejo (3 Colunas Enxutas)
         return [
@@ -238,7 +240,7 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
 
     let msg = `Olá, *${lead.clientName}*! Tudo bem? Aqui é da equipe da *${activeStore.name}*.\n\n`;
 
-    if (activeStore.storeType === 'produto') {
+    if (effectiveStoreType === 'produto') {
       if (lead.status === 'novo') {
         msg += `Recebemos seu pedido de *${lead.itemTitle}* e estamos prontos para confirmar os detalhes com você!`;
       } else if (lead.status === 'em_contato') {
@@ -246,13 +248,13 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
       } else {
         msg += `Entrando em contato sobre seu pedido de *${lead.itemTitle}*. Esperamos que tenha gostado!`;
       }
-    } else if (activeStore.storeType === 'veiculo') {
+    } else if (effectiveStoreType === 'veiculo') {
       if (lead.testDriveRequested) {
         msg += `Vimos seu interesse no *${lead.itemTitle}* e o agendamento de Test Drive. Podemos confirmar o melhor horário?`;
       } else {
         msg += `Vimos seu interesse no *${lead.itemTitle}*. Gostaria de saber se tem alguma dúvida ou se deseja simular condições especiais de financiamento?`;
       }
-    } else if (activeStore.storeType === 'imovel') {
+    } else if (effectiveStoreType === 'imovel') {
       if (lead.visitType === 'agendar_visita') {
         msg += `Recebemos seu pedido para agendar visita no imóvel *${lead.itemTitle}*. Gostaria de alinhar o acesso e confirmar a data com você!`;
       } else {
@@ -294,13 +296,13 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
               CRM & Funil de Vendas Especializado
             </span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 capitalize">
-              {activeStore.storeType === 'veiculo' ? 'Revenda de Veículos' :
-               activeStore.storeType === 'imovel' ? 'Imobiliária & Corretores' :
-               activeStore.storeType === 'produto' ? 'Loja & Delivery' : 'Prestador de Serviços'}
+              {effectiveStoreType === 'veiculo' ? 'Revenda de Veículos' :
+               effectiveStoreType === 'imovel' ? 'Imobiliária & Corretores' :
+               effectiveStoreType === 'produto' ? 'Loja & Delivery' : 'Prestador de Serviços'}
             </span>
           </div>
           <h3 className={`text-base font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-            {activeStore.storeType === 'produto' ? 'Gestão de Pedidos e Clientes' : 'Acompanhamento de Leads e Oportunidades'}
+            {effectiveStoreType === 'produto' ? 'Gestão de Pedidos e Clientes' : 'Acompanhamento de Leads e Oportunidades'}
           </h3>
           <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
             Funil otimizado em {columns.length} etapas estratégicas para agilizar o atendimento no WhatsApp.

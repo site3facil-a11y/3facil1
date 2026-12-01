@@ -104,7 +104,7 @@ router.get('/bootstrap', async (req: Request, res: Response) => {
     } else {
       // Fallback em disco
       rawStores = diskStorage.getStores().filter(s => s.isPublished !== false);
-      rawItems = diskStorage.getItems().filter(i => i.status !== 'inativo');
+      rawItems = diskStorage.getItems().filter(i => (i.status as string) !== 'inativo');
       rawSettings = diskStorage.getSettings();
     }
 

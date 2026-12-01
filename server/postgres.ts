@@ -180,6 +180,47 @@ export async function runMigrations(client: any): Promise<void> {
             ON usuarios.password_reset_tokens (LOWER(TRIM(email)));
         `);
       }
+    },
+    {
+      id: '003_crm_notes_and_lead_messages',
+      description: 'Adiciona notes/last_read_at/updated_at nas tabelas de leads e cria usuarios.lead_messages para inbox do app do lojista',
+      up: async (dbClient: any) => {
+        await dbClient.query(`
+          ALTER TABLE autos.propostas ADD COLUMN IF NOT EXISTS notes TEXT DEFAULT '';
+          ALTER TABLE autos.propostas ADD COLUMN IF NOT EXISTS last_read_at TIMESTAMPTZ NULL;
+          ALTER TABLE autos.propostas ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+          ALTER TABLE imoveis.propostas ADD COLUMN IF NOT EXISTS notes TEXT DEFAULT '';
+          ALTER TABLE imoveis.propostas ADD COLUMN IF NOT EXISTS last_read_at TIMESTAMPTZ NULL;
+          ALTER TABLE imoveis.propostas ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+          ALTER TABLE loja.pedidos ADD COLUMN IF NOT EXISTS notes TEXT DEFAULT '';
+          ALTER TABLE loja.pedidos ADD COLUMN IF NOT EXISTS last_read_at TIMESTAMPTZ NULL;
+          ALTER TABLE loja.pedidos ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+          ALTER TABLE servicos.orcamentos ADD COLUMN IF NOT EXISTS notes TEXT DEFAULT '';
+          ALTER TABLE servicos.orcamentos ADD COLUMN IF NOT EXISTS last_read_at TIMESTAMPTZ NULL;
+          ALTER TABLE servicos.orcamentos ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP;
+
+          CREATE TABLE IF NOT EXISTS usuarios.lead_messages (
+            id VARCHAR(100) PRIMARY KEY,
+            lead_id VARCHAR(100) NOT NULL,
+            loja_id VARCHAR(100) NOT NULL REFERENCES usuarios.lojas(id) ON DELETE CASCADE,
+            sender_role VARCHAR(20) NOT NULL,
+            sender_name VARCHAR(150),
+            channel VARCHAR(30) NOT NULL DEFAULT 'app',
+            content TEXT NOT NULL,
+            is_read BOOLEAN NOT NULL DEFAULT FALSE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+          );
+
+          CREATE INDEX IF NOT EXISTS idx_lead_messages_lead_created
+            ON usuarios.lead_messages (lead_id, created_at);
+
+          CREATE INDEX IF NOT EXISTS idx_lead_messages_store_unread
+            ON usuarios.lead_messages (loja_id, is_read);
+        `);
+      }
     }
   ];
 
@@ -319,9 +360,6 @@ export async function initDatabase(force: boolean = false) {
         );
       `);
 
-      // 3. Executar migrações versionadas (incluindo 001_initial_schema_and_column_fixes)
-      await runMigrations(client);
-
       // 3. Criar tabelas no schema autos
       await client.query(`
         CREATE TABLE IF NOT EXISTS autos.estoque (
@@ -366,7 +404,10 @@ export async function initDatabase(force: boolean = false) {
           proposal_value NUMERIC(12, 2),
           payment_method VARCHAR(50) DEFAULT 'outro',
           trade_details TEXT,
-          status VARCHAR(20) NOT NULL DEFAULT 'novo',
+          status VARCHAR(30) NOT NULL DEFAULT 'novo',
+          notes TEXT DEFAULT '',
+          last_read_at TIMESTAMPTZ NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
           created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
       `);
@@ -418,7 +459,10 @@ export async function initDatabase(force: boolean = false) {
           proposal_value NUMERIC(12, 2),
           payment_method VARCHAR(50) DEFAULT 'outro',
           trade_details TEXT,
-          status VARCHAR(20) NOT NULL DEFAULT 'novo',
+          status VARCHAR(30) NOT NULL DEFAULT 'novo',
+          notes TEXT DEFAULT '',
+          last_read_at TIMESTAMPTZ NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
           created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
       `);
@@ -464,7 +508,10 @@ export async function initDatabase(force: boolean = false) {
           delivery_address TEXT,
           quantity INTEGER DEFAULT 1,
           change_for VARCHAR(50),
-          status VARCHAR(20) NOT NULL DEFAULT 'novo',
+          status VARCHAR(30) NOT NULL DEFAULT 'novo',
+          notes TEXT DEFAULT '',
+          last_read_at TIMESTAMPTZ NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
           created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
 
@@ -510,10 +557,16 @@ export async function initDatabase(force: boolean = false) {
           proposal_value NUMERIC(12, 2),
           payment_method VARCHAR(50) DEFAULT 'outro',
           trade_details TEXT,
-          status VARCHAR(20) NOT NULL DEFAULT 'novo',
+          status VARCHAR(30) NOT NULL DEFAULT 'novo',
+          notes TEXT DEFAULT '',
+          last_read_at TIMESTAMPTZ NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
           created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
       `);
+
+      // Executar migrações versionadas após criação de todas as tabelas base
+      await runMigrations(client);
 
       // 7. Garantir configurações padrão da plataforma
       await client.query(`

@@ -1288,3 +1288,49 @@ export async function sendPasswordResetEmail(
     html: htmlContent,
   }, 'password_reset');
 }
+
+// Envio de resposta direta do Lojista para o Cliente (App Lojista / CRM)
+export async function sendLeadReplyEmail(
+  store: StoreProfile,
+  lead: ProposalLead,
+  messageContent: string,
+  customSubject?: string
+): Promise<{ success: boolean; message: string; simulated?: boolean; queueId?: string }> {
+  const recipientEmail = (lead.clientEmail || '').trim();
+  if (!recipientEmail || !recipientEmail.includes('@')) {
+    return { success: false, message: 'Cliente sem e-mail válido cadastrado.' };
+  }
+
+  const safeSubject = (customSubject && customSubject.trim())
+    ? customSubject.trim()
+    : `Re: ${lead.itemTitle} — ${store.name}`;
+
+  const cleanContent = messageContent.trim();
+  const escapedHtml = cleanContent
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\n/g, '<br />');
+
+  const htmlContent = `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #0b1120; color: #e2e8f0; padding: 24px; border-radius: 16px; max-width: 560px; margin: 0 auto; border: 1px solid #334155;">
+      <h2 style="color: #60a5fa; margin-top: 0; font-size: 20px;">Resposta de ${store.name}</h2>
+      <p style="font-size: 14px; color: #cbd5e1;">Olá, <strong>${lead.clientName}</strong>! Sobre seu interesse em <strong>${lead.itemTitle}</strong>:</p>
+      <div style="background-color: #0f172a; border-radius: 12px; padding: 18px 20px; margin: 18px 0; border: 1px solid #334155; font-size: 14px; line-height: 1.6; color: #f8fafc;">
+        ${escapedHtml}
+      </div>
+      <p style="color: #94a3b8; font-size: 12px; margin-bottom: 0;">
+        Atenciosamente,<br />
+        <strong>${store.name}</strong>${store.whatsapp ? ` • WhatsApp: ${store.whatsapp}` : ''}
+      </p>
+    </div>
+  `;
+
+  return sendWithRetry({
+    to: recipientEmail,
+    replyTo: store.ownerEmail || store.email || undefined,
+    subject: safeSubject,
+    text: `Olá ${lead.clientName},\n\nSobre ${lead.itemTitle}:\n\n${cleanContent}\n\nAtenciosamente,\n${store.name}`,
+    html: htmlContent,
+  }, 'lead_reply');
+}

@@ -138,21 +138,18 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     minBedrooms: 0,
     vehicleTransmission: '',
     vehicleFuel: '',
-    rentalMileage: '',
     onlyInStock: false,
     onlyFeatured: false,
   };
 
   const [filters, setFilters] = useState<FilterState>(initialFilters);
 
-  // Categorias únicas presentes nos itens atuais (Produtos, Serviços, Locadoras)
+  // Categorias únicas presentes nos itens atuais (Produtos e Serviços)
   const categories = useMemo(() => {
     const set = new Set<string>();
     currentStoreItems.forEach((item) => {
       if (item.itemType === 'produto' || item.itemType === 'servico') {
         if (item.category) set.add(item.category);
-      } else if (item.itemType === 'locadora') {
-        if (item.rentalCategory) set.add(item.rentalCategory);
       }
     });
     return Array.from(set);
@@ -162,7 +159,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   const filteredItems = useMemo(() => {
     return currentStoreItems.filter((item) => {
       // 0. Status: Apenas itens ativos / disponíveis na vitrine pública
-      if (item.status === 'inativo' || item.status === 'pausado') {
+      if ((item.status as string) === 'inativo' || item.status === 'pausado') {
         return false;
       }
 
@@ -173,10 +170,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
         const matchDesc = item.description.toLowerCase().includes(q);
         let matchSpecial = false;
 
-        if (item.itemType === 'locadora') {
-          matchSpecial = (item.rentalCategory || '').toLowerCase().includes(q) ||
-            (item.includedServices || []).some((s) => s.toLowerCase().includes(q));
-        } else if (item.itemType === 'veiculo') {
+        if (item.itemType === 'veiculo') {
           matchSpecial = `${item.brand} ${item.model} ${item.version || ''}`.toLowerCase().includes(q) ||
             (item.accessories || []).some((a) => a.toLowerCase().includes(q));
         } else if (item.itemType === 'imovel') {
@@ -204,18 +198,6 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       if (filters.category) {
         if (item.itemType === 'produto' || item.itemType === 'servico') {
           if (item.category !== filters.category) return false;
-        } else if (item.itemType === 'locadora') {
-          if (item.rentalCategory !== filters.category) return false;
-        }
-      }
-
-      // 4. Locadora
-      if (item.itemType === 'locadora') {
-        if (filters.vehicleTransmission && item.transmission !== filters.vehicleTransmission) {
-          return false;
-        }
-        if (filters.rentalMileage && item.mileagePolicy !== filters.rentalMileage) {
-          return false;
         }
       }
 

@@ -12,6 +12,60 @@ export const ITEM_TABLES = {
 
 export type SupportedItemType = keyof typeof ITEM_TABLES;
 
+export interface ListItemsFilters {
+  storeId?: string;
+  itemType?: SupportedItemType;
+  status?: string;
+  featured?: boolean;
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface PaginatedItemsResult {
+  items: StoreItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+function parseJsonField<T>(val: any, fallback: T): T {
+  if (val === undefined || val === null) return fallback;
+  if (typeof val === 'string') {
+    try {
+      return JSON.parse(val) as T;
+    } catch {
+      return fallback;
+    }
+  }
+  return val as T;
+}
+
+function mapRowToStoreItem(row: any, inferredType?: SupportedItemType): StoreItem {
+  const extras = parseJsonField<Record<string, any>>(row.dados_extras, {});
+  const fotos = parseJsonField<string[]>(row.fotos, extras.images || []);
+  const type = (inferredType || row.tipo || row.itemType || extras.itemType || 'produto') as SupportedItemType;
+
+  return {
+    ...extras,
+    id: row.id,
+    storeId: row.storeId || row.loja_id,
+    title: row.titulo ?? extras.title ?? '',
+    itemType: type,
+    price: row.preco !== undefined && row.preco !== null ? Number(row.preco) : Number(extras.price || 0),
+    promotionalPrice:
+      row.preco_promocional !== undefined && row.preco_promocional !== null
+        ? Number(row.preco_promocional)
+        : extras.promotionalPrice,
+    description: row.descricao ?? extras.description ?? '',
+    images: Array.isArray(fotos) ? fotos : [],
+    featured: row.destaque !== undefined ? Boolean(row.destaque) : Boolean(extras.featured),
+    status: row.status ?? extras.status ?? 'disponivel',
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : extras.createdAt || new Date().toISOString(),
+  } as StoreItem;
+}
+
 export const itemRepository = {
   /**
    * Localiza em qual tabela e loja o item está cadastrado
@@ -48,6 +102,116 @@ export const itemRepository = {
         }
       }
       return null;
+    } finally {
+      client.release();
+    }
+  },
+
+  /**
+   * Busca item completo normalizado pelo ID
+   */
+  async findFullItemById(id: string, specificType?: SupportedItemType): Promise<StoreItem | null> {
+    const client = await pool.connect();
+    try {
+      if (specificType && ITEM_TABLES[specificType]) {
+        const table = ITEM_TABLES[specificType];
+        const res = await client.query(
+          `SELECT id, loja_id, titulo, tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM ${table} WHERE id = $1`,
+          [id]
+        );
+        if (res.rows.length === 0) return null;
+        return mapRowToStoreItem(res.rows[0], specificType);
+      }
+
+      const res = await client.query(`
+        SELECT id, loja_id, titulo, 'veiculo' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM autos.estoque WHERE id = $1
+        UNION ALL
+        SELECT id, loja_id, titulo, 'imovel' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM imoveis.catalogo WHERE id = $1
+        UNION ALL
+        SELECT id, loja_id, titulo, 'produto' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM loja.produtos WHERE id = $1
+        UNION ALL
+        SELECT id, loja_id, titulo, 'servico' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM servicos.catalogo WHERE id = $1
+        LIMIT 1
+      `, [id]);
+
+      if (res.rows.length === 0) return null;
+      return mapRowToStoreItem(res.rows[0]);
+    } finally {
+      client.release();
+    }
+  },
+
+  /**
+   * Lista itens paginados e filtrados com queries 100% parametrizadas
+   */
+  async listItems(filters: ListItemsFilters): Promise<PaginatedItemsResult> {
+    const page = Math.max(1, Number(filters.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(filters.limit) || 20));
+    const offset = (page - 1) * limit;
+
+    const params: any[] = [];
+    const conditions: string[] = [];
+
+    if (filters.storeId) {
+      params.push(filters.storeId);
+      conditions.push(`loja_id = $${params.length}`);
+    }
+    if (filters.status) {
+      params.push(filters.status);
+      conditions.push(`status = $${params.length}`);
+    }
+    if (filters.featured !== undefined) {
+      params.push(filters.featured);
+      conditions.push(`destaque = $${params.length}`);
+    }
+    if (filters.q && filters.q.trim()) {
+      params.push(`%${filters.q.trim()}%`);
+      const idx = params.length;
+      conditions.push(`(titulo ILIKE $${idx} OR COALESCE(descricao, '') ILIKE $${idx})`);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    let sourceSql: string;
+    if (filters.itemType && ITEM_TABLES[filters.itemType]) {
+      const table = ITEM_TABLES[filters.itemType];
+      sourceSql = `SELECT id, loja_id, titulo, '${filters.itemType}' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM ${table}`;
+    } else {
+      sourceSql = `
+        SELECT id, loja_id, titulo, 'veiculo' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM autos.estoque
+        UNION ALL
+        SELECT id, loja_id, titulo, 'imovel' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM imoveis.catalogo
+        UNION ALL
+        SELECT id, loja_id, titulo, 'produto' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM loja.produtos
+        UNION ALL
+        SELECT id, loja_id, titulo, 'servico' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM servicos.catalogo
+      `;
+    }
+
+    const client = await pool.connect();
+    try {
+      const countRes = await client.query(
+        `SELECT COUNT(*)::int as total FROM (${sourceSql}) as all_items ${whereClause}`,
+        params
+      );
+      const total = Number(countRes.rows[0]?.total || 0);
+
+      const listParams = [...params, limit, offset];
+      const limitIdx = params.length + 1;
+      const offsetIdx = params.length + 2;
+
+      const rowsRes = await client.query(
+        `SELECT * FROM (${sourceSql}) as all_items ${whereClause} ORDER BY created_at DESC LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+        listParams
+      );
+
+      return {
+        items: rowsRes.rows.map((r: any) => mapRowToStoreItem(r)),
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit))
+      };
     } finally {
       client.release();
     }

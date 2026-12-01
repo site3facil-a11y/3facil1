@@ -101,7 +101,7 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
 
   describe('Componente StoreCreatorModal - Exibição, Scroll e Foco de Erro', () => {
     const fillValidForm = () => {
-      fireEvent.change(screen.getByPlaceholderText(/RentPro Locadora/i), {
+      fireEvent.change(screen.getByPlaceholderText(/Elite Motors/i), {
         target: { value: 'Auto Peças Modelo' }
       });
       fireEvent.change(screen.getByPlaceholderText(/11987654321/i), {
@@ -296,7 +296,7 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
       const { unmount } = render(<StoreCreatorModal isOpen={true} onClose={onCloseMock} />);
 
       fireEvent.click(screen.getByText('Prestador de Serviços'));
-      fireEvent.change(screen.getByPlaceholderText(/RentPro Locadora/i), {
+      fireEvent.change(screen.getByPlaceholderText(/Elite Motors/i), {
         target: { value: 'Prestação Ágil' }
       });
       fireEvent.change(screen.getByPlaceholderText(/11987654321/i), {
@@ -345,7 +345,7 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
       render(<StoreCreatorModal isOpen={true} onClose={onCloseMock} />);
 
       fireEvent.click(screen.getByText('Prestador de Serviços'));
-      fireEvent.change(screen.getByPlaceholderText(/RentPro Locadora/i), {
+      fireEvent.change(screen.getByPlaceholderText(/Elite Motors/i), {
         target: { value: 'Serviços & Manutenção Ótima' }
       });
       fireEvent.change(screen.getByPlaceholderText(/11987654321/i), {
@@ -389,7 +389,7 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
 
       render(<StoreCreatorModal isOpen={true} onClose={onCloseMock} initialType="produto" />);
 
-      fireEvent.change(screen.getByPlaceholderText(/RentPro Locadora/i), {
+      fireEvent.change(screen.getByPlaceholderText(/Elite Motors/i), {
         target: { value: 'Eletrônicos Express' }
       });
       fireEvent.change(screen.getByPlaceholderText(/11987654321/i), {

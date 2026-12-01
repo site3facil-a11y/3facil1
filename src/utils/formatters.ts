@@ -55,8 +55,6 @@ export const getDefaultImageForItem = (type?: string): string => {
       return '/uploads/demo/photo-1526738549149-8e07eca6c147.jpg';
     case 'servico':
       return '/uploads/demo/photo-1507003211169-0a1dd7228f2d.jpg';
-    case 'locadora':
-      return '/uploads/demo/photo-1549399542-7e3f8b79c341.jpg';
     case 'imovel':
     default:
       return '/uploads/demo/photo-1560518883-ce09059eeffa.jpg';
@@ -181,12 +179,9 @@ export const generateProposalPlainText = (
   const isService = proposal.itemType === 'servico';
   const isVehicle = proposal.itemType === 'veiculo';
   const isRealEstate = proposal.itemType === 'imovel';
-  const isRental = (proposal.itemType as string) === 'locadora';
 
   const docTitle = isProduct || isService
     ? 'PEDIDO DE COMPRA'
-    : isRental
-    ? 'SOLICITAÇÃO DE RESERVA / LOCAÇÃO'
     : isVehicle
     ? 'PROPOSTA DE COMPRA DE VEÍCULO'
     : isRealEstate
@@ -222,12 +217,6 @@ LOCAL DE ATENDIMENTO:
 -----------------------------------------------------
 Local Desejado: ${locLabel}
 `;
-  } else if (isRental) {
-    orderSpecificSection = `
-PERÍODO DA LOCAÇÃO / RESERVA:
------------------------------------------------------
-Diárias Solicitadas: ${proposal.rentalDays || 1} diária(s)
-${proposal.pickupDate ? `Data de Retirada: ${proposal.pickupDate}\n` : ''}${proposal.returnDate ? `Data de Devolução: ${proposal.returnDate}\n` : ''}`;
   }
 
   return `=====================================================
@@ -336,7 +325,6 @@ export const generateProposalWhatsAppLink = (
 
   const isVehicle = proposal.itemType === 'veiculo';
   const isRealEstate = proposal.itemType === 'imovel';
-  const isRental = (proposal.itemType as string) === 'locadora';
 
   if (isVehicle) {
     let msg = `🚗 *PROPOSTA DE VEÍCULO* 🚗\n\n` +
@@ -417,25 +405,6 @@ export const generateProposalWhatsAppLink = (
       `*Item / Serviço:* ${proposal.itemTitle}\n` +
       `*Valor:* *${totalVal}*\n` +
       `*Local de Atendimento:* ${locLabel}\n` +
-      `*Forma de Pagamento:* ${formattedPayment}\n`;
-
-    if (proposal.clientMessage) {
-      msg += `\n*Observações:* ${proposal.clientMessage}`;
-    }
-
-    return `https://wa.me/${finalPhone}?text=${encodeURIComponent(msg)}`;
-  }
-
-  if (isRental) {
-    let msg = `📅 *SOLICITAÇÃO DE RESERVA / LOCAÇÃO* 📅\n\n` +
-      `*Locadora:* ${store.name}\n` +
-      `*Cliente:* ${proposal.clientName} (${proposal.clientPhone})\n` +
-      `*E-mail:* ${proposal.clientEmail}\n\n` +
-      `*Item / Veículo:* ${proposal.itemTitle}\n` +
-      `*Diárias:* ${proposal.rentalDays || 1} diária(s)\n` +
-      (proposal.pickupDate ? `*Data Retirada:* ${proposal.pickupDate}\n` : '') +
-      (proposal.returnDate ? `*Data Devolução:* ${proposal.returnDate}\n` : '') +
-      (proposal.proposalValue ? `*Valor Total Estimado:* *${formatCurrency(proposal.proposalValue)}*\n` : '') +
       `*Forma de Pagamento:* ${formattedPayment}\n`;
 
     if (proposal.clientMessage) {

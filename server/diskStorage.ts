@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { INITIAL_STORES, INITIAL_ITEMS, INITIAL_LEADS, DEFAULT_PLATFORM_SETTINGS } from '../src/data/demoStores.js';
-import { StoreProfile, StoreItem, ProposalLead, SaaSPlatformSettings } from '../src/types/store.js';
+import { StoreProfile, StoreItem, ProposalLead, LeadMessage, SaaSPlatformSettings } from '../src/types/store.js';
 
 // Diretório de armazenamento persistente em disco (tolerante a reinicializações de PM2 e quedas de banco)
 const DATA_DIR = path.join(process.cwd(), 'database_storage');
@@ -10,6 +10,7 @@ const DATA_DIR = path.join(process.cwd(), 'database_storage');
 const STORES_FILE = path.join(DATA_DIR, 'stores.json');
 const ITEMS_FILE = path.join(DATA_DIR, 'items.json');
 const LEADS_FILE = path.join(DATA_DIR, 'leads.json');
+const LEAD_MESSAGES_FILE = path.join(DATA_DIR, 'lead_messages.json');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const RESETS_FILE = path.join(DATA_DIR, 'password_resets.json');
 const CONTAS_FILE = path.join(DATA_DIR, 'contas.json');
@@ -150,6 +151,8 @@ export const diskStorage = {
     this.saveItems(items);
     const leads = this.getLeads().filter((l) => l.storeId !== storeId);
     this.saveLeads(leads);
+    const messages = this.getLeadMessages().filter((m) => m.storeId !== storeId);
+    this.saveLeadMessages(messages);
 
     return filtered;
   },
@@ -216,8 +219,25 @@ export const diskStorage = {
   },
 
   updateLeadStatus(leadId: string, status: ProposalLead['status']): ProposalLead[] {
+    return this.updateLead(leadId, { status });
+  },
+
+  updateLead(
+    leadId: string,
+    updates: { status?: ProposalLead['status']; notes?: string; lastReadAt?: string }
+  ): ProposalLead[] {
     const leads = this.getLeads();
-    const updated = leads.map((l) => (l.id === leadId ? { ...l, status } : l));
+    const nowIso = new Date().toISOString();
+    const updated = leads.map((l) => {
+      if (l.id !== leadId) return l;
+      return {
+        ...l,
+        ...(updates.status !== undefined ? { status: updates.status } : {}),
+        ...(updates.notes !== undefined ? { notes: updates.notes } : {}),
+        ...(updates.lastReadAt !== undefined ? { lastReadAt: updates.lastReadAt } : {}),
+        updatedAt: nowIso,
+      };
+    });
     this.saveLeads(updated);
     return updated;
   },
@@ -226,7 +246,55 @@ export const diskStorage = {
     const leads = this.getLeads();
     const filtered = leads.filter((l) => l.id !== leadId);
     this.saveLeads(filtered);
+    const messages = this.getLeadMessages().filter((m) => m.leadId !== leadId);
+    this.saveLeadMessages(messages);
     return filtered;
+  },
+
+  // Mensagens de Leads (Inbox / Atendimento do Lojista)
+  getLeadMessages(leadId?: string): LeadMessage[] {
+    const msgs = readJsonFile<LeadMessage[]>(LEAD_MESSAGES_FILE, []);
+    if (!fs.existsSync(LEAD_MESSAGES_FILE)) {
+      writeJsonFile(LEAD_MESSAGES_FILE, msgs);
+    }
+    if (leadId) {
+      return msgs
+        .filter((m) => m.leadId === leadId)
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+    }
+    return msgs;
+  },
+
+  getMessagesByStore(storeId: string): LeadMessage[] {
+    return this.getLeadMessages().filter((m) => m.storeId === storeId);
+  },
+
+  saveLeadMessages(messages: LeadMessage[]): boolean {
+    return writeJsonFile(LEAD_MESSAGES_FILE, messages);
+  },
+
+  saveLeadMessage(message: LeadMessage): LeadMessage {
+    const msgs = this.getLeadMessages();
+    msgs.push(message);
+    this.saveLeadMessages(msgs);
+    return message;
+  },
+
+  markLeadMessagesRead(leadId: string, storeId?: string): number {
+    const msgs = this.getLeadMessages();
+    let updatedCount = 0;
+    const next = msgs.map((m) => {
+      if (m.leadId === leadId && (!storeId || m.storeId === storeId) && m.senderRole === 'cliente' && !m.isRead) {
+        updatedCount += 1;
+        return { ...m, isRead: true };
+      }
+      return m;
+    });
+    if (updatedCount > 0) {
+      this.saveLeadMessages(next);
+    }
+    this.updateLead(leadId, { lastReadAt: new Date().toISOString() });
+    return updatedCount;
   },
 
   // Configurações do SaaS Master

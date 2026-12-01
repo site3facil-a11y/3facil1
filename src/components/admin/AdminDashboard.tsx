@@ -213,7 +213,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const isImovel = activeStore.type === 'imovel';
   const isProduto = activeStore.type === 'produto';
   const isServico = activeStore.type === 'servico';
-  const isVeiculo = activeStore.type === 'veiculo' || activeStore.type === 'locadora';
+  const isVeiculo = activeStore.type === 'veiculo';
 
   return (
     <div className="space-y-6 pb-12">
@@ -227,11 +227,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             isDark ? 'bg-blue-600/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-200 text-blue-600'
           }`}>
             {activeStore.type === 'veiculo' && <Car className="h-6 w-6 text-red-500" />}
-            {activeStore.type === 'locadora' && <Truck className="h-6 w-6 text-amber-500" />}
             {activeStore.type === 'imovel' && <Home className="h-6 w-6 text-emerald-500" />}
             {activeStore.type === 'produto' && <ShoppingBag className="h-6 w-6 text-blue-500" />}
             {activeStore.type === 'servico' && <Briefcase className="h-6 w-6 text-purple-500" />}
-            {!['veiculo', 'locadora', 'imovel', 'produto', 'servico'].includes(activeStore.type) && (
+            {!['veiculo', 'imovel', 'produto', 'servico'].includes(activeStore.type) && (
               <StoreIcon className="h-6 w-6 text-blue-500" />
             )}
           </div>

@@ -57,7 +57,6 @@ describe('Modelos Especializados - Roteamento de URL e Cadastro Completo', () =>
       expect(normalizeClientStoreType('imoveis')).toBe('imovel');
       expect(normalizeClientStoreType('produtos')).toBe('produto');
       expect(normalizeClientStoreType('servicos')).toBe('servico');
-      expect(normalizeClientStoreType('locadoras')).toBe('locadora');
     });
   });
 

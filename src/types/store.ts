@@ -1,4 +1,4 @@
-export type StoreType = 'veiculo' | 'imovel' | 'produto' | 'servico' | 'locadora';
+export type StoreType = 'veiculo' | 'imovel' | 'produto' | 'servico';
 export type SaaSPlanTier = 'starter' | 'pro' | 'enterprise' | 'personalizado';
 export type SubscriptionStatus = 'ativo' | 'pendente' | 'trial' | 'suspenso';
 
@@ -159,20 +159,33 @@ export interface VehicleItem extends BaseItem {
   status: 'disponivel' | 'reservado' | 'vendido';
 }
 
-// 5. Modelo Locadora de Veículos / Equipamentos
-export interface RentalItem extends BaseItem {
-  itemType: 'locadora';
-  category?: string;
-  rentalCategory?: string;
-  price: number;
-  promotionalPrice?: number;
-  transmission?: string;
-  mileagePolicy?: string;
-  includedServices?: string[];
-  status: 'disponivel' | 'reservado' | 'alugado' | 'ativo' | 'inativo' | 'esgotado' | 'pausado';
-}
+export type StoreItem = ProductItem | ServiceItem | RealEstateItem | VehicleItem;
 
-export type StoreItem = ProductItem | ServiceItem | RealEstateItem | VehicleItem | RentalItem;
+export type LeadStatus =
+  | 'novo'
+  | 'em_contato'
+  | 'em_atendimento'
+  | 'proposta_enviada'
+  | 'fechado'
+  | 'arquivado'
+  | 'atendido'
+  | 'perdido'
+  | 'aprovado'
+  | 'cancelado';
+
+export type MessageChannel = 'app' | 'email' | 'whatsapp_log' | 'nota_interna';
+
+export interface LeadMessage {
+  id: string;
+  leadId: string;
+  storeId: string;
+  senderRole: 'cliente' | 'lojista' | 'sistema';
+  senderName: string;
+  channel: MessageChannel;
+  content: string;
+  isRead: boolean;
+  createdAt: string;
+}
 
 export interface ProposalLead {
   id: string;
@@ -191,17 +204,13 @@ export interface ProposalLead {
   customerCity?: string;
   customerState?: string;
   proposalValue?: number;
-  paymentMethod: 'a_vista' | 'financiamento' | 'parcelado' | 'troca_veiculo' | 'troca_imovel' | 'cartao_credito' | 'faturamento_pj' | 'pix' | 'cartao_entrega' | 'dinheiro_entrega' | 'outro';
+  paymentMethod: 'a_vista' | 'financiamento' | 'parcelado' | 'troca_veiculo' | 'troca_imovel' | 'cartao_credito' | 'faturamento_pj' | 'pix' | 'cartao_entrega' | 'dinheiro_entrega' | 'cartao' | 'dinheiro' | 'troca' | 'outro';
   tradeDetails?: string;
   // Campos específicos para Pedidos de Varejo / Delivery
   orderType?: 'entrega' | 'retirada';
   deliveryAddress?: string;
   quantity?: number;
-  changeFor?: string;
-  // Campos específicos para Locadoras
-  rentalDays?: number;
-  pickupDate?: string;
-  returnDate?: string;
+  changeFor?: string | number;
   // Campos específicos para Veículos
   testDriveRequested?: boolean;
   downPayment?: number;
@@ -217,5 +226,35 @@ export interface ProposalLead {
   leadOrigin?: 'whatsapp' | 'proposta';
   notes?: string;
   createdAt: string;
-  status: 'novo' | 'em_contato' | 'proposta_enviada' | 'fechado' | 'arquivado' | 'atendido';
+  updatedAt?: string;
+  lastReadAt?: string;
+  unreadCount?: number;
+  lastMessagePreview?: string;
+  lastMessageAt?: string;
+  status: LeadStatus;
+}
+
+export interface LojistaDashboardSummary {
+  store: {
+    id: string;
+    name: string;
+    slug: string;
+    type: StoreType;
+    whatsapp: string;
+    isPublished: boolean;
+    subscriptionStatus: SubscriptionStatus;
+  };
+  itemsStats: {
+    total: number;
+    active: number;
+    featured: number;
+  };
+  crmStats: {
+    total: number;
+    pipelineValue: number;
+    unreadLeads: number;
+    unreadMessages: number;
+    byStatus: Record<string, number>;
+  };
+  recentLeads: ProposalLead[];
 }

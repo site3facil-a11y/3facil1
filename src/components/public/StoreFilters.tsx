@@ -11,7 +11,6 @@ export interface FilterState {
   minBedrooms: number;
   vehicleTransmission: string;
   vehicleFuel: string;
-  rentalMileage: string;
   onlyInStock: boolean;
   onlyFeatured: boolean;
 }
@@ -75,11 +74,9 @@ export const StoreFilters: React.FC<StoreFiltersProps> = ({
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 pt-3">
         
-        {/* 1. Ordenação por Preço / Diária */}
+        {/* 1. Ordenação por Preço */}
         <div>
-          <label className={labelClass}>
-            {storeType === 'locadora' ? 'Valor da Diária' : 'Ordenar por'}
-          </label>
+          <label className={labelClass}>Ordenar por</label>
           <select
             value={filters.priceSort}
             onChange={(e) => updateFilter('priceSort', e.target.value as any)}
@@ -91,12 +88,10 @@ export const StoreFilters: React.FC<StoreFiltersProps> = ({
           </select>
         </div>
 
-        {/* 2. Categorias (Produtos, Serviços, Locadoras) */}
-        {(storeType === 'produto' || storeType === 'servico' || storeType === 'locadora') && categories.length > 0 && (
+        {/* 2. Categorias (Produtos e Serviços) */}
+        {(storeType === 'produto' || storeType === 'servico') && categories.length > 0 && (
           <div>
-            <label className={labelClass}>
-              {storeType === 'locadora' ? 'Categoria da Frota' : 'Categoria'}
-            </label>
+            <label className={labelClass}>Categoria</label>
             <select
               value={filters.category}
               onChange={(e) => updateFilter('category', e.target.value)}
@@ -110,37 +105,6 @@ export const StoreFilters: React.FC<StoreFiltersProps> = ({
               ))}
             </select>
           </div>
-        )}
-
-        {/* 3. Filtros Exclusivos para LOCADORA */}
-        {storeType === 'locadora' && (
-          <>
-            <div>
-              <label className={labelClass}>Câmbio</label>
-              <select
-                value={filters.vehicleTransmission}
-                onChange={(e) => updateFilter('vehicleTransmission', e.target.value)}
-                className={selectClass}
-              >
-                <option value="">Todos</option>
-                <option value="automatico">Automático</option>
-                <option value="manual">Manual</option>
-              </select>
-            </div>
-
-            <div>
-              <label className={labelClass}>Política de KM</label>
-              <select
-                value={filters.rentalMileage}
-                onChange={(e) => updateFilter('rentalMileage', e.target.value)}
-                className={selectClass}
-              >
-                <option value="">Todas as Políticas</option>
-                <option value="km_livre">Quilometragem Livre</option>
-                <option value="km_controlado">KM Controlado</option>
-              </select>
-            </div>
-          </>
         )}
 
         {/* 4. Filtros Exclusivos para IMÓVEIS */}

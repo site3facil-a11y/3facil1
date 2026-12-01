@@ -79,7 +79,6 @@ const STORE_TYPE_LABELS: Record<StoreType, string> = {
   imovel: 'Imobiliária & Corretores',
   produto: 'Produtos Físicos',
   servico: 'Prestador de Serviços',
-  locadora: 'Locadora de Veículos',
 };
 
 export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
@@ -264,7 +263,6 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
           imovel: '#0f766e',
           produto: '#2563eb',
           servico: '#7c3aed',
-          locadora: '#ea580c',
         };
 
         const res = await apiService.saveStore({
@@ -549,7 +547,7 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="Ex: RentPro Locadora, Elite Motors"
+                    placeholder="Ex: Elite Motors, Casa Nobre Imóveis"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${

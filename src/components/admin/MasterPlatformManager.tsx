@@ -858,7 +858,6 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
   const getStoreIcon = (type: StoreType) => {
     switch (type) {
       case 'veiculo':
-      case 'locadora':
         return <Car className="h-4 w-4 text-red-400" />;
       case 'imovel': return <Home className="h-4 w-4 text-emerald-400" />;
       case 'produto': return <ShoppingBag className="h-4 w-4 text-blue-400" />;
@@ -870,7 +869,6 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
   const getStoreTypeName = (type: StoreType) => {
     switch (type) {
       case 'veiculo': return 'Veículos';
-      case 'locadora': return 'Locadora';
       case 'imovel': return 'Imóveis';
       case 'produto': return 'Produtos';
       case 'servico': return 'Serviços';

@@ -69,8 +69,6 @@ export function normalizeClientStoreType(rawType?: string | null): StoreType {
     produtos: 'produto',
     servico: 'servico',
     servicos: 'servico',
-    locadora: 'locadora',
-    locadoras: 'locadora',
   };
   return map[val] || 'produto';
 }

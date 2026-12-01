@@ -62,7 +62,6 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
 
   // Tipos de Negócio
   const isProduct = item?.itemType === 'produto';
-  const isRental = (item?.itemType as string) === 'locadora';
   const isService = item?.itemType === 'servico';
   const isVehicle = item?.itemType === 'veiculo';
   const isRealEstate = item?.itemType === 'imovel';
@@ -86,17 +85,12 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
   const [needChange, setNeedChange] = useState(false);
   const [changeFor, setChangeFor] = useState('');
 
-  // Estados específicos para Locadora
-  const [rentalDays, setRentalDays] = useState<number>(isRental ? 3 : 1);
-  const [pickupDate, setPickupDate] = useState('');
-  const [returnDate, setReturnDate] = useState('');
-
   // Estados específicos para Veículos / Imóveis / Serviços
   const [offerValue, setOfferValue] = useState<string>(
-    item ? String(isRental ? unitPrice * 3 : unitPrice) : ''
+    item ? String(unitPrice) : ''
   );
   const [paymentMethod, setPaymentMethod] = useState<ProposalLead['paymentMethod']>(
-    isProduct ? 'pix' : isRental ? 'cartao_credito' : 'a_vista'
+    isProduct ? 'pix' : 'a_vista'
   );
   const [tradeDetails, setTradeDetails] = useState('');
 
@@ -126,20 +120,11 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
   // Total Calculado
   const calculatedTotal = isProduct 
     ? unitPrice * quantity 
-    : isRental 
-    ? unitPrice * rentalDays 
     : isService
     ? unitPrice
     : Number(offerValue) > 0 
     ? Number(offerValue) 
     : unitPrice;
-
-  const handleRentalDaysChange = (days: number) => {
-    setRentalDays(days);
-    if (item && isRental) {
-      setOfferValue(String(unitPrice * days));
-    }
-  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -223,9 +208,6 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
       deliveryAddress: fullDeliveryAddress,
       quantity: isProduct ? quantity : undefined,
       changeFor: (isProduct && paymentMethod === 'dinheiro_entrega' && changeFor) ? changeFor : undefined,
-      rentalDays: isRental ? rentalDays : undefined,
-      pickupDate: isRental && pickupDate ? pickupDate : undefined,
-      returnDate: isRental && returnDate ? returnDate : undefined,
       testDriveRequested: isVehicle ? testDriveRequested : undefined,
       downPayment: isVehicle && Number(downPayment) > 0 ? Number(downPayment) : undefined,
       hasTradeIn: isVehicle ? hasTradeIn : undefined,
@@ -266,8 +248,6 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
     setNeedChange(false);
     setChangeFor('');
     setQuantity(1);
-    setPickupDate('');
-    setReturnDate('');
     setTestDriveRequested(false);
     setDownPayment('');
     setHasTradeIn(false);
@@ -294,8 +274,6 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
   // Título e Ícone Dinâmicos por Segmento
   const modalHeaderIcon = isProduct || isService
     ? <ShoppingBag className="h-5 w-5 text-emerald-500" />
-    : isRental
-    ? <Calendar className="h-5 w-5 text-indigo-500" />
     : isVehicle
     ? <Car className="h-5 w-5 text-amber-500" />
     : isRealEstate
@@ -306,8 +284,6 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
     ? (isProduct || isService ? 'Compra Registrada com Sucesso!' : 'Documento Gerado com Sucesso')
     : isProduct
     ? 'Realizar Pedido / Comprar'
-    : isRental
-    ? 'Solicitação de Reserva / Locação'
     : isService
     ? 'Comprar'
     : isVehicle
@@ -386,14 +362,14 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
                   <span className={`text-[10px] font-bold uppercase tracking-wider ${
                     isProduct ? 'text-emerald-500' : 'text-blue-500'
                   }`}>
-                    {isProduct ? 'Produto Selecionado' : isRental ? 'Veículo para Locação' : 'Item de Interesse'}
+                    {isProduct ? 'Produto Selecionado' : 'Item de Interesse'}
                   </span>
                   <h4 className={`text-xs sm:text-sm font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
                     {item.title}
                   </h4>
                   <div className="flex items-center gap-2 mt-0.5">
                     <span className="text-xs text-emerald-600 dark:text-emerald-400 font-bold">
-                      {isRental ? `Diária: ${formatCurrency(unitPrice)}/dia` : `Unitário: ${formatCurrency(unitPrice)}`}
+                      {`Unitário: ${formatCurrency(unitPrice)}`}
                     </span>
                     {isProduct && quantity > 1 && (
                       <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -552,54 +528,6 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
                       </div>
                     </div>
                   )}
-                </div>
-              )}
-
-              {/* ------------------------------------------------------------------ */}
-              {/* BLOCO PARA LOCADORA: DIÁRIAS E DATAS */}
-              {/* ------------------------------------------------------------------ */}
-              {isRental && (
-                <div className={`p-4 rounded-2xl border space-y-3 ${
-                  isDark ? 'bg-slate-950/90 border-amber-500/20' : 'bg-amber-50/50 border-amber-200'
-                }`}>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
-                    <Calendar className="h-3.5 w-3.5" />
-                    <span>Período Desejado da Locação</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className={labelClass}>Nº de Diárias</label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={90}
-                        value={rentalDays}
-                        onChange={(e) => handleRentalDaysChange(Math.max(1, Number(e.target.value)))}
-                        className={inputClass}
-                      />
-                    </div>
-
-                    <div>
-                      <label className={labelClass}>Data Retirada</label>
-                      <input
-                        type="date"
-                        value={pickupDate}
-                        onChange={(e) => setPickupDate(e.target.value)}
-                        className={inputClass}
-                      />
-                    </div>
-
-                    <div>
-                      <label className={labelClass}>Data Devolução</label>
-                      <input
-                        type="date"
-                        value={returnDate}
-                        onChange={(e) => setReturnDate(e.target.value)}
-                        className={inputClass}
-                      />
-                    </div>
-                  </div>
                 </div>
               )}
 
@@ -972,7 +900,7 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
                     />
                   </div>
 
-                  {!isProduct && !isRental && !isService && (
+                  {!isProduct && !isService && (
                     <div>
                       <label className={labelClass}>
                         Valor da sua Proposta (R$)
@@ -1011,14 +939,6 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
                         <option value="cartao_credito">💳 Cartão de Crédito Online / Link de Pagamento</option>
                         <option value="a_vista">Transferência Bancária</option>
                         <option value="outro">A Combinar no WhatsApp</option>
-                      </>
-                    ) : isRental ? (
-                      <>
-                        <option value="cartao_credito">Cartão de Crédito (com pré-autorização)</option>
-                        <option value="faturamento_pj">Faturamento Direto PJ (Empresas)</option>
-                        <option value="a_vista">À Vista (PIX / Transferência)</option>
-                        <option value="parcelado">Cartão Parcelado</option>
-                        <option value="outro">Outras Condições</option>
                       </>
                     ) : isService ? (
                       <>
@@ -1108,11 +1028,6 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
                       <ShoppingBag className="h-4 w-4" />
                       <span>Comprar ({formatCurrency(calculatedTotal)})</span>
                     </>
-                  ) : isRental ? (
-                    <>
-                      <Send className="h-4 w-4" />
-                      <span>Gerar e Enviar Pedido de Reserva</span>
-                    </>
                   ) : (
                     <>
                       <Send className="h-4 w-4" />
@@ -1144,8 +1059,6 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
                     <h4 className="text-sm font-bold">
                       {isProduct || isService
                         ? '🎉 Seu Pedido de Compra foi Registrado com Sucesso!' 
-                        : isRental 
-                        ? '📅 Solicitação de Reserva Gerada com Sucesso!' 
                         : isVehicle
                         ? '🚗 Proposta do Veículo Gerada com Sucesso!'
                         : isRealEstate

@@ -11,6 +11,78 @@ export const LEAD_TABLES = {
 
 export type SupportedLeadType = keyof typeof LEAD_TABLES;
 
+export interface ListLeadsFilters {
+  storeId?: string;
+  status?: string;
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface PaginatedLeadsResult {
+  leads: ProposalLead[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+const UNIFIED_LEADS_SQL = `
+  SELECT id, loja_id, item_id, item_title, COALESCE(NULLIF(item_type, ''), 'veiculo') as item_type, item_price,
+         client_name, client_phone, client_email, client_message, proposal_value, payment_method, trade_details,
+         NULL::varchar as order_type, NULL::text as delivery_address, NULL::int as quantity, NULL::varchar as change_for,
+         status, COALESCE(notes, '') as notes, last_read_at, updated_at, created_at
+  FROM autos.propostas
+  UNION ALL
+  SELECT id, loja_id, item_id, item_title, COALESCE(NULLIF(item_type, ''), 'imovel') as item_type, item_price,
+         client_name, client_phone, client_email, client_message, proposal_value, payment_method, trade_details,
+         NULL::varchar as order_type, NULL::text as delivery_address, NULL::int as quantity, NULL::varchar as change_for,
+         status, COALESCE(notes, '') as notes, last_read_at, updated_at, created_at
+  FROM imoveis.propostas
+  UNION ALL
+  SELECT id, loja_id, item_id, item_title, COALESCE(NULLIF(item_type, ''), 'produto') as item_type, item_price,
+         client_name, client_phone, client_email, client_message, proposal_value, payment_method, trade_details,
+         order_type, delivery_address, quantity, change_for,
+         status, COALESCE(notes, '') as notes, last_read_at, updated_at, created_at
+  FROM loja.pedidos
+  UNION ALL
+  SELECT id, loja_id, item_id, item_title, COALESCE(NULLIF(item_type, ''), 'servico') as item_type, item_price,
+         client_name, client_phone, client_email, client_message, proposal_value, payment_method, trade_details,
+         NULL::varchar as order_type, NULL::text as delivery_address, NULL::int as quantity, NULL::varchar as change_for,
+         status, COALESCE(notes, '') as notes, last_read_at, updated_at, created_at
+  FROM servicos.orcamentos
+`;
+
+function mapRowToLead(row: any): ProposalLead {
+  return {
+    id: row.id,
+    storeId: row.loja_id,
+    itemId: row.item_id || '',
+    itemTitle: row.item_title || 'Interesse no Anúncio',
+    itemType: (row.item_type || 'produto') as ProposalLead['itemType'],
+    itemPrice: row.item_price !== undefined && row.item_price !== null ? Number(row.item_price) : 0,
+    clientName: row.client_name || '',
+    clientPhone: row.client_phone || '',
+    clientEmail: row.client_email || '',
+    clientMessage: row.client_message || '',
+    proposalValue:
+      row.proposal_value !== undefined && row.proposal_value !== null
+        ? Number(row.proposal_value)
+        : undefined,
+    paymentMethod: (row.payment_method || 'outro') as ProposalLead['paymentMethod'],
+    tradeDetails: row.trade_details || undefined,
+    orderType: row.order_type || undefined,
+    deliveryAddress: row.delivery_address || undefined,
+    quantity: row.quantity !== undefined && row.quantity !== null ? Number(row.quantity) : undefined,
+    changeFor: row.change_for || undefined,
+    notes: row.notes || undefined,
+    status: (row.status || 'novo') as ProposalLead['status'],
+    lastReadAt: row.last_read_at ? new Date(row.last_read_at).toISOString() : undefined,
+    updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : undefined,
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString(),
+  };
+}
+
 export const leadRepository = {
   async findLeadById(id: string): Promise<{ id: string; storeId: string; itemType: SupportedLeadType } | null> {
     const client = await pool.connect();
@@ -31,6 +103,74 @@ export const leadRepository = {
         id: res.rows[0].id,
         storeId: res.rows[0].storeId,
         itemType: res.rows[0].type as SupportedLeadType
+      };
+    } finally {
+      client.release();
+    }
+  },
+
+  async findFullLeadById(id: string): Promise<ProposalLead | null> {
+    const client = await pool.connect();
+    try {
+      const res = await client.query(
+        `SELECT * FROM (${UNIFIED_LEADS_SQL}) as all_leads WHERE id = $1 LIMIT 1`,
+        [id]
+      );
+      if (res.rows.length === 0) return null;
+      return mapRowToLead(res.rows[0]);
+    } finally {
+      client.release();
+    }
+  },
+
+  async listLeads(filters: ListLeadsFilters): Promise<PaginatedLeadsResult> {
+    const page = Math.max(1, Number(filters.page) || 1);
+    const limit = Math.min(200, Math.max(1, Number(filters.limit) || 50));
+    const offset = (page - 1) * limit;
+
+    const params: any[] = [];
+    const conditions: string[] = [];
+
+    if (filters.storeId) {
+      params.push(filters.storeId);
+      conditions.push(`loja_id = $${params.length}`);
+    }
+    if (filters.status && filters.status !== 'todos') {
+      params.push(filters.status);
+      conditions.push(`status = $${params.length}`);
+    }
+    if (filters.q && filters.q.trim()) {
+      params.push(`%${filters.q.trim()}%`);
+      const idx = params.length;
+      conditions.push(
+        `(client_name ILIKE $${idx} OR client_phone ILIKE $${idx} OR COALESCE(item_title, '') ILIKE $${idx} OR COALESCE(client_message, '') ILIKE $${idx})`
+      );
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const client = await pool.connect();
+    try {
+      const countRes = await client.query(
+        `SELECT COUNT(*)::int as total FROM (${UNIFIED_LEADS_SQL}) as all_leads ${whereClause}`,
+        params
+      );
+      const total = Number(countRes.rows[0]?.total || 0);
+
+      const listParams = [...params, limit, offset];
+      const limitIdx = params.length + 1;
+      const offsetIdx = params.length + 2;
+
+      const rowsRes = await client.query(
+        `SELECT * FROM (${UNIFIED_LEADS_SQL}) as all_leads ${whereClause} ORDER BY created_at DESC LIMIT $${limitIdx} OFFSET $${offsetIdx}`,
+        listParams
+      );
+
+      return {
+        leads: rowsRes.rows.map(mapRowToLead),
+        total,
+        page,
+        limit,
+        totalPages: Math.max(1, Math.ceil(total / limit))
       };
     } finally {
       client.release();
@@ -60,7 +200,7 @@ export const leadRepository = {
             lead.clientName, lead.clientPhone, lead.clientEmail || '',
             lead.clientMessage || '', lead.proposalValue || null, lead.paymentMethod || 'outro',
             lead.tradeDetails || '', lead.orderType || 'entrega', lead.deliveryAddress || null,
-            lead.quantity || 1, lead.changeFor || null,
+            lead.quantity || 1, lead.changeFor !== undefined && lead.changeFor !== null ? String(lead.changeFor) : null,
             lead.status || 'novo', createdAt
           ]);
           return;
@@ -88,23 +228,43 @@ export const leadRepository = {
   },
 
   async updateLeadStatus(id: string, status: string, itemType?: SupportedLeadType): Promise<boolean> {
+    return this.updateLead(id, { status }, itemType);
+  },
+
+  async updateLead(
+    id: string,
+    updates: { status?: string; notes?: string; lastReadAt?: string },
+    itemType?: SupportedLeadType
+  ): Promise<boolean> {
     const client = await pool.connect();
     try {
+      const statusParam = updates.status ?? null;
+      const notesParam = updates.notes ?? null;
+      const lastReadParam = updates.lastReadAt ? new Date(updates.lastReadAt) : null;
+
       if (itemType && LEAD_TABLES[itemType]) {
         const table = LEAD_TABLES[itemType];
-        const res = await client.query(`UPDATE ${table} SET status = $1 WHERE id = $2`, [status, id]);
+        const res = await client.query(
+          `UPDATE ${table} SET
+             status = COALESCE($1, status),
+             notes = COALESCE($2, notes),
+             last_read_at = COALESCE($3, last_read_at),
+             updated_at = CURRENT_TIMESTAMP
+           WHERE id = $4`,
+          [statusParam, notesParam, lastReadParam, id]
+        );
         return (res.rowCount || 0) > 0;
       }
 
       const res = await client.query(`
-        WITH u1 AS (UPDATE autos.propostas SET status = $1 WHERE id = $2 RETURNING 1),
-             u2 AS (UPDATE imoveis.propostas SET status = $1 WHERE id = $2 RETURNING 1),
-             u3 AS (UPDATE loja.pedidos SET status = $1 WHERE id = $2 RETURNING 1),
-             u4 AS (UPDATE servicos.orcamentos SET status = $1 WHERE id = $2 RETURNING 1)
+        WITH u1 AS (UPDATE autos.propostas SET status = COALESCE($1, status), notes = COALESCE($2, notes), last_read_at = COALESCE($3, last_read_at), updated_at = CURRENT_TIMESTAMP WHERE id = $4 RETURNING 1),
+             u2 AS (UPDATE imoveis.propostas SET status = COALESCE($1, status), notes = COALESCE($2, notes), last_read_at = COALESCE($3, last_read_at), updated_at = CURRENT_TIMESTAMP WHERE id = $4 RETURNING 1),
+             u3 AS (UPDATE loja.pedidos SET status = COALESCE($1, status), notes = COALESCE($2, notes), last_read_at = COALESCE($3, last_read_at), updated_at = CURRENT_TIMESTAMP WHERE id = $4 RETURNING 1),
+             u4 AS (UPDATE servicos.orcamentos SET status = COALESCE($1, status), notes = COALESCE($2, notes), last_read_at = COALESCE($3, last_read_at), updated_at = CURRENT_TIMESTAMP WHERE id = $4 RETURNING 1)
         SELECT COUNT(*) FROM (
           SELECT * FROM u1 UNION ALL SELECT * FROM u2 UNION ALL SELECT * FROM u3 UNION ALL SELECT * FROM u4
         ) t
-      `, [status, id]);
+      `, [statusParam, notesParam, lastReadParam, id]);
 
       return parseInt(res.rows[0].count, 10) > 0;
     } finally {
@@ -115,6 +275,8 @@ export const leadRepository = {
   async deleteLead(id: string, itemType?: SupportedLeadType): Promise<boolean> {
     const client = await pool.connect();
     try {
+      await client.query('DELETE FROM usuarios.lead_messages WHERE lead_id = $1', [id]).catch(() => {});
+
       if (itemType && LEAD_TABLES[itemType]) {
         const table = LEAD_TABLES[itemType];
         const res = await client.query(`DELETE FROM ${table} WHERE id = $1`, [id]);
