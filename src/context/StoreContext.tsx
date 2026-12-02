@@ -202,7 +202,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           ...s,
           type: normalizeClientStoreType(s.type)
         }));
-        if (normalizedStores.length > 0) {
+        if (normalizedStores.length > 0 || authedUserRole === 'lojista') {
           setStores(normalizedStores);
         }
 
@@ -570,25 +570,31 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // Derivados
   // ---------------------------------------------------------------------
   const activeStore = useMemo(() => {
+    if (typeof window !== 'undefined') {
+      const parsed = parseAppUrl();
+      if (!parsed.isAdminRoute && !parsed.isMasterRoute) {
+        if (parsed.queryStoreId) {
+          return stores.find((s) => s.id === parsed.queryStoreId) || null;
+        }
+        if (parsed.requestedSlug) {
+          const foundBySlug = stores.find((s) => s.slug?.toLowerCase() === parsed.requestedSlug);
+          // Se a rota solicitou um slug específico, nunca exiba outra loja de fallback (ex: 3facil-imoveis)
+          return foundBySlug || null;
+        }
+      }
+    }
+
     if (activeStoreId) {
       const found = stores.find((s) => s.id === activeStoreId);
       if (found) return found;
     }
 
-    if (typeof window !== 'undefined') {
-      const parsed = parseAppUrl();
-      if (parsed.queryStoreId) {
-        return stores.find((s) => s.id === parsed.queryStoreId) || null;
-      }
-      if (parsed.requestedSlug) {
-        const foundBySlug = stores.find((s) => s.slug?.toLowerCase() === parsed.requestedSlug);
-        // Se a rota solicitou um slug específico que não existe, retorna null para exibir página amigável
-        return foundBySlug || null;
-      }
+    if (currentUser?.role === 'lojista' && currentUser.storeId) {
+      return stores.find((s) => s.id === currentUser.storeId) || null;
     }
 
     return stores[0] || null;
-  }, [activeStoreId, stores]);
+  }, [activeStoreId, stores, currentUser]);
 
   const currentStoreItems = activeStore
     ? items.filter((i) => i.storeId === activeStore.id && !deletedItemIds.includes(i.id))

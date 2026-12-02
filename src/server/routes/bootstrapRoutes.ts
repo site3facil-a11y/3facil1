@@ -29,17 +29,23 @@ router.get('/bootstrap', authenticateToken, async (req: Request, res: Response) 
     if (dbAvailable) {
       const client = await pool.connect();
       try {
+        const safeQuery = (sql: string, params?: any[]) =>
+          client.query(sql, params).catch((qErr: any) => {
+            console.warn('[Bootstrap] Falha não fatal na consulta:', sql.slice(0, 60), qErr?.message);
+            return { rows: [] as any[] };
+          });
+
         const [storesRes, autosRes, imoveisRes, produtosRes, servicosRes, autosL, imoveisL, produtosL, servicosL, settingsRes] = await Promise.all([
           client.query('SELECT * FROM usuarios.lojas'),
-          client.query('SELECT * FROM autos.estoque'),
-          client.query('SELECT * FROM imoveis.catalogo'),
-          client.query('SELECT * FROM loja.produtos'),
-          client.query('SELECT * FROM servicos.catalogo'),
-          client.query('SELECT * FROM autos.propostas'),
-          client.query('SELECT * FROM imoveis.propostas'),
-          client.query('SELECT * FROM loja.pedidos'),
-          client.query('SELECT * FROM servicos.orcamentos'),
-          client.query('SELECT * FROM usuarios.configuracoes_gerais WHERE chave = $1', ['platform_settings'])
+          safeQuery('SELECT * FROM autos.estoque'),
+          safeQuery('SELECT * FROM imoveis.catalogo'),
+          safeQuery('SELECT * FROM loja.produtos'),
+          safeQuery('SELECT * FROM servicos.catalogo'),
+          safeQuery('SELECT * FROM autos.propostas'),
+          safeQuery('SELECT * FROM imoveis.propostas'),
+          safeQuery('SELECT * FROM loja.pedidos'),
+          safeQuery('SELECT * FROM servicos.orcamentos'),
+          safeQuery('SELECT * FROM usuarios.configuracoes_gerais WHERE chave = $1', ['platform_settings'])
         ]);
 
         allStores = storesRes.rows.map(r => {

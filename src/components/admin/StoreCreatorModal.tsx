@@ -247,6 +247,8 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
           createdAt: result.store?.createdAt || new Date().toISOString()
         };
 
+        upsertStoreInState?.(registeredStore);
+        selectStore?.(registeredStore.id);
         await refreshDatabaseStatus?.();
         upsertStoreInState?.(registeredStore);
         selectStore?.(registeredStore.id);

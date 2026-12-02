@@ -102,11 +102,22 @@ export async function setupSpaAndSeo(app: Express): Promise<void> {
               }
             }
 
-            html = html.replace(/<title>.*?<\/title>/i, `<title>${title}</title>`);
-            html = html.replace(/<meta property="og:title" content=".*?" \/>/i, `<meta property="og:title" content="${title}" />`);
-            html = html.replace(/<meta property="og:description" content=".*?" \/>/i, `<meta property="og:description" content="${desc}" />`);
-            html = html.replace(/<meta name="description" content=".*?" \/>/i, `<meta name="description" content="${desc}" />`);
-            html = html.replace(/<meta property="og:image" content=".*?" \/>/i, `<meta property="og:image" content="${image}" />`);
+            const escapeHtml = (val: string) =>
+              String(val || '')
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+
+            const safeTitle = escapeHtml(title);
+            const safeDesc = escapeHtml(desc);
+            const safeImage = escapeHtml(image);
+
+            html = html.replace(/<title>.*?<\/title>/i, `<title>${safeTitle}</title>`);
+            html = html.replace(/<meta property="og:title" content=".*?" \/>/i, `<meta property="og:title" content="${safeTitle}" />`);
+            html = html.replace(/<meta property="og:description" content=".*?" \/>/i, `<meta property="og:description" content="${safeDesc}" />`);
+            html = html.replace(/<meta name="description" content=".*?" \/>/i, `<meta name="description" content="${safeDesc}" />`);
+            html = html.replace(/<meta property="og:image" content=".*?" \/>/i, `<meta property="og:image" content="${safeImage}" />`);
 
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
             return res.send(html);

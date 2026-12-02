@@ -31,6 +31,9 @@ export const StoreNotFoundView: React.FC<StoreNotFoundViewProps> = ({
 
         <p className={`text-sm max-w-md mx-auto mb-6 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
           Não encontramos nenhuma loja ativa com o endereço <code className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-blue-500 font-mono text-xs">/{requestedSlug}</code>.
+          <span className="block mt-2 text-xs opacity-80">
+            Se você acabou de cadastrar esta loja, confirme o link enviado para o seu e-mail para publicá-la na vitrine.
+          </span>
         </p>
 
         <div className="flex flex-wrap items-center justify-center gap-3 mb-8">

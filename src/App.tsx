@@ -143,13 +143,9 @@ const MainApp: React.FC = () => {
         const targetPath = `/${activeStore.slug}`;
         const currentPath = window.location.pathname;
 
-        // Se a URL já possui um slug conhecido diferente da loja atual, não sobrescreva a URL
-        // enquanto a loja correspondente estiver sendo sincronizada!
+        // Nunca sobrescreva uma URL de vitrine específica (ex: /minha-loja) com o slug de outra loja
         if (parsed.requestedSlug && parsed.requestedSlug !== activeStore.slug.toLowerCase()) {
-          const isKnownStore = stores.some((s) => s.slug?.toLowerCase() === parsed.requestedSlug);
-          if (isKnownStore) {
-            return;
-          }
+          return;
         }
 
         if (currentPath !== targetPath || parsed.queryStoreSlug) {

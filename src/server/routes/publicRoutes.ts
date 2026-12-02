@@ -27,13 +27,19 @@ router.get('/bootstrap', async (req: Request, res: Response) => {
     if (dbAvailable) {
       const client = await pool.connect();
       try {
+        const safeQuery = (sql: string, params?: any[]) =>
+          client.query(sql, params).catch((qErr: any) => {
+            console.warn('[PublicBootstrap] Falha não fatal na consulta:', sql.slice(0, 60), qErr?.message);
+            return { rows: [] as any[] };
+          });
+
         const [storesRes, autosRes, imoveisRes, produtosRes, servicosRes, settingsRes] = await Promise.all([
           client.query('SELECT * FROM usuarios.lojas WHERE is_published IS TRUE OR is_published IS NULL'),
-          client.query("SELECT * FROM autos.estoque WHERE status != 'inativo'"),
-          client.query("SELECT * FROM imoveis.catalogo WHERE status != 'inativo'"),
-          client.query("SELECT * FROM loja.produtos WHERE status != 'inativo'"),
-          client.query("SELECT * FROM servicos.catalogo WHERE status != 'inativo'"),
-          client.query('SELECT * FROM usuarios.configuracoes_gerais WHERE chave = $1', ['platform_settings'])
+          safeQuery("SELECT * FROM autos.estoque WHERE status != 'inativo'"),
+          safeQuery("SELECT * FROM imoveis.catalogo WHERE status != 'inativo'"),
+          safeQuery("SELECT * FROM loja.produtos WHERE status != 'inativo'"),
+          safeQuery("SELECT * FROM servicos.catalogo WHERE status != 'inativo'"),
+          safeQuery('SELECT * FROM usuarios.configuracoes_gerais WHERE chave = $1', ['platform_settings'])
         ]);
 
         rawStores = storesRes.rows.map(r => {
