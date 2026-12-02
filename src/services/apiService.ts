@@ -176,7 +176,7 @@ export const apiService = {
     website_hp?: string;
     hp_field?: string;
     turnstileToken?: string;
-  }): Promise<AuthResponse & { store?: StoreProfile; emailQueued?: boolean; status?: number; details?: any }> {
+  }): Promise<AuthResponse & { store?: StoreProfile; pendingConfirmation?: boolean; emailQueued?: boolean; status?: number; details?: any }> {
     try {
       const res = await apiFetch('/api/auth/register', {
         method: 'POST',
@@ -731,6 +731,25 @@ export const apiService = {
       return data;
     } catch (err: any) {
       return { success: false, message: err.message || 'Erro ao redefinir a senha.' };
+    }
+  },
+
+  async resendVerificationEmail(email: string): Promise<{ success: boolean; message: string }> {
+    try {
+      const res = await apiFetch('/api/auth/resend-verification', {
+        method: 'POST',
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        return {
+          success: false,
+          message: data?.error || 'Não foi possível reenviar o e-mail de confirmação agora.'
+        };
+      }
+      return data || { success: true, message: 'Novo link de confirmação enviado para o seu e-mail.' };
+    } catch (err: any) {
+      return { success: false, message: err.message || 'Erro ao reenviar confirmação de e-mail.' };
     }
   },
 

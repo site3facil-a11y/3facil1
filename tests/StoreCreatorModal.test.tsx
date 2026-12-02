@@ -27,6 +27,7 @@ vi.mock('../src/services/apiService', () => ({
   apiService: {
     register: vi.fn(),
     saveStore: vi.fn(),
+    resendVerificationEmail: vi.fn().mockResolvedValue({ success: true, message: 'Novo e-mail de confirmação enviado!' }),
   },
 }));
 
@@ -265,10 +266,11 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
       await act(async () => {
         resolvePromise({
           success: true,
+          pendingConfirmation: true,
+          emailQueued: true,
           store: {
-            id: 'store-123',
             name: 'Auto Peças Modelo',
-            slug: 'auto-pecas-modelo',
+            slug: 'auto_pecas_modelo',
             type: 'veiculo',
             isPublished: false
           }
@@ -276,19 +278,20 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
       });
 
       await waitFor(() => {
-        expect(screen.getByText(/Cadastro realizado com sucesso!/i)).not.toBeNull();
+        expect(screen.getByText(/Confirme seu e-mail para criar a loja!/i)).not.toBeNull();
       });
     });
 
-    it('permite selecionar "Prestador de Serviços" e envia type: "servico" no cadastro público e pelo Painel Master', async () => {
+    it('permite selecionar "Prestador de Serviços" e envia type: "servico" no cadastro público (aguardando confirmação) e pelo Painel Master', async () => {
       vi.mocked(apiService.register).mockResolvedValueOnce({
         success: true,
+        pendingConfirmation: true,
         emailQueued: true,
         store: {
-          id: 'store-svc-1',
           name: 'Prestação Ágil',
-          slug: 'prestacao-agil',
+          slug: 'prestacao_agil',
           type: 'servico',
+          email: 'servico@agil.com',
           isPublished: false,
         } as any,
       });
@@ -319,12 +322,16 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
             state: 'SP',
           })
         );
-        expect(mockRefreshDatabaseStatus).toHaveBeenCalled();
-        expect(mockUpsertStoreInState).toHaveBeenCalledWith(
-          expect.objectContaining({ id: 'store-svc-1', type: 'servico' })
-        );
-        expect(mockSelectStore).toHaveBeenCalledWith('store-svc-1');
+        expect(mockUpsertStoreInState).not.toHaveBeenCalled();
+        expect(mockSelectStore).not.toHaveBeenCalled();
+        expect(screen.getByText(/Confirme seu e-mail para criar a loja!/i)).not.toBeNull();
         expect(screen.getByText(/Modelo: Prestador de Serviços/i)).not.toBeNull();
+      });
+
+      const resendBtn = screen.getByRole('button', { name: /Reenviar E-mail de Confirmação/i });
+      fireEvent.click(resendBtn);
+      await waitFor(() => {
+        expect(apiService.resendVerificationEmail).toHaveBeenCalledWith('servico@agil.com');
       });
 
       unmount();
@@ -377,11 +384,11 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
     it('respeita initialType="produto" pré-selecionado pelos cards da Landing Page', async () => {
       vi.mocked(apiService.register).mockResolvedValueOnce({
         success: true,
+        pendingConfirmation: true,
         emailQueued: true,
         store: {
-          id: 'store-prod-init',
           name: 'Eletrônicos Express',
-          slug: 'eletronicos-express',
+          slug: 'eletronicos_express',
           type: 'produto',
           isPublished: false,
         } as any,
@@ -408,7 +415,7 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
         expect(apiService.register).toHaveBeenCalledWith(
           expect.objectContaining({ type: 'produto', name: 'Eletrônicos Express' })
         );
-        expect(mockSelectStore).toHaveBeenCalledWith('store-prod-init');
+        expect(mockSelectStore).not.toHaveBeenCalled();
         expect(screen.getByText(/Modelo: Produtos Físicos/i)).not.toBeNull();
       });
     });

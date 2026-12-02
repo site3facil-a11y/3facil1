@@ -5,7 +5,7 @@ import path from 'path';
 import fs from 'fs';
 import sharp from 'sharp';
 import { createApp } from '../src/server/app.js';
-import { generateToken, hashPassword } from '../server/authService.js';
+import { generateToken, hashPassword, comparePassword, initAuthAccounts } from '../server/authService.js';
 import { diskStorage } from '../server/diskStorage.js';
 import crypto from 'crypto';
 
@@ -382,12 +382,13 @@ describe('7. Blindagem do Registro Público (Falha 1)', () => {
     expect(res.body.user.role).not.toBe('superadmin');
   });
 
-  it('Register com storeId de outra loja cria uma loja NOVA e não vincula à existente', async () => {
+  it('Register com storeId de outra loja cria uma loja NOVA após confirmação e não vincula à existente', async () => {
+    const email = `hacker-loja-${Date.now()}@teste.com`;
     const res = await request(app)
       .post('/api/auth/register')
       .send({
         name: 'Tentativa Roubo de Loja',
-        email: `hacker-loja-${Date.now()}@teste.com`,
+        email,
         password: 'ValidPassword123!',
         type: 'produtos',
         whatsapp: '11999998888',
@@ -395,23 +396,36 @@ describe('7. Blindagem do Registro Público (Falha 1)', () => {
       });
 
     expect(res.status).toBe(201);
-    expect(res.body.user.storeId).toBeDefined();
-    expect(res.body.user.storeId).not.toBe('store-b');
+    expect(res.body.pendingConfirmation).toBe(true);
+    expect(res.body.token).toBeUndefined();
+
+    const pending = diskStorage.findPendingRegistrationByEmail(email);
+    expect(pending).not.toBeNull();
+    const verifyRes = await request(app).get(`/api/auth/verify-email?token=${pending!.tokenHash}`);
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.body.user.storeId).toBeDefined();
+    expect(verifyRes.body.user.storeId).not.toBe('store-b');
   });
 
-  it('Token de conta recém-registrada recebe 403 em PUT /api/settings', async () => {
+  it('Token de conta recém-confirmada recebe 403 em PUT /api/settings', async () => {
+    const email = `novo-lojista-${Date.now()}@teste.com`;
     const regRes = await request(app)
       .post('/api/auth/register')
       .send({
         name: 'Nova Loja Varejo',
-        email: `novo-lojista-${Date.now()}@teste.com`,
+        email,
         password: 'ValidPassword123!',
         type: 'produtos',
         whatsapp: '11999998888'
       });
 
     expect(regRes.status).toBe(201);
-    const newToken = regRes.body.token;
+    expect(regRes.body.token).toBeUndefined();
+
+    const pending = diskStorage.findPendingRegistrationByEmail(email);
+    const verifyRes = await request(app).get(`/api/auth/verify-email?token=${pending!.tokenHash}`);
+    expect(verifyRes.status).toBe(200);
+    const newToken = verifyRes.body.token;
 
     const settingsRes = await request(app)
       .put('/api/settings')
@@ -1046,8 +1060,9 @@ describe('15. Sistema de E-mails Resiliente e Notificação de Leads', () => {
     expect(res.status).toBe(401);
   });
 
-  it('/api/auth/register com id/plan/isVerified/nextDueDate/role no corpo: ignora todos e cria loja nova com id gerado', async () => {
+  it('/api/auth/register com id/plan/isVerified/nextDueDate/role no corpo: ignora todos, só cria loja após confirmação com id gerado e plano starter', async () => {
     const testEmail = `mass-assign-${Date.now()}@teste.com`;
+    const storesCountBefore = diskStorage.getStores().length;
     const res = await request(app)
       .post('/api/auth/register')
       .set('X-Forwarded-For', '198.51.100.11')
@@ -1066,19 +1081,33 @@ describe('15. Sistema de E-mails Resiliente e Notificação de Leads', () => {
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
+    expect(res.body.pendingConfirmation).toBe(true);
     expect(res.body.user.role).toBe('lojista');
-    expect(res.body.store.id).not.toBe('hacked-store-id-999');
-    expect(res.body.store.id).toMatch(/^store-/);
+    expect(res.body.store.id).toBeUndefined();
     expect(res.body.store.isPublished).toBe(false);
 
-    const savedStore = diskStorage.findStoreById(res.body.store.id);
+    // Antes de confirmar e-mail, nenhuma loja ou conta foi gravada em stores/contas
+    expect(diskStorage.getStores().length).toBe(storesCountBefore);
+    expect(diskStorage.findAccountByEmail(testEmail)).toBeNull();
+
+    const pending = diskStorage.findPendingRegistrationByEmail(testEmail);
+    expect(pending).not.toBeNull();
+
+    const verifyRes = await request(app).get(`/api/auth/verify-email?token=${pending!.tokenHash}`);
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.body.store.id).not.toBe('hacked-store-id-999');
+    expect(verifyRes.body.store.id).toMatch(/^store-/);
+    expect(verifyRes.body.store.isPublished).toBe(true);
+
+    const savedStore = diskStorage.findStoreById(verifyRes.body.store.id);
     expect(savedStore?.plan).toBe('starter');
-    expect(savedStore?.isPublished).toBe(false);
+    expect(savedStore?.isPublished).toBe(true);
   });
 
   it('register com id de loja existente nunca altera essa loja', async () => {
     const storeBefore = diskStorage.findStoreById('store-a');
     const originalName = storeBefore?.name;
+    const hijackEmail = `sequestro-${Date.now()}@teste.com`;
 
     const res = await request(app)
       .post('/api/auth/register')
@@ -1086,17 +1115,21 @@ describe('15. Sistema de E-mails Resiliente e Notificação de Leads', () => {
       .send({
         id: 'store-a',
         name: 'Tentativa De Sequestro',
-        email: `sequestro-${Date.now()}@teste.com`,
+        email: hijackEmail,
         password: 'PasswordSuperSegura123!',
         whatsapp: '11999998888',
         type: 'veiculo'
       });
 
     expect(res.status).toBe(201);
+    const pending = diskStorage.findPendingRegistrationByEmail(hijackEmail);
+    const verifyRes = await request(app).get(`/api/auth/verify-email?token=${pending!.tokenHash}`);
+    expect(verifyRes.status).toBe(200);
+
     const storeAfter = diskStorage.findStoreById('store-a');
     expect(storeAfter?.name).toBe(originalName);
     expect(storeAfter?.name).not.toBe('Tentativa De Sequestro');
-    expect(res.body.store.id).not.toBe('store-a');
+    expect(verifyRes.body.store.id).not.toBe('store-a');
   });
 
   it('senha de 6 caracteres -> 400; sem senha -> 400; nenhuma conta com senha 123456', async () => {
@@ -1151,13 +1184,19 @@ describe('15. Sistema de E-mails Resiliente e Notificação de Leads', () => {
     expect(JSON.stringify(res.body)).not.toContain(plainPassword);
     expect((res.body.store as any).password).toBeUndefined();
 
-    const storeInDisk = diskStorage.findStoreById(res.body.store.id);
+    const pendingInDisk = diskStorage.findPendingRegistrationByEmail(testEmail);
+    expect(pendingInDisk).not.toBeNull();
+    expect(JSON.stringify(pendingInDisk)).not.toContain(plainPassword);
+    expect((pendingInDisk as any).password).toBeUndefined();
+
+    const verifyRes = await request(app).get(`/api/auth/verify-email?token=${pendingInDisk!.tokenHash}`);
+    expect(verifyRes.status).toBe(200);
+    const storeInDisk = diskStorage.findStoreById(verifyRes.body.storeId);
     expect((storeInDisk as any).password).toBeUndefined();
 
     const { buildWelcomeEmailContent } = await import('../server/emailService.js');
-    const testStore = diskStorage.findStoreById(res.body.store.id)!;
     const originUrl = 'https://3facil.com';
-    const emailContent = buildWelcomeEmailContent(testStore, `${originUrl}/api/auth/verify-email?token=abc`, originUrl);
+    const emailContent = buildWelcomeEmailContent(storeInDisk!, `${originUrl}/api/auth/verify-email?token=abc`, originUrl);
     expect(emailContent.html).not.toContain(plainPassword);
     expect(emailContent.text).not.toContain(plainPassword);
     expect(emailContent.html).not.toContain('Senha');
@@ -1193,58 +1232,89 @@ describe('15. Sistema de E-mails Resiliente e Notificação de Leads', () => {
     expect(r6.status).toBe(429);
   });
 
-  it('loja não publicada antes da confirmação; token expirado ou reutilizado -> 400', async () => {
+  it('loja e conta NÃO são criadas antes da confirmação; token válido cria e publica, reutilizado ou expirado -> 400', async () => {
+    const { vi } = await import('vitest');
+    const emailServiceModule = await import('../server/emailService.js');
+    const spyWelcome = vi.spyOn(emailServiceModule, 'sendWelcomeEmail').mockResolvedValue({
+      success: true,
+      simulated: false,
+      message: 'Enviado'
+    });
+
     const emailVerify = `verify-flow-${Date.now()}@teste.com`;
-    const regRes = await request(app)
-      .post('/api/auth/register')
-      .set('X-Forwarded-For', '198.51.100.88')
-      .send({
-        name: 'Loja A Confirmar',
-        email: emailVerify,
-        password: 'MinhaSenhaSegura123!',
-        whatsapp: '11999998888'
+    const slugDesired = `loja_confirmar_${Date.now().toString(36).slice(-5)}`;
+    const storesBefore = diskStorage.getStores().length;
+
+    try {
+      const regRes = await request(app)
+        .post('/api/auth/register')
+        .set('X-Forwarded-For', '198.51.100.88')
+        .send({
+          name: 'Loja A Confirmar',
+          slug: slugDesired,
+          email: emailVerify,
+          password: 'MinhaSenhaSegura123!',
+          whatsapp: '11999998888'
+        });
+
+      expect(regRes.status).toBe(201);
+      expect(regRes.body.pendingConfirmation).toBe(true);
+
+      // Proteção antibot: zero lojas e zero contas criadas antes da confirmação
+      expect(diskStorage.getStores().length).toBe(storesBefore);
+      expect(diskStorage.findAccountByEmail(emailVerify)).toBeNull();
+
+      // Login antes da confirmação deve falhar (401)
+      const loginBefore = await request(app)
+        .post('/api/auth/login')
+        .send({ email: emailVerify, password: 'MinhaSenhaSegura123!' });
+      expect(loginBefore.status).toBe(401);
+
+      // Token inválido/inexistente -> 400
+      const resInv = await request(app).get('/api/auth/verify-email?token=token_falso_123');
+      expect(resInv.status).toBe(400);
+
+      // Extrai token real do link enviado por e-mail
+      const sentUrl = spyWelcome.mock.calls[0]?.[1] || '';
+      const rawToken = new URL(sentUrl).searchParams.get('token')!;
+      expect(rawToken).toBeTruthy();
+
+      // Consumo com sucesso -> 200, cria loja publicada e conta verificada
+      const resValid = await request(app).get(`/api/auth/verify-email?token=${rawToken}`);
+      expect(resValid.status).toBe(200);
+      expect(resValid.body.success).toBe(true);
+      expect(resValid.body.created).toBe(true);
+      expect(resValid.body.token).toBeTruthy();
+      expect(diskStorage.findStoreById(resValid.body.storeId)?.isPublished).toBe(true);
+      expect(diskStorage.findAccountByEmail(emailVerify)?.email_verified).toBe(true);
+
+      // Reutilização do mesmo token -> 400
+      const resReused = await request(app).get(`/api/auth/verify-email?token=${rawToken}`);
+      expect(resReused.status).toBe(400);
+
+      // Pré-cadastro expirado -> 400 e não cria loja
+      const expiredRaw = crypto.randomBytes(32).toString('hex');
+      const expiredEmail = `expired-${Date.now()}@teste.com`;
+      diskStorage.savePendingRegistration({
+        tokenHash: crypto.createHash('sha256').update(expiredRaw).digest('hex'),
+        email: expiredEmail,
+        passwordHash: await hashPassword('MinhaSenhaSegura123!'),
+        name: 'Loja Expirada',
+        slug: `expirada_${Date.now().toString(36).slice(-4)}`,
+        type: 'produto',
+        whatsapp: '11999998888',
+        phone: '11999998888',
+        city: 'São Paulo',
+        state: 'SP',
+        expiresAt: Date.now() - 1000,
+        createdAt: new Date().toISOString()
       });
-
-    expect(regRes.status).toBe(201);
-    const newStoreId = regRes.body.store.id;
-    expect(diskStorage.findStoreById(newStoreId)?.isPublished).toBe(false);
-
-    // Token inválido/inexistente -> 400
-    const resInv = await request(app).get('/api/auth/verify-email?token=token_falso_123');
-    expect(resInv.status).toBe(400);
-
-    // Token válido
-    const rawToken = crypto.randomBytes(32).toString('hex');
-    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-    diskStorage.saveEmailVerificationToken({
-      tokenHash,
-      email: emailVerify,
-      storeId: newStoreId,
-      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
-      used: false
-    });
-
-    // Consumo com sucesso -> 200 e publica loja
-    const resValid = await request(app).get(`/api/auth/verify-email?token=${rawToken}`);
-    expect(resValid.status).toBe(200);
-    expect(resValid.body.success).toBe(true);
-    expect(diskStorage.findStoreById(newStoreId)?.isPublished).toBe(true);
-
-    // Reutilização do mesmo token -> 400
-    const resReused = await request(app).get(`/api/auth/verify-email?token=${rawToken}`);
-    expect(resReused.status).toBe(400);
-
-    // Token expirado -> 400
-    const expiredRaw = crypto.randomBytes(32).toString('hex');
-    diskStorage.saveEmailVerificationToken({
-      tokenHash: crypto.createHash('sha256').update(expiredRaw).digest('hex'),
-      email: emailVerify,
-      storeId: newStoreId,
-      expiresAt: Date.now() - 1000,
-      used: false
-    });
-    const resExp = await request(app).get(`/api/auth/verify-email?token=${expiredRaw}`);
-    expect(resExp.status).toBe(400);
+      const resExp = await request(app).get(`/api/auth/verify-email?token=${expiredRaw}`);
+      expect(resExp.status).toBe(400);
+      expect(diskStorage.findAccountByEmail(expiredEmail)).toBeNull();
+    } finally {
+      spyWelcome.mockRestore();
+    }
   });
 
   it('falha simulada do PostgreSQL -> 503 e nenhuma conta criada', async () => {
@@ -1395,6 +1465,11 @@ describe('16. Segurança de APP_URL (HTTPS) e Logs Reais de Envio de E-mail', ()
       expect(resendVerificationUrl).toMatch(/^https:\/\/confiavel\.3facil\.com\/api\/auth\/verify-email\?token=/);
       expect(resendVerificationUrl).not.toContain('evil-phishing');
 
+      // Confirma o e-mail para efetivar a conta e a loja antes do forgot-password / send-welcome
+      const rawTokenFromResend = new URL(resendVerificationUrl!).searchParams.get('token')!;
+      const verifyConfirmRes = await request(app).get(`/api/auth/verify-email?token=${rawTokenFromResend}`);
+      expect(verifyConfirmRes.status).toBe(200);
+
       // 3. POST /api/auth/forgot-password com Origin e Host forjados
       const forgotRes = await request(app)
         .post('/api/auth/forgot-password')
@@ -1410,7 +1485,7 @@ describe('16. Segurança de APP_URL (HTTPS) e Logs Reais de Envio de E-mail', ()
 
       // 4. POST /api/email/send-welcome com Origin e Host forjados
       spyWelcome.mockClear();
-      const storeForWelcome = diskStorage.findStoreById(regRes.body.store.id);
+      const storeForWelcome = diskStorage.findStoreById(verifyConfirmRes.body.storeId);
       const welcomeRes = await request(app)
         .post('/api/email/send-welcome')
         .set('Authorization', `Bearer ${superAdminToken}`)
@@ -1571,6 +1646,9 @@ describe('17. Gestão e Exclusão de Contas (/api/system/accounts)', () => {
           type: 'produto'
         });
       expect(reg1.status).toBe(201);
+      const token1 = new URL(spyWelcome.mock.calls[0][1]!).searchParams.get('token')!;
+      const ver1 = await request(app).get(`/api/auth/verify-email?token=${token1}`);
+      expect(ver1.status).toBe(200);
 
       const email2 = `del-acc-2-${Date.now()}@teste.com`;
       const reg2 = await request(app)
@@ -1584,15 +1662,18 @@ describe('17. Gestão e Exclusão de Contas (/api/system/accounts)', () => {
           type: 'produto'
         });
       expect(reg2.status).toBe(201);
+      const token2 = new URL(spyWelcome.mock.calls[1][1]!).searchParams.get('token')!;
+      const ver2 = await request(app).get(`/api/auth/verify-email?token=${token2}`);
+      expect(ver2.status).toBe(200);
 
       // 1. Excluir conta 1 mantendo a loja (sem ?deleteStore=true)
       const delRes1 = await request(app)
-        .delete(`/api/system/accounts/${encodeURIComponent(reg1.body.user.id)}`)
+        .delete(`/api/system/accounts/${encodeURIComponent(ver1.body.user.id)}`)
         .set('Authorization', `Bearer ${superAdminToken}`);
       expect(delRes1.status).toBe(200);
       expect(delRes1.body.success).toBe(true);
-      expect(diskStorage.findAccountById(reg1.body.user.id)).toBeNull();
-      expect(diskStorage.findStoreById(reg1.body.store.id)).not.toBeNull();
+      expect(diskStorage.findAccountById(ver1.body.user.id)).toBeNull();
+      expect(diskStorage.findStoreById(ver1.body.storeId)).not.toBeNull();
 
       // Não deve reaparecer na listagem como store-account-*
       const listAfter1 = await request(app)
@@ -1603,13 +1684,13 @@ describe('17. Gestão e Exclusão de Contas (/api/system/accounts)', () => {
 
       // 2. Excluir conta 2 junto com a loja (?deleteStore=true)
       const delRes2 = await request(app)
-        .delete(`/api/system/accounts/${encodeURIComponent(reg2.body.user.id)}?deleteStore=true`)
+        .delete(`/api/system/accounts/${encodeURIComponent(ver2.body.user.id)}?deleteStore=true`)
         .set('Authorization', `Bearer ${superAdminToken}`);
       expect(delRes2.status).toBe(200);
       expect(delRes2.body.success).toBe(true);
       expect(delRes2.body.deletedStore).toBe(true);
-      expect(diskStorage.findAccountById(reg2.body.user.id)).toBeNull();
-      expect(diskStorage.findStoreById(reg2.body.store.id)).toBeNull();
+      expect(diskStorage.findAccountById(ver2.body.user.id)).toBeNull();
+      expect(diskStorage.findStoreById(ver2.body.storeId)).toBeNull();
     } finally {
       spyWelcome.mockRestore();
     }
@@ -1720,41 +1801,48 @@ describe('17. Gestão e Exclusão de Contas (/api/system/accounts)', () => {
       expect(regB.status).toBe(201);
       expect(regC.status).toBe(201);
 
+      const verA = await request(app).get(`/api/auth/verify-email?token=${new URL(spyWelcome.mock.calls[0][1]!).searchParams.get('token')}`);
+      const verB = await request(app).get(`/api/auth/verify-email?token=${new URL(spyWelcome.mock.calls[1][1]!).searchParams.get('token')}`);
+      const verC = await request(app).get(`/api/auth/verify-email?token=${new URL(spyWelcome.mock.calls[2][1]!).searchParams.get('token')}`);
+      expect(verA.status).toBe(200);
+      expect(verB.status).toBe(200);
+      expect(verC.status).toBe(200);
+
       // 1. Bulk delete mantendo lojas (inclui user-admin para testar proteção parcial)
       const bulkKeepRes = await request(app)
         .post('/api/system/accounts/bulk-delete')
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
-          ids: [regA.body.user.id, regB.body.user.id, 'user-admin'],
+          ids: [verA.body.user.id, verB.body.user.id, 'user-admin'],
           deleteStore: false
         });
 
       expect(bulkKeepRes.status).toBe(200);
       expect(bulkKeepRes.body.success).toBe(true);
       expect(bulkKeepRes.body.deletedCount).toBe(2);
-      expect(bulkKeepRes.body.deletedIds).toEqual([regA.body.user.id, regB.body.user.id]);
+      expect(bulkKeepRes.body.deletedIds).toEqual([verA.body.user.id, verB.body.user.id]);
       expect(bulkKeepRes.body.failed.length).toBe(1);
       expect(bulkKeepRes.body.failed[0].id).toBe('user-admin');
       expect(diskStorage.findAccountById('user-admin')).not.toBeNull();
-      expect(diskStorage.findAccountById(regA.body.user.id)).toBeNull();
-      expect(diskStorage.findAccountById(regB.body.user.id)).toBeNull();
-      expect(diskStorage.findStoreById(regA.body.store.id)).not.toBeNull();
-      expect(diskStorage.findStoreById(regB.body.store.id)).not.toBeNull();
+      expect(diskStorage.findAccountById(verA.body.user.id)).toBeNull();
+      expect(diskStorage.findAccountById(verB.body.user.id)).toBeNull();
+      expect(diskStorage.findStoreById(verA.body.storeId)).not.toBeNull();
+      expect(diskStorage.findStoreById(verB.body.storeId)).not.toBeNull();
 
       // 2. Bulk delete com deleteStore: true
       const bulkDelStoreRes = await request(app)
         .post('/api/system/accounts/bulk-delete')
         .set('Authorization', `Bearer ${superAdminToken}`)
         .send({
-          ids: [regC.body.user.id],
+          ids: [verC.body.user.id],
           deleteStore: true
         });
 
       expect(bulkDelStoreRes.status).toBe(200);
       expect(bulkDelStoreRes.body.deletedCount).toBe(1);
       expect(bulkDelStoreRes.body.deletedStore).toBe(true);
-      expect(diskStorage.findAccountById(regC.body.user.id)).toBeNull();
-      expect(diskStorage.findStoreById(regC.body.store.id)).toBeNull();
+      expect(diskStorage.findAccountById(verC.body.user.id)).toBeNull();
+      expect(diskStorage.findStoreById(verC.body.storeId)).toBeNull();
 
       // 3. Enviar apenas user-admin -> 400
       const onlySelfRes = await request(app)
@@ -1781,17 +1869,47 @@ describe('17. Gestão e Exclusão de Contas (/api/system/accounts)', () => {
 
     try {
       const targetEmail = `resend-admin-${Date.now()}@teste.com`;
-      const regRes = await request(app)
-        .post('/api/auth/register')
-        .set('X-Forwarded-For', '198.51.100.143')
-        .send({
-          name: 'Loja Reenvio Admin',
-          email: targetEmail,
-          password: 'PasswordSuperSegura123!',
-          whatsapp: '11999998888',
-          type: 'produto'
-        });
-      expect(regRes.status).toBe(201);
+      const storeResendId = `store-resend-${Date.now()}`;
+      const accountResendId = `acc-resend-${Date.now()}`;
+
+      diskStorage.saveStore({
+        id: storeResendId,
+        name: 'Loja Reenvio Admin',
+        slug: `loja-reenvio-${Date.now().toString(36)}`,
+        type: 'produto',
+        description: '',
+        slogan: '',
+        themeColor: '#2563eb',
+        email: targetEmail,
+        ownerEmail: targetEmail,
+        whatsapp: '11999998888',
+        phone: '11999998888',
+        city: 'São Paulo',
+        state: 'SP',
+        ownerName: 'Lojista Reenvio',
+        ownerPhone: '11999998888',
+        plan: 'starter',
+        monthlyFee: 30,
+        subscriptionStatus: 'trial',
+        nextDueDate: '2026-12-01',
+        isPublished: false,
+        enableWhatsApp: true,
+        enableEmailProposal: true,
+        currency: 'BRL',
+        createdAt: new Date().toISOString()
+      });
+
+      diskStorage.saveAccount({
+        id: accountResendId,
+        email: targetEmail,
+        password_hash: await hashPassword('PasswordSuperSegura123!'),
+        role: 'lojista',
+        loja_id: storeResendId,
+        failed_attempts: 0,
+        locked_until: null,
+        email_verified: false,
+        created_at: new Date().toISOString()
+      });
 
       spyWelcome.mockClear();
       spyWelcome.mockResolvedValueOnce({
@@ -1801,7 +1919,7 @@ describe('17. Gestão e Exclusão de Contas (/api/system/accounts)', () => {
       });
 
       const resendOk = await request(app)
-        .post(`/api/system/accounts/${encodeURIComponent(regRes.body.user.id)}/resend-verification`)
+        .post(`/api/system/accounts/${encodeURIComponent(accountResendId)}/resend-verification`)
         .set('Authorization', `Bearer ${superAdminToken}`)
         .set('Origin', 'https://evil-phishing.example')
         .set('Host', 'evil-phishing.example');
@@ -1824,7 +1942,7 @@ describe('17. Gestão e Exclusão de Contas (/api/system/accounts)', () => {
       });
 
       const resendSim = await request(app)
-        .post(`/api/system/accounts/${encodeURIComponent(regRes.body.user.id)}/resend-verification`)
+        .post(`/api/system/accounts/${encodeURIComponent(accountResendId)}/resend-verification`)
         .set('Authorization', `Bearer ${superAdminToken}`);
 
       expect(resendSim.status).toBe(200);
@@ -2093,5 +2211,57 @@ describe('18. Criação de Lojas por Tipo (Serviço, Imóvel, Veículo, Produto)
     expect(res.body.success).toBe(true);
     expect(res.body.item.itemType).toBe('servico');
     expect(res.body.item.priceType).toBe('a_partir_de');
+  });
+
+  it('initAuthAccounts preserva senha alterada do Super Admin entre reinicializações/deploys e PUT /api/settings atualiza hash sem salvar texto claro', async () => {
+    const prevAdminEmail = process.env.ADMIN_EMAIL;
+    const prevAdminPassword = process.env.ADMIN_PASSWORD;
+    const prevForceSync = process.env.FORCE_ADMIN_SYNC;
+
+    try {
+      process.env.ADMIN_EMAIL = 'admin-test@3facil.com';
+      process.env.ADMIN_PASSWORD = 'InitialEnvPassword123!';
+      delete process.env.FORCE_ADMIN_SYNC;
+
+      // 1. Atualiza senha do Super Admin via PUT /api/settings
+      const newPass = 'MinhaNovaSenhaForte2026!';
+      const putRes = await request(app)
+        .put('/api/settings')
+        .set('Authorization', `Bearer ${superAdminToken}`)
+        .send({
+          platformName: '3Fácil Plataforma Segura',
+          superAdminEmail: 'admin-test@3facil.com',
+          superAdminPassword: newPass
+        });
+
+      expect(putRes.status).toBe(200);
+      expect(putRes.body.success).toBe(true);
+      expect(putRes.body.settings.superAdminPassword).toBeUndefined();
+
+      // Garante que settings.json não guarda senha em texto claro
+      const savedSettings = diskStorage.getSettings() as any;
+      expect(savedSettings.superAdminPassword).toBeUndefined();
+
+      // Garante que o hash da conta foi atualizado
+      const updatedAcc = diskStorage.findAccountByEmail('admin-test@3facil.com');
+      expect(updatedAcc).not.toBeNull();
+      expect(await comparePassword(newPass, updatedAcc!.password_hash)).toBe(true);
+
+      // 2. Simula reinicialização/atualização do servidor chamando initAuthAccounts()
+      await initAuthAccounts();
+
+      // A senha salva deve permanecer a nova (não voltar para InitialEnvPassword123!)
+      const afterRestartAcc = diskStorage.findAccountByEmail('admin-test@3facil.com');
+      expect(afterRestartAcc).not.toBeNull();
+      expect(await comparePassword(newPass, afterRestartAcc!.password_hash)).toBe(true);
+      expect(await comparePassword('InitialEnvPassword123!', afterRestartAcc!.password_hash)).toBe(false);
+    } finally {
+      if (prevAdminEmail !== undefined) process.env.ADMIN_EMAIL = prevAdminEmail;
+      else delete process.env.ADMIN_EMAIL;
+      if (prevAdminPassword !== undefined) process.env.ADMIN_PASSWORD = prevAdminPassword;
+      else delete process.env.ADMIN_PASSWORD;
+      if (prevForceSync !== undefined) process.env.FORCE_ADMIN_SYNC = prevForceSync;
+      else delete process.env.FORCE_ADMIN_SYNC;
+    }
   });
 });

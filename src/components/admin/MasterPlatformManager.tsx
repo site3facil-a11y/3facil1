@@ -4086,6 +4086,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
               onSubmit={(e) => {
                 e.preventDefault();
                 updatePlatformSettings(tempSettings);
+                setTempSettings((prev) => ({ ...prev, superAdminPassword: '' }));
                 setIsSettingsModalOpen(false);
               }}
               className="space-y-4"
@@ -4162,20 +4163,19 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-slate-400 mb-1">Senha de Login</label>
+                    <label className="block text-xs text-slate-400 mb-1">Nova Senha de Login (opcional)</label>
                     <input
-                      type="text"
-                      required
+                      type="password"
                       minLength={6}
                       value={tempSettings.superAdminPassword || ''}
                       onChange={(e) => setTempSettings({ ...tempSettings, superAdminPassword: e.target.value })}
-                      placeholder="Digite uma senha forte"
+                      placeholder="Deixe em branco para manter a senha atual"
                       className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white focus:outline-none focus:border-blue-500 font-mono"
                     />
                   </div>
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1.5">
-                  Essa é a senha usada pra entrar como Super Admin (você). Evite senhas fracas ou previsíveis.
+                  Preencha apenas se quiser alterar sua senha de Super Admin. Ela é criptografada e preservada entre atualizações.
                 </p>
               </div>
 

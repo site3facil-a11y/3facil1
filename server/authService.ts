@@ -47,53 +47,73 @@ export function generateToken(payload: { sub: string; role: string; storeId?: st
   );
 }
 
-// Inicializar e sincronizar super admin e contas demo conforme as regras de auditoria
+// Inicializar super admin (apenas cria se ainda não existir, preservando senhas alteradas entre deploys)
 export async function initAuthAccounts() {
   const adminEmail = process.env.ADMIN_EMAIL?.toLowerCase().trim();
   const adminPassword = process.env.ADMIN_PASSWORD;
+  const forceAdminSync = process.env.FORCE_ADMIN_SYNC === 'true';
 
-  // 1. Criar/atualizar Super Admin
+  // 1. Criar Super Admin inicial (sem sobrescrever senha já alterada em atualizações/restarts)
   if (adminEmail && adminPassword) {
     try {
-      const passwordHash = await hashPassword(adminPassword);
-      const adminAccount: UserAccount = {
-        id: 'superadmin-01',
-        email: adminEmail,
-        password_hash: passwordHash,
-        role: 'superadmin',
-        loja_id: null,
-        created_at: new Date().toISOString(),
-        failed_attempts: 0,
-        locked_until: null
+      const existingDiskAccount = diskStorage.findAccountByEmail(adminEmail);
+      let passwordHash: string | null = null;
+      const getOrHashPassword = async () => {
+        if (!passwordHash) {
+          passwordHash = await hashPassword(adminPassword);
+        }
+        return passwordHash;
       };
 
-      // Salvar em disco
-      diskStorage.saveAccount(adminAccount);
+      if (!existingDiskAccount || forceAdminSync) {
+        const hash = await getOrHashPassword();
+        const adminAccount: UserAccount = {
+          id: existingDiskAccount?.id || 'superadmin-01',
+          email: adminEmail,
+          password_hash: hash,
+          role: 'superadmin',
+          loja_id: null,
+          created_at: existingDiskAccount?.created_at || new Date().toISOString(),
+          failed_attempts: 0,
+          locked_until: null
+        };
+        diskStorage.saveAccount(adminAccount);
+      }
 
-      // Salvar em PostgreSQL se disponível
+      // Salvar em PostgreSQL se disponível (ON CONFLICT DO NOTHING preserva senha redefinida pelo usuário)
       if (isPostgresAvailable()) {
         try {
           const client = await pool.connect();
           try {
-            await client.query(`
-              INSERT INTO usuarios.contas (
-                id, email, password_hash, role, loja_id, failed_attempts, locked_until
-              ) VALUES ($1, $2, $3, $4, $5, $6, $7)
-              ON CONFLICT (email) DO UPDATE SET
-                password_hash = EXCLUDED.password_hash,
-                role = EXCLUDED.role,
-                failed_attempts = 0,
-                locked_until = NULL,
-                updated_at = CURRENT_TIMESTAMP
-            `, [
-              '00000000-0000-0000-0000-000000000001',
-              adminEmail,
-              passwordHash,
-              'superadmin',
-              null,
-              0,
-              null
-            ]);
+            const existingPg = await client.query(
+              'SELECT id FROM usuarios.contas WHERE LOWER(TRIM(email)) = $1 LIMIT 1',
+              [adminEmail]
+            );
+
+            if (existingPg.rows.length === 0) {
+              const hash = await getOrHashPassword();
+              await client.query(`
+                INSERT INTO usuarios.contas (
+                  id, email, password_hash, role, loja_id, failed_attempts, locked_until
+                ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+                ON CONFLICT (email) DO NOTHING
+              `, [
+                '00000000-0000-0000-0000-000000000001',
+                adminEmail,
+                hash,
+                'superadmin',
+                null,
+                0,
+                null
+              ]);
+            } else if (forceAdminSync) {
+              const hash = await getOrHashPassword();
+              await client.query(`
+                UPDATE usuarios.contas
+                SET password_hash = $1, role = 'superadmin', failed_attempts = 0, locked_until = NULL, updated_at = CURRENT_TIMESTAMP
+                WHERE LOWER(TRIM(email)) = $2
+              `, [hash, adminEmail]);
+            }
           } finally {
             client.release();
           }
@@ -102,12 +122,12 @@ export async function initAuthAccounts() {
         }
       }
 
-      console.log(`[Auth] Super Admin sincronizado com sucesso para: ${adminEmail}`);
+      console.log(`[Auth] Super Admin verificado para: ${adminEmail} (preservando senha salva).`);
     } catch (err: any) {
       console.error('[Auth] Erro ao sincronizar conta super admin:', err.message);
     }
   } else {
-    console.warn('[Auth] AVISO: ADMIN_EMAIL e/ou ADMIN_PASSWORD não configurados no ambiente. O super admin não foi criado/atualizado.');
+    console.warn('[Auth] AVISO: ADMIN_EMAIL e/ou ADMIN_PASSWORD não configurados no ambiente. O super admin não foi criado.');
   }
 
   // 2. Contas demo (apenas quando NODE_ENV !== 'production' e SEED_DEMO=true)

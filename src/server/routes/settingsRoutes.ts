@@ -4,6 +4,7 @@ import { validateBody } from '../validation/validate.js';
 import { updateSettingsSchema } from '../validation/schemas.js';
 import { pool, isPostgresAvailable } from '../../../server/postgres.js';
 import { diskStorage } from '../../../server/diskStorage.js';
+import { hashPassword } from '../../../server/authService.js';
 import { DEFAULT_PLATFORM_SETTINGS } from '../../data/demoStores.js';
 import { SaaSPlatformSettings } from '../../types/store.js';
 import { AppError } from '../errors/AppError.js';
@@ -34,12 +35,12 @@ router.get('/settings', optionalAuthenticateToken, async (req: Request, res: Res
     }
 
     const safeSettings = { ...(settings || DEFAULT_PLATFORM_SETTINGS) };
+    delete (safeSettings as any).superAdminPassword;
 
     if (req.user?.role !== 'superadmin') {
       delete (safeSettings as any).pixKey;
       delete (safeSettings as any).pixBeneficiary;
       delete (safeSettings as any).superAdminEmail;
-      delete (safeSettings as any).superAdminPassword;
     }
 
     res.json(safeSettings);
@@ -51,6 +52,7 @@ router.get('/settings', optionalAuthenticateToken, async (req: Request, res: Res
 /**
  * PUT /api/settings
  * Apenas Super Admin pode alterar configurações da plataforma e chave Pix.
+ * Se superAdminPassword for informado, atualiza com hash bcrypt na conta de autenticação (nunca salva senha em texto claro).
  */
 router.put(
   '/settings',
@@ -60,10 +62,22 @@ router.put(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const current = diskStorage.getSettings() || DEFAULT_PLATFORM_SETTINGS;
+      const { superAdminPassword: rawNewPassword, ...settingsBody } = req.body || {};
+
+      let newPasswordHash: string | null = null;
+      if (typeof rawNewPassword === 'string' && rawNewPassword.trim().length > 0) {
+        const trimmedPass = rawNewPassword.trim();
+        if (trimmedPass.length < 6 || trimmedPass.length > 128) {
+          throw AppError.badRequest('A senha do Super Admin deve ter entre 6 e 128 caracteres.');
+        }
+        newPasswordHash = await hashPassword(trimmedPass);
+      }
+
       const updated: SaaSPlatformSettings = {
         ...current,
-        ...req.body
+        ...settingsBody
       };
+      delete (updated as any).superAdminPassword;
 
       const dbAvailable = await isPostgresAvailable();
       if (dbAvailable) {
@@ -76,13 +90,40 @@ router.put(
               valor = EXCLUDED.valor,
               updated_at = CURRENT_TIMESTAMP
           `, [JSON.stringify(updated)]);
+
+          if (newPasswordHash) {
+            const subId = req.user?.sub || req.user?.userId;
+            const targetEmail = (updated.superAdminEmail || '').toLowerCase().trim();
+            await client.query(`
+              UPDATE usuarios.contas
+              SET password_hash = $1, failed_attempts = 0, locked_until = NULL, updated_at = CURRENT_TIMESTAMP
+              WHERE role = 'superadmin' AND (id::text = $2 OR ($3 <> '' AND LOWER(TRIM(email)) = $3))
+            `, [newPasswordHash, subId || '', targetEmail]);
+          }
         } catch (dbErr: any) {
           throw new AppError(503, 'DB_UNAVAILABLE', 'Falha ao gravar configurações no PostgreSQL.');
         } finally {
           client.release();
         }
-      } else if (process.env.NODE_ENV === 'production') {
+      } else if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DISK_FALLBACK_IN_PRODUCTION !== 'true') {
         throw new AppError(503, 'DB_UNAVAILABLE', 'Banco de dados PostgreSQL indisponível.');
+      }
+
+      if (newPasswordHash) {
+        const subId = req.user?.sub || req.user?.userId;
+        const targetEmail = (updated.superAdminEmail || '').toLowerCase().trim();
+        const diskAccounts = diskStorage.getAccounts();
+        const matchingDisk = diskAccounts.find(
+          (a) => a.role === 'superadmin' && (a.id === subId || (targetEmail && a.email.toLowerCase().trim() === targetEmail))
+        ) || diskAccounts.find((a) => a.role === 'superadmin');
+
+        if (matchingDisk) {
+          diskStorage.updateAccount(matchingDisk.id, {
+            password_hash: newPasswordHash,
+            failed_attempts: 0,
+            locked_until: null
+          });
+        }
       }
 
       diskStorage.saveSettings(updated);

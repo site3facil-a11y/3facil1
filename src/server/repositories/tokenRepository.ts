@@ -2,11 +2,146 @@ import {
   diskStorage,
   hashTokenSha256,
   EmailVerificationToken,
-  PasswordResetToken
+  PasswordResetToken,
+  PendingRegistration
 } from '../../../server/diskStorage.js';
 import { pool, isPostgresAvailable } from '../../../server/postgres.js';
 
 export const tokenRepository = {
+  async savePendingRegistration(pending: PendingRegistration): Promise<void> {
+    if (isPostgresAvailable()) {
+      try {
+        const cleanEmail = pending.email.toLowerCase().trim();
+        const client = await pool.connect();
+        try {
+          await client.query('BEGIN');
+          await client.query(
+            'DELETE FROM usuarios.pending_registrations WHERE LOWER(TRIM(email)) = $1 OR expires_at <= NOW()',
+            [cleanEmail]
+          );
+          await client.query(
+            `INSERT INTO usuarios.pending_registrations (
+              token_hash, email, password_hash, name, slug, type, whatsapp, phone, city, state, expires_at, created_at
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, to_timestamp($11 / 1000.0), $12)`,
+            [
+              pending.tokenHash,
+              cleanEmail,
+              pending.passwordHash,
+              pending.name,
+              pending.slug,
+              pending.type,
+              pending.whatsapp,
+              pending.phone || '',
+              pending.city || 'São Paulo',
+              pending.state || 'SP',
+              pending.expiresAt,
+              pending.createdAt || new Date().toISOString()
+            ]
+          );
+          await client.query('COMMIT');
+        } catch (txErr) {
+          await client.query('ROLLBACK').catch(() => {});
+          throw txErr;
+        } finally {
+          client.release();
+        }
+      } catch (err: any) {
+        console.warn('[TokenRepository] Aviso ao gravar pré-cadastro no PostgreSQL:', err?.message);
+        throw err;
+      }
+    }
+
+    diskStorage.savePendingRegistration(pending);
+  },
+
+  async findPendingRegistrationByEmail(email: string): Promise<PendingRegistration | null> {
+    const cleanEmail = email.toLowerCase().trim();
+
+    if (isPostgresAvailable()) {
+      try {
+        const client = await pool.connect();
+        try {
+          const res = await client.query(
+            `SELECT token_hash, email, password_hash, name, slug, type, whatsapp, phone, city, state,
+                    EXTRACT(EPOCH FROM expires_at) * 1000 AS expires_at_ms, created_at
+             FROM usuarios.pending_registrations
+             WHERE LOWER(TRIM(email)) = $1 AND expires_at > NOW()
+             LIMIT 1`,
+            [cleanEmail]
+          );
+          if (res.rows.length > 0) {
+            const row = res.rows[0];
+            return {
+              tokenHash: row.token_hash,
+              email: row.email,
+              passwordHash: row.password_hash,
+              name: row.name,
+              slug: row.slug,
+              type: row.type,
+              whatsapp: row.whatsapp,
+              phone: row.phone || '',
+              city: row.city || 'São Paulo',
+              state: row.state || 'SP',
+              expiresAt: Number(row.expires_at_ms),
+              createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString()
+            };
+          }
+          return null;
+        } finally {
+          client.release();
+        }
+      } catch (err: any) {
+        console.warn('[TokenRepository] Aviso ao consultar pré-cadastro no PostgreSQL:', err?.message);
+      }
+    }
+
+    return diskStorage.findPendingRegistrationByEmail(cleanEmail);
+  },
+
+  async consumePendingRegistration(tokenOrHash: string): Promise<PendingRegistration | null> {
+    const hash = hashTokenSha256(tokenOrHash);
+
+    if (isPostgresAvailable()) {
+      try {
+        const client = await pool.connect();
+        try {
+          const res = await client.query(
+            `DELETE FROM usuarios.pending_registrations
+             WHERE (token_hash = $1 OR token_hash = $2) AND expires_at > NOW()
+             RETURNING token_hash, email, password_hash, name, slug, type, whatsapp, phone, city, state,
+                       EXTRACT(EPOCH FROM expires_at) * 1000 AS expires_at_ms, created_at`,
+            [hash, tokenOrHash]
+          );
+          if (res.rows.length > 0) {
+            const row = res.rows[0];
+            diskStorage.consumePendingRegistration(tokenOrHash);
+            return {
+              tokenHash: row.token_hash,
+              email: row.email,
+              passwordHash: row.password_hash,
+              name: row.name,
+              slug: row.slug,
+              type: row.type,
+              whatsapp: row.whatsapp,
+              phone: row.phone || '',
+              city: row.city || 'São Paulo',
+              state: row.state || 'SP',
+              expiresAt: Number(row.expires_at_ms),
+              createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString()
+            };
+          }
+          return null;
+        } finally {
+          client.release();
+        }
+      } catch (err: any) {
+        console.warn('[TokenRepository] Aviso ao consumir pré-cadastro no PostgreSQL:', err?.message);
+      }
+    }
+
+    return diskStorage.consumePendingRegistration(tokenOrHash);
+  },
+
   async saveEmailVerificationToken(tokenData: EmailVerificationToken): Promise<void> {
     diskStorage.saveEmailVerificationToken(tokenData);
 
@@ -190,6 +325,9 @@ export const tokenRepository = {
     const remainingVerifications = diskStorage.getEmailVerificationTokens()
       .filter(t => t.email.toLowerCase().trim() !== cleanEmail);
     diskStorage.saveEmailVerificationTokens(remainingVerifications);
+    const remainingPending = diskStorage.getPendingRegistrations()
+      .filter(p => p.email.toLowerCase().trim() !== cleanEmail);
+    diskStorage.savePendingRegistrations(remainingPending);
 
     if (isPostgresAvailable()) {
       try {
@@ -201,6 +339,10 @@ export const tokenRepository = {
           );
           await client.query(
             'DELETE FROM usuarios.email_verification_tokens WHERE LOWER(TRIM(email)) = $1',
+            [cleanEmail]
+          );
+          await client.query(
+            'DELETE FROM usuarios.pending_registrations WHERE LOWER(TRIM(email)) = $1',
             [cleanEmail]
           );
         } finally {

@@ -161,7 +161,7 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
       return;
     }
 
-    // 6. Preparar dados da nova loja e da conta (slug limpo = 3facil.com/nome_da_loja)
+    // 6. Preparar dados do pré-cadastro pendente (loja e conta só nascem após confirmação do e-mail)
     const postgresActive = isPostgresAvailable();
     const diskSlugs = new Set(diskStorage.getStores().map(s => (s.slug || '').toLowerCase()));
     const isSlugTaken = async (candidate: string): Promise<boolean> => {
@@ -209,17 +209,67 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
       }
     }
 
-    const userRole = 'lojista';
-    const newStoreId = `store-${crypto.randomUUID()}`;
-    const accountId = crypto.randomUUID();
     const passwordHash = await hashPassword(password);
     const sanitizedType = normalizeStoreType(type);
     const normalizedState = normalizeStateUF(state);
     const nowIso = new Date().toISOString();
-    const nextDueDate = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
 
-    const newStore: StoreProfile = {
-      id: newStoreId,
+    const isProduction = process.env.NODE_ENV === 'production';
+    const allowDiskFallback = process.env.ALLOW_DISK_FALLBACK_IN_PRODUCTION === 'true';
+
+    if (isProduction && !postgresActive && !allowDiskFallback) {
+      res.status(503).json({
+        error: {
+          message: 'Serviço de banco de dados indisponível em ambiente de produção.',
+          code: 'DB_UNAVAILABLE'
+        }
+      });
+      return;
+    }
+
+    // 7. Gera token criptografado e grava APENAS o pré-cadastro pendente (24 horas, uso único)
+    const rawVerificationToken = crypto.randomBytes(32).toString('hex');
+    const verificationTokenHash = crypto.createHash('sha256').update(rawVerificationToken).digest('hex');
+    const verificationExpiresAt = Date.now() + 24 * 60 * 60 * 1000;
+
+    try {
+      await tokenRepository.savePendingRegistration({
+        tokenHash: verificationTokenHash,
+        email: cleanEmail,
+        passwordHash,
+        name: finalName,
+        slug: finalSlug,
+        type: sanitizedType,
+        whatsapp: String(whatsapp || '').slice(0, 20),
+        phone: String(phone || whatsapp || '').slice(0, 20),
+        city: (city || 'São Paulo').trim(),
+        state: normalizedState,
+        expiresAt: verificationExpiresAt,
+        createdAt: nowIso
+      });
+    } catch (txErr: any) {
+      const isSchemaError = txErr?.code === '42703' || txErr?.code === '42P01' ||
+        /column .* does not exist|relation .* does not exist/i.test(txErr?.message || '');
+
+      console.error('[Auth Register] Erro ao salvar pré-cadastro pendente:', {
+        code: txErr?.code,
+        message: txErr?.message,
+        schemaError: isSchemaError
+      });
+
+      res.status(503).json({
+        error: {
+          message: isSchemaError
+            ? 'Erro de esquema no banco de dados. Coluna ou tabela não encontrada.'
+            : 'Serviço de banco de dados temporariamente indisponível.',
+          code: isSchemaError ? 'DB_SCHEMA_ERROR' : 'DB_UNAVAILABLE'
+        }
+      });
+      return;
+    }
+
+    const previewStore: StoreProfile = {
+      id: 'pending',
       name: finalName,
       slug: finalSlug,
       type: sanitizedType,
@@ -237,175 +287,21 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
       plan: 'starter',
       monthlyFee: 30,
       subscriptionStatus: 'trial',
-      nextDueDate,
-      isPublished: false, // Inicia não publicada até confirmação por e-mail
+      nextDueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+      isPublished: false,
       enableWhatsApp: true,
       enableEmailProposal: true,
       currency: 'BRL',
       createdAt: nowIso
     };
 
-    // 7. Persistência Atômica via Transação PostgreSQL
-    const isProduction = process.env.NODE_ENV === 'production';
-    const allowDiskFallback = process.env.ALLOW_DISK_FALLBACK_IN_PRODUCTION === 'true';
-
-    if (isProduction && !postgresActive && !allowDiskFallback) {
-      res.status(503).json({
-        error: {
-          message: 'Serviço de banco de dados indisponível em ambiente de produção.',
-          code: 'DB_UNAVAILABLE'
-        }
-      });
-      return;
-    }
-
-    let postgresSucceeded = false;
-    if (postgresActive) {
-      let client;
-      try {
-        client = await pool.connect();
-      } catch (connErr: any) {
-        console.error('[Auth Register] Erro ao conectar ao PostgreSQL:', connErr.message);
-        res.status(503).json({
-          error: {
-            message: 'Serviço de banco de dados temporariamente indisponível.',
-            code: 'DB_UNAVAILABLE'
-          }
-        });
-        return;
-      }
-
-      try {
-        await client.query('BEGIN');
-
-        // Cria a loja em usuarios.lojas com is_published = false
-        const storeConfig = { ...newStore };
-        await client.query(`
-          INSERT INTO usuarios.lojas (
-            id, nome, slug, tipo, descricao, slogan, theme_color,
-            whatsapp, email, telefone, cidade, estado,
-            plano_tier, mensalidade, status_assinatura, vencimento_mensalidade,
-            owner_name, owner_email, owner_phone, password_hash,
-            configuracoes, is_published, created_at, updated_at
-          ) VALUES (
-            $1, $2, $3, $4, $5, $6, $7,
-            $8, $9, $10, $11, $12,
-            $13, $14, $15, $16,
-            $17, $18, $19, $20,
-            $21, $22, $23, $24
-          )
-        `, [
-          newStoreId,
-          newStore.name,
-          newStore.slug,
-          newStore.type,
-          newStore.description || '',
-          newStore.slogan || '',
-          newStore.themeColor || '#2563eb',
-          String(newStore.whatsapp || '').slice(0, 20),
-          newStore.email || cleanEmail,
-          String(newStore.phone || newStore.whatsapp || '').slice(0, 20),
-          newStore.city || 'São Paulo',
-          normalizedState,
-          'starter',
-          30,
-          'trial',
-          nextDueDate,
-          newStore.ownerName || newStore.name,
-          cleanEmail,
-          newStore.ownerPhone || newStore.whatsapp || '',
-          passwordHash,
-          JSON.stringify(storeConfig),
-          false, // is_published = false
-          nowIso,
-          nowIso
-        ]);
-
-        // Cria a conta em usuarios.contas com email_verified = false
-        await client.query(`
-          INSERT INTO usuarios.contas (
-            id, email, password_hash, role, loja_id, failed_attempts, locked_until, nome, email_verified, created_at, updated_at
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-        `, [
-          accountId,
-          cleanEmail,
-          passwordHash,
-          userRole,
-          newStoreId,
-          0,
-          null,
-          finalName,
-          false, // email_verified = false
-          nowIso,
-          nowIso
-        ]);
-
-        await client.query('COMMIT');
-        postgresSucceeded = true;
-      } catch (txErr: any) {
-        try {
-          await client.query('ROLLBACK');
-        } catch {
-          // Ignora erro no rollback
-        }
-        const isSchemaError = txErr?.code === '42703' || txErr?.code === '42P01' ||
-          /column .* does not exist|relation .* does not exist/i.test(txErr?.message || '');
-
-        console.error('[Auth Register] Erro na transação PostgreSQL:', {
-          code: txErr?.code,
-          message: txErr?.message,
-          detail: txErr?.detail,
-          schemaError: isSchemaError
-        });
-
-        res.status(503).json({
-          error: {
-            message: isSchemaError
-              ? 'Erro de esquema no banco de dados. Coluna ou tabela não encontrada.'
-              : 'Falha na transação ao registrar loja e conta.',
-            code: isSchemaError ? 'DB_SCHEMA_ERROR' : 'DB_UNAVAILABLE'
-          }
-        });
-        return;
-      } finally {
-        client.release();
-      }
-    }
-
-    // Persistência em disco (apenas executada se PG teve sucesso ou se não estamos em produção e PG não estava disponível)
-    diskStorage.saveStore(newStore);
-    diskStorage.saveAccount({
-      id: accountId,
-      email: cleanEmail,
-      password_hash: passwordHash,
-      role: userRole,
-      loja_id: newStoreId,
-      failed_attempts: 0,
-      locked_until: null,
-      email_verified: false,
-      created_at: nowIso
-    });
-
-    // 8. Gera token criptografado para verificação de e-mail (SHA-256, 24 horas, uso único)
-    const rawVerificationToken = crypto.randomBytes(32).toString('hex');
-    const verificationTokenHash = crypto.createHash('sha256').update(rawVerificationToken).digest('hex');
-    const verificationExpiresAt = Date.now() + 24 * 60 * 60 * 1000;
-
-    await tokenRepository.saveEmailVerificationToken({
-      tokenHash: verificationTokenHash,
-      email: cleanEmail,
-      storeId: newStoreId,
-      expiresAt: verificationExpiresAt,
-      used: false
-    });
-
     const appUrl = getTrustedAppUrl();
     const verificationUrl = `${appUrl}/api/auth/verify-email?token=${rawVerificationToken}`;
 
-    // 9. Envio de e-mail de confirmação e verificação real do resultado
+    // 8. Envio de e-mail de confirmação
     let emailQueued = false;
     try {
-      const emailResult = await sendWelcomeEmail(newStore, verificationUrl, appUrl);
+      const emailResult = await sendWelcomeEmail(previewStore, verificationUrl, appUrl);
       if (emailResult?.success && !emailResult?.simulated) {
         emailQueued = true;
         console.log(`[Auth Register] E-mail de confirmação despachado para ${cleanEmail}`);
@@ -421,52 +317,44 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
       console.warn(`[Auth Register] Falha ao enviar e-mail de confirmação para ${cleanEmail}: ${emailErr?.message || 'erro desconhecido'}`);
     }
 
-    const token = generateToken({
-      sub: accountId,
-      role: userRole,
-      storeId: newStoreId
-    });
-
-    res.cookie('auth_token', token, {
-      httpOnly: true,
-      secure: isProduction,
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000
-    });
-
     res.status(201).json({
       success: true,
+      pendingConfirmation: true,
       emailQueued,
-      token,
-      accessToken: token,
       user: {
-        id: accountId,
         email: cleanEmail,
-        role: userRole,
-        storeId: newStoreId,
+        role: 'lojista',
         emailVerified: false
       },
       store: {
-        id: newStoreId,
-        name: newStore.name,
-        slug: newStore.slug,
-        type: newStore.type,
-        city: newStore.city,
-        state: newStore.state,
-        whatsapp: newStore.whatsapp,
-        email: newStore.email,
-        ownerName: newStore.ownerName,
-        plan: newStore.plan,
-        monthlyFee: newStore.monthlyFee,
-        subscriptionStatus: newStore.subscriptionStatus,
+        name: previewStore.name,
+        slug: previewStore.slug,
+        type: previewStore.type,
+        city: previewStore.city,
+        state: previewStore.state,
+        whatsapp: previewStore.whatsapp,
+        email: previewStore.email,
+        ownerName: previewStore.ownerName,
+        plan: previewStore.plan,
+        monthlyFee: previewStore.monthlyFee,
+        subscriptionStatus: previewStore.subscriptionStatus,
         isPublished: false
       }
     });
   } catch (err: any) {
-    console.error('[Auth Route] Erro inesperado ao registrar conta:', err);
+    console.error('[Auth Route] Erro inesperado ao registrar pré-cadastro:', err);
     res.status(500).json({ error: 'Erro interno ao processar cadastro.' });
   }
 });
+
+function escapeHtmlSafe(val: string): string {
+  return String(val || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 // GET /api/auth/verify-email?token=...
 router.get('/verify-email', async (req: Request, res: Response): Promise<void> => {
@@ -478,19 +366,238 @@ router.get('/verify-email', async (req: Request, res: Response): Promise<void> =
       return;
     }
 
+    // 1. Primeiro verifica se é um pré-cadastro pendente (fluxo principal: loja só nasce após confirmação)
+    const pending = await tokenRepository.consumePendingRegistration(rawToken);
+    if (pending) {
+      const cleanEmail = pending.email.toLowerCase().trim();
+      const existingUser = await findUserByEmail(cleanEmail);
+      if (existingUser) {
+        res.status(409).json({ error: 'Este e-mail já foi confirmado e cadastrado anteriormente.' });
+        return;
+      }
+
+      const pgReady = isPostgresAvailable();
+      const diskSlugs = new Set(diskStorage.getStores().map(s => (s.slug || '').toLowerCase()));
+      const isSlugTakenNow = async (candidate: string): Promise<boolean> => {
+        if (diskSlugs.has(candidate.toLowerCase())) return true;
+        if (pgReady) {
+          try {
+            return await storeRepository.slugExists(candidate);
+          } catch {
+            return false;
+          }
+        }
+        return false;
+      };
+
+      let finalSlug = sanitizeStoreSlug(pending.slug || pending.name, 30);
+      if (finalSlug.length < 3 || isReservedStoreSlug(finalSlug)) {
+        finalSlug = `loja_${Date.now().toString(36).slice(-4)}`;
+      }
+      const baseSlug = finalSlug;
+      let counter = 2;
+      while (await isSlugTakenNow(finalSlug)) {
+        finalSlug = `${baseSlug.slice(0, 26)}_${counter}`;
+        counter += 1;
+      }
+
+      const newStoreId = `store-${crypto.randomUUID()}`;
+      const accountId = crypto.randomUUID();
+      const nowIso = new Date().toISOString();
+      const nextDueDate = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
+
+      const newStore: StoreProfile = {
+        id: newStoreId,
+        name: pending.name,
+        slug: finalSlug,
+        type: normalizeStoreType(pending.type),
+        description: '',
+        slogan: '',
+        themeColor: '#2563eb',
+        email: cleanEmail,
+        whatsapp: pending.whatsapp || '',
+        phone: pending.phone || pending.whatsapp || '',
+        city: pending.city || 'São Paulo',
+        state: normalizeStateUF(pending.state),
+        ownerName: pending.name,
+        ownerEmail: cleanEmail,
+        ownerPhone: pending.whatsapp || '',
+        plan: 'starter',
+        monthlyFee: 30,
+        subscriptionStatus: 'trial',
+        nextDueDate,
+        isPublished: true, // Criada e publicada imediatamente após confirmação do e-mail
+        enableWhatsApp: true,
+        enableEmailProposal: true,
+        currency: 'BRL',
+        createdAt: nowIso
+      };
+
+      if (pgReady) {
+        const client = await pool.connect();
+        try {
+          await client.query('BEGIN');
+
+          await client.query(`
+            INSERT INTO usuarios.lojas (
+              id, nome, slug, tipo, descricao, slogan, theme_color,
+              whatsapp, email, telefone, cidade, estado,
+              plano_tier, mensalidade, status_assinatura, vencimento_mensalidade,
+              owner_name, owner_email, owner_phone, password_hash,
+              configuracoes, is_published, created_at, updated_at
+            ) VALUES (
+              $1, $2, $3, $4, $5, $6, $7,
+              $8, $9, $10, $11, $12,
+              $13, $14, $15, $16,
+              $17, $18, $19, $20,
+              $21, $22, $23, $24
+            )
+          `, [
+            newStoreId,
+            newStore.name,
+            newStore.slug,
+            newStore.type,
+            '',
+            '',
+            '#2563eb',
+            String(newStore.whatsapp || '').slice(0, 20),
+            cleanEmail,
+            String(newStore.phone || '').slice(0, 20),
+            newStore.city,
+            newStore.state,
+            'starter',
+            30,
+            'trial',
+            nextDueDate,
+            newStore.ownerName,
+            cleanEmail,
+            newStore.ownerPhone,
+            pending.passwordHash,
+            JSON.stringify(newStore),
+            true,
+            nowIso,
+            nowIso
+          ]);
+
+          await client.query(`
+            INSERT INTO usuarios.contas (
+              id, email, password_hash, role, loja_id, failed_attempts, locked_until, nome, email_verified, created_at, updated_at
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+          `, [
+            accountId,
+            cleanEmail,
+            pending.passwordHash,
+            'lojista',
+            newStoreId,
+            0,
+            null,
+            pending.name,
+            true,
+            nowIso,
+            nowIso
+          ]);
+
+          await client.query('COMMIT');
+        } catch (txErr: any) {
+          await client.query('ROLLBACK').catch(() => {});
+          console.error('[Auth Verify] Erro na transação PostgreSQL ao efetivar loja:', txErr?.message);
+          res.status(503).json({ error: 'Erro ao criar loja após confirmação. Tente novamente em instantes.' });
+          return;
+        } finally {
+          client.release();
+        }
+      } else if (process.env.NODE_ENV === 'production' && process.env.ALLOW_DISK_FALLBACK_IN_PRODUCTION !== 'true') {
+        res.status(503).json({ error: 'Banco de dados indisponível em produção.' });
+        return;
+      }
+
+      diskStorage.saveStore(newStore);
+      diskStorage.saveAccount({
+        id: accountId,
+        email: cleanEmail,
+        password_hash: pending.passwordHash,
+        role: 'lojista',
+        loja_id: newStoreId,
+        failed_attempts: 0,
+        locked_until: null,
+        email_verified: true,
+        created_at: nowIso
+      });
+
+      const token = generateToken({
+        sub: accountId,
+        role: 'lojista',
+        storeId: newStoreId
+      });
+
+      res.cookie('auth_token', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000
+      });
+
+      if (req.headers.accept?.includes('text/html') && !req.headers.accept?.includes('application/json')) {
+        const appUrl = getTrustedAppUrl();
+        const panelUrl = `${appUrl}/?admin=true&store=${encodeURIComponent(newStoreId)}`;
+        const storeUrl = `${appUrl}/${encodeURIComponent(newStore.slug)}`;
+        res.send(`
+          <!DOCTYPE html>
+          <html lang="pt-BR">
+          <head>
+            <meta charset="UTF-8">
+            <title>Loja Criada e Confirmada - 3Fácil</title>
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <script src="https://cdn.tailwindcss.com"></script>
+          </head>
+          <body class="bg-slate-50 min-h-screen flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl shadow-xl border border-slate-100 max-w-md w-full p-8 text-center">
+              <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">✓</div>
+              <h1 class="text-2xl font-bold text-slate-800 mb-2">E-mail Confirmado!</h1>
+              <p class="text-slate-600 mb-6">A loja <strong>${escapeHtmlSafe(newStore.name)}</strong> foi criada e já está online no endereço <strong>3facil.com/${escapeHtmlSafe(newStore.slug)}</strong>.</p>
+              <div class="space-y-3">
+                <a href="${escapeHtmlSafe(panelUrl)}" class="inline-block w-full py-3 px-6 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition">Acessar Painel da Loja</a>
+                <a href="${escapeHtmlSafe(storeUrl)}" class="inline-block w-full py-3 px-6 bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium rounded-xl transition">Abrir Vitrine Pública</a>
+              </div>
+            </div>
+          </body>
+          </html>
+        `);
+        return;
+      }
+
+      res.json({
+        success: true,
+        verified: true,
+        created: true,
+        token,
+        accessToken: token,
+        message: 'E-mail confirmado com sucesso e loja criada e publicada!',
+        storeId: newStoreId,
+        store: newStore,
+        user: {
+          id: accountId,
+          email: cleanEmail,
+          role: 'lojista',
+          storeId: newStoreId,
+          emailVerified: true
+        }
+      });
+      return;
+    }
+
+    // 2. Retrocompatibilidade: verifica token de contas legadas já existentes no banco
     const verification = await tokenRepository.consumeEmailVerificationToken(rawToken);
     if (!verification) {
       res.status(400).json({ error: 'Link de confirmação expirado ou inválido. Por favor, solicite um novo link.' });
       return;
     }
 
-    // 1. Atualizar conta para email_verified = true
     const account = diskStorage.findAccountByEmail(verification.email);
     if (account) {
       diskStorage.updateAccount(account.id, { email_verified: true });
     }
 
-    // 2. Publicar a loja associada (isPublished = true)
     if (verification.storeId) {
       const stores = diskStorage.getStores();
       const storeIdx = stores.findIndex(s => s.id === verification.storeId);
@@ -500,7 +607,6 @@ router.get('/verify-email', async (req: Request, res: Response): Promise<void> =
       }
     }
 
-    // 3. Sincronizar com PostgreSQL se disponível
     if (isPostgresAvailable()) {
       try {
         const client = await pool.connect();
@@ -541,7 +647,7 @@ router.get('/verify-email', async (req: Request, res: Response): Promise<void> =
             <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">✓</div>
             <h1 class="text-2xl font-bold text-slate-800 mb-2">E-mail Confirmado!</h1>
             <p class="text-slate-600 mb-6">Sua conta foi verificada com sucesso e sua vitrine já está online e publicada.</p>
-            <a href="${panelUrl}" class="inline-block w-full py-3 px-6 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition">Acessar Painel da Loja</a>
+            <a href="${escapeHtmlSafe(panelUrl)}" class="inline-block w-full py-3 px-6 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition">Acessar Painel da Loja</a>
           </div>
         </body>
         </html>
@@ -582,6 +688,60 @@ router.post('/resend-verification', async (req: Request, res: Response): Promise
       return;
     }
 
+    const appUrl = getTrustedAppUrl();
+
+    // 1. Verifica primeiro se existe um pré-cadastro pendente aguardando confirmação
+    const pending = await tokenRepository.findPendingRegistrationByEmail(cleanEmail);
+    if (pending) {
+      const rawVerificationToken = crypto.randomBytes(32).toString('hex');
+      const verificationTokenHash = crypto.createHash('sha256').update(rawVerificationToken).digest('hex');
+      const verificationExpiresAt = Date.now() + 24 * 60 * 60 * 1000;
+
+      await tokenRepository.savePendingRegistration({
+        ...pending,
+        tokenHash: verificationTokenHash,
+        expiresAt: verificationExpiresAt
+      });
+
+      const verificationUrl = `${appUrl}/api/auth/verify-email?token=${rawVerificationToken}`;
+      const previewStore: StoreProfile = {
+        id: 'pending',
+        name: pending.name,
+        slug: pending.slug,
+        type: normalizeStoreType(pending.type),
+        description: '',
+        slogan: '',
+        themeColor: '#2563eb',
+        email: cleanEmail,
+        whatsapp: pending.whatsapp,
+        phone: pending.phone || pending.whatsapp,
+        city: pending.city,
+        state: pending.state,
+        ownerName: pending.name,
+        ownerEmail: cleanEmail,
+        ownerPhone: pending.whatsapp,
+        plan: 'starter',
+        monthlyFee: 30,
+        subscriptionStatus: 'trial',
+        nextDueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+        isPublished: false,
+        enableWhatsApp: true,
+        enableEmailProposal: true,
+        currency: 'BRL',
+        createdAt: pending.createdAt
+      };
+
+      try {
+        await sendWelcomeEmail(previewStore, verificationUrl, appUrl);
+      } catch (emailErr: any) {
+        console.warn(`[Auth Resend] Aviso ao reenviar confirmação de pré-cadastro: ${emailErr?.message || 'erro'}`);
+      }
+
+      res.json(genericResponse);
+      return;
+    }
+
+    // 2. Retrocompatibilidade com contas já existentes ainda não verificadas
     const account = await findUserByEmail(cleanEmail);
     if (!account || account.email_verified) {
       res.json(genericResponse);
@@ -600,7 +760,6 @@ router.post('/resend-verification', async (req: Request, res: Response): Promise
       used: false
     });
 
-    const appUrl = getTrustedAppUrl();
     const verificationUrl = `${appUrl}/api/auth/verify-email?token=${rawVerificationToken}`;
 
     let store = account.loja_id ? diskStorage.findStoreById(account.loja_id) : null;
@@ -786,32 +945,37 @@ router.post('/reset-password', async (req: Request, res: Response): Promise<void
 
     const user = await findUserByEmail(resetData.email);
     if (user) {
-      diskStorage.updateAccount(user.id, { 
-        password_hash: passwordHash, 
-        failed_attempts: 0, 
-        locked_until: null 
-      });
+      const diskAcc = diskStorage.findAccountById(user.id) || diskStorage.findAccountByEmail(resetData.email);
+      if (diskAcc) {
+        diskStorage.updateAccount(diskAcc.id, {
+          password_hash: passwordHash,
+          failed_attempts: 0,
+          locked_until: null
+        });
+      }
 
       // Sincroniza com Postgres se conectado
-      try {
-        const { pool } = await import('../../server/postgres.js');
-        const client = await pool.connect();
+      if (isPostgresAvailable()) {
         try {
-          await client.query(
-            'UPDATE usuarios.contas SET password_hash = $1, failed_attempts = 0, locked_until = NULL WHERE id = $2',
-            [passwordHash, user.id]
-          );
-          if (user.loja_id) {
+          const { pool } = await import('../../server/postgres.js');
+          const client = await pool.connect();
+          try {
             await client.query(
-              'UPDATE usuarios.lojas SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
-              [passwordHash, user.loja_id]
+              'UPDATE usuarios.contas SET password_hash = $1, failed_attempts = 0, locked_until = NULL, updated_at = CURRENT_TIMESTAMP WHERE id::text = $2 OR LOWER(TRIM(email)) = $3',
+              [passwordHash, user.id, resetData.email.toLowerCase().trim()]
             );
+            if (user.loja_id) {
+              await client.query(
+                'UPDATE usuarios.lojas SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+                [passwordHash, user.loja_id]
+              );
+            }
+          } finally {
+            client.release();
           }
-        } finally {
-          client.release();
+        } catch (pgErr: any) {
+          console.warn('[Auth] Postgres indisponível para sincronizar reset:', pgErr.message);
         }
-      } catch (pgErr: any) {
-        console.warn('[Auth] Postgres indisponível para sincronizar reset:', pgErr.message);
       }
     } else {
       // Cria conta para lojista existente que definiu a senha via link de convite
@@ -828,35 +992,39 @@ router.post('/reset-password', async (req: Request, res: Response): Promise<void
       };
       diskStorage.saveAccount(newAccount);
 
-      try {
-        const { pool } = await import('../../server/postgres.js');
-        const client = await pool.connect();
+      if (isPostgresAvailable()) {
         try {
-          await client.query(
-            `INSERT INTO usuarios.contas (id, email, password_hash, role, loja_id, failed_attempts, locked_until)
-             VALUES ($1, $2, $3, $4, $5, 0, NULL)
-             ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, failed_attempts = 0, locked_until = NULL`,
-            [newAccountId, resetData.email, passwordHash, resetData.role || 'lojista', resetData.storeId || null]
-          );
-          if (resetData.storeId) {
+          const { pool } = await import('../../server/postgres.js');
+          const client = await pool.connect();
+          try {
             await client.query(
-              'UPDATE usuarios.lojas SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
-              [passwordHash, resetData.storeId]
+              `INSERT INTO usuarios.contas (id, email, password_hash, role, loja_id, failed_attempts, locked_until)
+               VALUES ($1, $2, $3, $4, $5, 0, NULL)
+               ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, failed_attempts = 0, locked_until = NULL`,
+              [newAccountId, resetData.email, passwordHash, resetData.role || 'lojista', resetData.storeId || null]
             );
+            if (resetData.storeId) {
+              await client.query(
+                'UPDATE usuarios.lojas SET password_hash = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
+                [passwordHash, resetData.storeId]
+              );
+            }
+          } finally {
+            client.release();
           }
-        } finally {
-          client.release();
+        } catch (pgErr: any) {
+          console.warn('[Auth] Postgres indisponível para criar conta pós-convite:', pgErr.message);
         }
-      } catch (pgErr: any) {
-        console.warn('[Auth] Postgres indisponível para criar conta pós-convite:', pgErr.message);
       }
     }
 
-    // Sincroniza nos arquivos de fallback
+    // Remove eventual superAdminPassword legado em texto claro do settings.json
     if (resetData.role === 'superadmin') {
       const settings = diskStorage.getSettings();
-      settings.superAdminPassword = newPassword;
-      diskStorage.saveSettings(settings);
+      if ('superAdminPassword' in settings) {
+        delete (settings as any).superAdminPassword;
+        diskStorage.saveSettings(settings);
+      }
     }
 
     // Invalida todos os tokens associados ao e-mail (garante uso único)

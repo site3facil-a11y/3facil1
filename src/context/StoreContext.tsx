@@ -520,7 +520,8 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // Configurações da Plataforma
   // ---------------------------------------------------------------------
   const updatePlatformSettings = (settings: SaaSPlatformSettings) => {
-    setPlatformSettings(settings);
+    const { superAdminPassword: _ignoredPassword, ...safeSettings } = settings;
+    setPlatformSettings(safeSettings);
     apiService.saveSettings(settings);
   };
 

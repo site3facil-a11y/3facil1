@@ -256,7 +256,7 @@ describe('PostgreSQL Backend Path & Real Integration Tests (tests/api.pg.test.ts
     expect(res.status).not.toBe(500);
   });
 
-  it('Migra banco em esquema LEGADO (sem email_verified), aplica 001_initial_schema_and_column_fixes, registra com 201 (is_published=false, email_verified=false), efetua login, retorna 409 em e-mail duplicado e publica loja no verify-email', async () => {
+  it('Migra banco em esquema LEGADO (sem email_verified), aplica 001_initial_schema_and_column_fixes, registra pré-cadastro pendente sem criar loja/conta antes da confirmação, cria e publica no verify-email, efetua login e retorna 409 em e-mail duplicado', async () => {
     if (!pgAvailable) return;
 
     const client = await pool.connect();
@@ -286,7 +286,7 @@ describe('PostgreSQL Backend Path & Real Integration Tests (tests/api.pg.test.ts
       expect(colCheck.rows.length).toBe(1);
       expect(String(colCheck.rows[0].column_default).toLowerCase()).toContain('false');
 
-      // 3. Cadastra nova loja e conta via POST /api/auth/register
+      // 3. Cadastra pré-cadastro pendente via POST /api/auth/register
       const registerRes = await request(app)
         .post('/api/auth/register')
         .send({
@@ -302,21 +302,40 @@ describe('PostgreSQL Backend Path & Real Integration Tests (tests/api.pg.test.ts
 
       expect(registerRes.status).toBe(201);
       expect(registerRes.body.success).toBe(true);
+      expect(registerRes.body.pendingConfirmation).toBe(true);
       expect(registerRes.body.user.emailVerified).toBe(false);
       expect(registerRes.body.store.isPublished).toBe(false);
 
-      const storeId = registerRes.body.store.id;
+      // 4. Antes da confirmação: 0 linhas em contas/lojas e 1 linha em pending_registrations
+      const contaBefore = await client.query('SELECT id FROM usuarios.contas WHERE email = $1', [testEmail]);
+      expect(contaBefore.rows.length).toBe(0);
 
-      // 4. Verifica diretamente no PostgreSQL que a loja nasce com is_published = false e conta com email_verified = false
-      const contaDb = await client.query('SELECT email_verified FROM usuarios.contas WHERE email = $1', [testEmail]);
-      expect(contaDb.rows.length).toBe(1);
-      expect(contaDb.rows[0].email_verified).toBe(false);
+      const pendingDb = await client.query('SELECT token_hash FROM usuarios.pending_registrations WHERE email = $1', [testEmail]);
+      expect(pendingDb.rows.length).toBe(1);
 
-      const lojaDb = await client.query('SELECT is_published FROM usuarios.lojas WHERE id = $1', [storeId]);
-      expect(lojaDb.rows.length).toBe(1);
-      expect(lojaDb.rows[0].is_published).toBe(false);
+      // 5. Confirmação de e-mail via GET /api/auth/verify-email cria loja e conta no PostgreSQL
+      const verifyRes = await request(app)
+        .get(`/api/auth/verify-email?token=${pendingDb.rows[0].token_hash}`);
 
-      // 5. Verifica que o login funciona
+      expect(verifyRes.status).toBe(200);
+      expect(verifyRes.body.success).toBe(true);
+      expect(verifyRes.body.verified).toBe(true);
+      expect(verifyRes.body.created).toBe(true);
+      const storeId = verifyRes.body.storeId;
+
+      // 6. Confere no PostgreSQL que email_verified = true, loja is_published = true e pending_registrations limpo
+      const contaVerifiedDb = await client.query('SELECT email_verified FROM usuarios.contas WHERE email = $1', [testEmail]);
+      expect(contaVerifiedDb.rows.length).toBe(1);
+      expect(contaVerifiedDb.rows[0].email_verified).toBe(true);
+
+      const lojaVerifiedDb = await client.query('SELECT is_published FROM usuarios.lojas WHERE id = $1', [storeId]);
+      expect(lojaVerifiedDb.rows.length).toBe(1);
+      expect(lojaVerifiedDb.rows[0].is_published).toBe(true);
+
+      const pendingAfter = await client.query('SELECT token_hash FROM usuarios.pending_registrations WHERE email = $1', [testEmail]);
+      expect(pendingAfter.rows.length).toBe(0);
+
+      // 7. Verifica que o login funciona após confirmação
       const loginRes = await request(app)
         .post('/api/auth/login')
         .send({
@@ -327,7 +346,7 @@ describe('PostgreSQL Backend Path & Real Integration Tests (tests/api.pg.test.ts
       expect(loginRes.body.success).toBe(true);
       expect(loginRes.body.token).toBeDefined();
 
-      // 6. Verifica que o cadastro com e-mail duplicado retorna 409
+      // 8. Verifica que o cadastro com e-mail duplicado retorna 409
       const dupRes = await request(app)
         .post('/api/auth/register')
         .send({
@@ -341,26 +360,6 @@ describe('PostgreSQL Backend Path & Real Integration Tests (tests/api.pg.test.ts
         });
       expect(dupRes.status).toBe(409);
       expect(dupRes.body.error).toContain('já está cadastrado');
-
-      // 7. Localiza o token de verificação gerado para o e-mail
-      const verificationTokens = diskStorage.getEmailVerificationTokens();
-      const userToken = verificationTokens.find(t => t.email.toLowerCase() === testEmail.toLowerCase());
-      expect(userToken).toBeDefined();
-
-      // 8. Confirmação de e-mail via GET /api/auth/verify-email
-      const verifyRes = await request(app)
-        .get(`/api/auth/verify-email?token=${userToken?.tokenHash}`);
-
-      expect(verifyRes.status).toBe(200);
-      expect(verifyRes.body.success).toBe(true);
-      expect(verifyRes.body.verified).toBe(true);
-
-      // 9. Confere no PostgreSQL que email_verified = true e loja is_published = true
-      const contaVerifiedDb = await client.query('SELECT email_verified FROM usuarios.contas WHERE email = $1', [testEmail]);
-      expect(contaVerifiedDb.rows[0].email_verified).toBe(true);
-
-      const lojaVerifiedDb = await client.query('SELECT is_published FROM usuarios.lojas WHERE id = $1', [storeId]);
-      expect(lojaVerifiedDb.rows[0].is_published).toBe(true);
 
       // Limpeza dos dados do teste
       await client.query('DELETE FROM usuarios.contas WHERE email = $1', [testEmail]);
@@ -377,8 +376,8 @@ describe('PostgreSQL Backend Path & Real Integration Tests (tests/api.pg.test.ts
     const schemaErrEmail = `schema-err-${Date.now()}@exemplo.com`;
 
     try {
-      // Remove temporariamente a coluna email_verified para simular erro de coluna inexistente
-      await client.query('ALTER TABLE usuarios.contas DROP COLUMN IF EXISTS email_verified CASCADE');
+      // Remove temporariamente a coluna expires_at para simular erro de coluna inexistente em pending_registrations
+      await client.query('ALTER TABLE usuarios.pending_registrations DROP COLUMN IF EXISTS expires_at CASCADE');
 
       const registerRes = await request(app)
         .post('/api/auth/register')
@@ -398,7 +397,7 @@ describe('PostgreSQL Backend Path & Real Integration Tests (tests/api.pg.test.ts
 
     } finally {
       // Garante restauração da coluna no banco de dados
-      await client.query('ALTER TABLE usuarios.contas ADD COLUMN IF NOT EXISTS email_verified BOOLEAN NOT NULL DEFAULT FALSE;').catch(() => {});
+      await client.query('ALTER TABLE usuarios.pending_registrations ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL \'24 hours\');').catch(() => {});
       client.release();
     }
   });

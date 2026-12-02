@@ -221,6 +221,31 @@ export async function runMigrations(client: any): Promise<void> {
             ON usuarios.lead_messages (loja_id, is_read);
         `);
       }
+    },
+    {
+      id: '004_pending_registrations',
+      description: 'Cria tabela usuarios.pending_registrations para criar loja e conta somente após confirmação do e-mail',
+      up: async (dbClient: any) => {
+        await dbClient.query(`
+          CREATE TABLE IF NOT EXISTS usuarios.pending_registrations (
+            token_hash VARCHAR(64) PRIMARY KEY,
+            email VARCHAR(255) NOT NULL,
+            password_hash VARCHAR(255) NOT NULL,
+            name VARCHAR(150) NOT NULL,
+            slug VARCHAR(100) NOT NULL,
+            type VARCHAR(20) NOT NULL DEFAULT 'produto',
+            whatsapp VARCHAR(30) NOT NULL,
+            phone VARCHAR(30) DEFAULT '',
+            city VARCHAR(100) DEFAULT 'São Paulo',
+            state VARCHAR(10) DEFAULT 'SP',
+            expires_at TIMESTAMPTZ NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+          );
+
+          CREATE INDEX IF NOT EXISTS idx_pending_registrations_email
+            ON usuarios.pending_registrations (LOWER(TRIM(email)));
+        `);
+      }
     }
   ];
 
@@ -355,6 +380,21 @@ export async function initDatabase(force: boolean = false) {
           role VARCHAR(20) NOT NULL DEFAULT 'lojista',
           store_id VARCHAR(100),
           target_name VARCHAR(150),
+          expires_at TIMESTAMPTZ NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS usuarios.pending_registrations (
+          token_hash VARCHAR(64) PRIMARY KEY,
+          email VARCHAR(255) NOT NULL,
+          password_hash VARCHAR(255) NOT NULL,
+          name VARCHAR(150) NOT NULL,
+          slug VARCHAR(100) NOT NULL,
+          type VARCHAR(20) NOT NULL DEFAULT 'produto',
+          whatsapp VARCHAR(30) NOT NULL,
+          phone VARCHAR(30) DEFAULT '',
+          city VARCHAR(100) DEFAULT 'São Paulo',
+          state VARCHAR(10) DEFAULT 'SP',
           expires_at TIMESTAMPTZ NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
         );

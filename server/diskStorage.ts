@@ -15,6 +15,7 @@ const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const RESETS_FILE = path.join(DATA_DIR, 'password_resets.json');
 const CONTAS_FILE = path.join(DATA_DIR, 'contas.json');
 const EMAIL_VERIFICATIONS_FILE = path.join(DATA_DIR, 'email_verifications.json');
+const PENDING_REGISTRATIONS_FILE = path.join(DATA_DIR, 'pending_registrations.json');
 
 export interface UserAccount {
   id: string;
@@ -44,6 +45,21 @@ export interface EmailVerificationToken {
   storeId: string;
   expiresAt: number;
   used?: boolean;
+}
+
+export interface PendingRegistration {
+  tokenHash: string;
+  email: string;
+  passwordHash: string;
+  name: string;
+  slug: string;
+  type: 'veiculo' | 'imovel' | 'produto' | 'servico';
+  whatsapp: string;
+  phone: string;
+  city: string;
+  state: string;
+  expiresAt: number;
+  createdAt: string;
 }
 
 export function hashTokenSha256(rawToken: string): string {
@@ -434,6 +450,45 @@ export const diskStorage = {
       const consumed = { ...tokens[index], used: true };
       tokens[index] = consumed;
       this.saveEmailVerificationTokens(tokens);
+      return consumed;
+    }
+    return null;
+  },
+
+  // Pré-cadastros pendentes de confirmação por e-mail (loja só é criada após confirmar e-mail)
+  getPendingRegistrations(): PendingRegistration[] {
+    return readJsonFile<PendingRegistration[]>(PENDING_REGISTRATIONS_FILE, []);
+  },
+
+  savePendingRegistrations(items: PendingRegistration[]): boolean {
+    return writeJsonFile(PENDING_REGISTRATIONS_FILE, items);
+  },
+
+  savePendingRegistration(pending: PendingRegistration): void {
+    const cleanEmail = pending.email.toLowerCase().trim();
+    const list = this.getPendingRegistrations().filter(
+      (p) => p.expiresAt > Date.now() && p.email.toLowerCase().trim() !== cleanEmail
+    );
+    list.push({ ...pending, email: cleanEmail });
+    this.savePendingRegistrations(list);
+  },
+
+  findPendingRegistrationByEmail(email: string): PendingRegistration | null {
+    const cleanEmail = email.toLowerCase().trim();
+    const list = this.getPendingRegistrations();
+    return list.find((p) => p.email.toLowerCase().trim() === cleanEmail && p.expiresAt > Date.now()) || null;
+  },
+
+  consumePendingRegistration(tokenOrHash: string): PendingRegistration | null {
+    const hash = hashTokenSha256(tokenOrHash);
+    const list = this.getPendingRegistrations();
+    const index = list.findIndex(
+      (p) => (p.tokenHash === hash || p.tokenHash === tokenOrHash) && p.expiresAt > Date.now()
+    );
+    if (index >= 0) {
+      const consumed = list[index];
+      const remaining = list.filter((_, i) => i !== index && list[i].expiresAt > Date.now());
+      this.savePendingRegistrations(remaining);
       return consumed;
     }
     return null;

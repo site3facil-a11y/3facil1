@@ -111,9 +111,12 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [isResendingEmail, setIsResendingEmail] = useState(false);
+  const [resendFeedback, setResendFeedback] = useState<string | null>(null);
   const [createdResult, setCreatedResult] = useState<{
     store: StoreProfile;
     isSuperAdminCreation?: boolean;
+    pendingConfirmation?: boolean;
     emailQueued?: boolean;
   } | null>(null);
 
@@ -305,10 +308,10 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
           return;
         }
 
-        const registeredStore: StoreProfile = {
-          id: result.store?.id || result.user?.storeId || `store-${Date.now()}`,
+        const pendingStore: StoreProfile = {
+          id: result.store?.id || result.user?.storeId || 'pending',
           name: result.store?.name || cleanName,
-          slug: result.store?.slug || buildSlug(cleanName),
+          slug: result.store?.slug || cleanSlug || buildSlug(cleanName),
           type: result.store?.type || selectedType,
           description: result.store?.description || '',
           slogan: result.store?.slogan || slogan.trim(),
@@ -325,22 +328,23 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
           monthlyFee: result.store?.monthlyFee ?? 30,
           subscriptionStatus: result.store?.subscriptionStatus || 'trial',
           nextDueDate: result.store?.nextDueDate || new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-          isPublished: result.store?.isPublished ?? false,
+          isPublished: false,
           enableWhatsApp: true,
           enableEmailProposal: true,
           currency: 'BRL',
           createdAt: result.store?.createdAt || new Date().toISOString()
         };
 
-        upsertStoreInState?.(registeredStore);
-        selectStore?.(registeredStore.id);
-        await refreshDatabaseStatus?.();
-        upsertStoreInState?.(registeredStore);
-        selectStore?.(registeredStore.id);
+        if (!result.pendingConfirmation && pendingStore.id !== 'pending') {
+          upsertStoreInState?.(pendingStore);
+          selectStore?.(pendingStore.id);
+          await refreshDatabaseStatus?.();
+        }
 
         setCreatedResult({
-          store: registeredStore,
+          store: pendingStore,
           isSuperAdminCreation: false,
+          pendingConfirmation: result.pendingConfirmation !== false,
           emailQueued: result.emailQueued
         });
       } else {
@@ -416,9 +420,23 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
     setTimeout(() => setCopiedLink(false), 2500);
   };
 
+  const handleResendConfirmation = async () => {
+    const targetEmail = createdResult?.store?.email || email.trim();
+    if (!targetEmail || isResendingEmail) return;
+    setIsResendingEmail(true);
+    setResendFeedback(null);
+    try {
+      const res = await apiService.resendVerificationEmail(targetEmail);
+      setResendFeedback(res.message || 'Novo e-mail de confirmação enviado!');
+    } finally {
+      setIsResendingEmail(false);
+    }
+  };
+
   const handleClose = () => {
     setCreatedResult(null);
     setErrorMessage(null);
+    setResendFeedback(null);
     setSelectedType('veiculo');
     setName('');
     setSlug('');
@@ -454,11 +472,13 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
             </div>
             <div>
               <h3 className={`text-sm sm:text-base font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                {createdResult ? 'Cadastro Concluído!' : 'Criar Nova Loja / Catálogo'}
+                {createdResult
+                  ? (createdResult.pendingConfirmation ? 'Confirme seu E-mail!' : 'Cadastro Concluído!')
+                  : 'Criar Nova Loja / Catálogo'}
               </h3>
               <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                {createdResult 
-                  ? 'Instruções e dados de acesso'
+                {createdResult
+                  ? (createdResult.pendingConfirmation ? 'Ativação pendente de confirmação' : 'Instruções e dados de acesso')
                   : 'Selecione o modelo do negócio e preencha os dados cadastrais'}
               </p>
             </div>
@@ -480,12 +500,14 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
             
             <div className="text-center py-2 space-y-1.5">
               <div className="inline-flex items-center justify-center p-3 rounded-full bg-emerald-500/20 text-emerald-400 mb-1 ring-8 ring-emerald-500/10">
-                <CheckCircle2 className="h-9 w-9" />
+                {createdResult.pendingConfirmation ? <Mail className="h-9 w-9" /> : <CheckCircle2 className="h-9 w-9" />}
               </div>
               <h2 className="text-lg sm:text-xl font-bold">
-                {createdResult.isSuperAdminCreation 
+                {createdResult.isSuperAdminCreation
                   ? `Loja "${createdResult.store.name}" criada com sucesso!`
-                  : `Cadastro realizado com sucesso!`}
+                  : createdResult.pendingConfirmation
+                    ? 'Confirme seu e-mail para criar a loja!'
+                    : 'Cadastro realizado com sucesso!'}
               </h2>
               <div className="flex items-center justify-center gap-2 pt-0.5">
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-500/15 text-blue-400 border border-blue-500/30">
@@ -495,7 +517,9 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
               <p className="text-xs text-slate-400 max-w-md mx-auto">
                 {createdResult.isSuperAdminCreation
                   ? 'Um e-mail de convite com link seguro para definir a senha foi enviado ao lojista.'
-                  : 'Um e-mail de confirmação foi enviado. Verifique sua caixa de entrada para ativar a vitrine.'}
+                  : createdResult.pendingConfirmation
+                    ? 'Sua loja só será criada e publicada após você clicar no link de confirmação enviado para a sua caixa de entrada.'
+                    : 'Um e-mail de confirmação foi enviado. Verifique sua caixa de entrada para ativar a vitrine.'}
               </p>
             </div>
 
@@ -506,7 +530,9 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
               {/* Vitrine */}
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-3 border-b border-slate-800/40">
                 <div>
-                  <span className="text-xs text-slate-400 block font-medium">Link da Vitrine Pública:</span>
+                  <span className="text-xs text-slate-400 block font-medium">
+                    {createdResult.pendingConfirmation ? 'Endereço escolhido da sua loja:' : 'Link da Vitrine Pública:'}
+                  </span>
                   <span className="text-xs sm:text-sm font-bold text-blue-400 break-all font-mono">
                     {window.location.origin}/{createdResult.store.slug}
                   </span>
@@ -519,15 +545,17 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
                     {copiedLink ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                     <span>{copiedLink ? 'Copiado!' : 'Copiar Link'}</span>
                   </button>
-                  <a
-                    href={`/${createdResult.store.slug}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center space-x-1 border border-slate-700"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    <span>Abrir Vitrine</span>
-                  </a>
+                  {!createdResult.pendingConfirmation && (
+                    <a
+                      href={`/${createdResult.store.slug}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center space-x-1 border border-slate-700"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>Abrir Vitrine</span>
+                    </a>
+                  )}
                 </div>
               </div>
 
@@ -542,11 +570,26 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {createdResult.isSuperAdminCreation
                     ? `Enviamos um convite para ${createdResult.store.ownerEmail || createdResult.store.email} com um link exclusivo e seguro para o lojista definir sua própria senha de acesso.`
-                    : `Para sua segurança e conformidade, sua loja começará como não publicada até você clicar no botão "Confirmar cadastro" enviado para ${createdResult.store.email || email}.`}
+                    : `Enviamos um e-mail para ${createdResult.store.email || email}. Clique no botão "Confirmar Cadastro" para criar e publicar sua loja automaticamente (válido por 24h).`}
                 </p>
+                {resendFeedback && (
+                  <p className="text-xs text-emerald-400 font-medium">{resendFeedback}</p>
+                )}
               </div>
 
-              <div className="pt-2 flex justify-end">
+              <div className="pt-2 flex flex-wrap items-center justify-end gap-2">
+                {!createdResult.isSuperAdminCreation && createdResult.pendingConfirmation && (
+                  <button
+                    type="button"
+                    onClick={handleResendConfirmation}
+                    disabled={isResendingEmail}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-semibold transition border disabled:opacity-50 ${
+                      isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700' : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+                    }`}
+                  >
+                    {isResendingEmail ? 'Reenviando...' : 'Reenviar E-mail de Confirmação'}
+                  </button>
+                )}
                 <button
                   onClick={handleClose}
                   className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition"
@@ -828,7 +871,7 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
                 {isSuperAdmin ? (
                   <>Um <strong>convite seguro por e-mail</strong> será enviado para o lojista definir sua senha e acessar o painel.</>
                 ) : (
-                  <>Ao concluir, um <strong>e-mail de confirmação de cadastro</strong> será enviado. Sua loja será publicada após a confirmação.</>
+                  <>Ao concluir, um <strong>e-mail de confirmação</strong> será enviado. Sua loja só será criada e publicada após clicar no link de confirmação.</>
                 )}
               </span>
             </div>

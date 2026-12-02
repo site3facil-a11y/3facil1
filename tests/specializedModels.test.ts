@@ -61,7 +61,7 @@ describe('Modelos Especializados - Roteamento de URL e Cadastro Completo', () =>
   });
 
   describe('Persistência de Todos os 4 Modelos no Register + Bootstrap', () => {
-    it('registra e retorna type exato para veiculo, imovel, produto e servico em register, bootstrap e public/bootstrap', async () => {
+    it('registra e retorna type exato para veiculo, imovel, produto e servico após confirmação em verify-email, bootstrap e public/bootstrap', async () => {
       const models: Array<{ type: 'veiculo' | 'imovel' | 'produto' | 'servico'; label: string }> = [
         { type: 'veiculo', label: 'Motors Teste Veículos' },
         { type: 'imovel', label: 'Imobi Teste Imóveis' },
@@ -73,12 +73,13 @@ describe('Modelos Especializados - Roteamento de URL e Cadastro Completo', () =>
 
       for (let i = 0; i < models.length; i++) {
         const m = models[i];
+        const testEmail = `modelo-${m.type}-${suffix}@teste.com`;
         const regRes = await request(app)
           .post('/api/auth/register')
           .set('X-Forwarded-For', `203.0.113.${210 + i}`)
           .send({
             name: `${m.label} ${suffix}`,
-            email: `modelo-${m.type}-${suffix}@teste.com`,
+            email: testEmail,
             password: 'SenhaSuperForte123!',
             type: m.type,
             whatsapp: `1198888770${i}`,
@@ -88,42 +89,44 @@ describe('Modelos Especializados - Roteamento de URL e Cadastro Completo', () =>
 
         expect(regRes.status).toBe(201);
         expect(regRes.body.success).toBe(true);
+        expect(regRes.body.pendingConfirmation).toBe(true);
         expect(regRes.body.store.type).toBe(m.type);
 
-        // Publica loja para simular confirmação de e-mail
-        const pubRes = await request(app)
-          .put(`/api/stores/${regRes.body.store.id}`)
-          .set('Authorization', `Bearer ${adminToken}`)
-          .send({ isPublished: true });
-        expect(pubRes.status).toBe(200);
-        expect(pubRes.body.store.type).toBe(m.type);
+        // Confirma o e-mail para criar e publicar a loja
+        const pending = diskStorage.findPendingRegistrationByEmail(testEmail);
+        expect(pending).not.toBeNull();
+        const verifyRes = await request(app).get(`/api/auth/verify-email?token=${pending!.tokenHash}`);
+        expect(verifyRes.status).toBe(200);
+        expect(verifyRes.body.store.type).toBe(m.type);
+        const createdStoreId = verifyRes.body.storeId;
 
         // Valida presença com type correto em /api/bootstrap autenticado
         const bootRes = await request(app)
           .get('/api/bootstrap')
           .set('Authorization', `Bearer ${adminToken}`);
         expect(bootRes.status).toBe(200);
-        const foundBoot = bootRes.body.stores.find((s: any) => s.id === regRes.body.store.id);
+        const foundBoot = bootRes.body.stores.find((s: any) => s.id === createdStoreId);
         expect(foundBoot).toBeDefined();
         expect(foundBoot.type).toBe(m.type);
 
         // Valida presença com type correto em /api/public/bootstrap
         const pubBootRes = await request(app).get('/api/public/bootstrap');
         expect(pubBootRes.status).toBe(200);
-        const foundPub = pubBootRes.body.stores.find((s: any) => s.id === regRes.body.store.id);
+        const foundPub = pubBootRes.body.stores.find((s: any) => s.id === createdStoreId);
         expect(foundPub).toBeDefined();
         expect(foundPub.type).toBe(m.type);
       }
     });
 
-    it('permite ao lojista abrir sua loja recém-criada via /api/bootstrap e /api/public/store-by-slug/:slug antes da confirmação de e-mail, mantendo bloqueada para visitantes', async () => {
+    it('NÃO cria nem expõe loja no /api/public/store-by-slug antes da confirmação; após confirmar, cria e libera vitrine e painel', async () => {
       const suffix = Date.now().toString(36);
+      const email = `mobil-${suffix}@teste.com`;
       const regRes = await request(app)
         .post('/api/auth/register')
         .set('X-Forwarded-For', '203.0.113.225')
         .send({
           name: `Mobil Teste ${suffix}`,
-          email: `mobil-${suffix}@teste.com`,
+          email,
           password: 'SenhaSuperForte123!',
           type: 'imovel',
           whatsapp: '91988887766',
@@ -132,21 +135,28 @@ describe('Modelos Especializados - Roteamento de URL e Cadastro Completo', () =>
         });
 
       expect(regRes.status).toBe(201);
-      const ownerToken = regRes.body.token;
+      expect(regRes.body.pendingConfirmation).toBe(true);
+      expect(regRes.body.token).toBeUndefined();
       const slug = regRes.body.store.slug;
       expect(regRes.body.store.isPublished).toBe(false);
 
-      // Visitante anônimo ainda não vê loja não publicada
-      const anonLookup = await request(app).get(`/api/public/store-by-slug/${slug}`);
-      expect(anonLookup.status).toBe(404);
+      // Antes da confirmação, vitrine não existe no banco nem responde para visitantes
+      const anonLookupBefore = await request(app).get(`/api/public/store-by-slug/${slug}`);
+      expect(anonLookupBefore.status).toBe(404);
+      expect(diskStorage.findAccountByEmail(email)).toBeNull();
 
-      // Lojista dono vê sua própria loja pelo slug e no /api/bootstrap
-      const ownerLookup = await request(app)
-        .get(`/api/public/store-by-slug/${slug}`)
-        .set('Authorization', `Bearer ${ownerToken}`);
-      expect(ownerLookup.status).toBe(200);
-      expect(ownerLookup.body.store.slug).toBe(slug);
-      expect(ownerLookup.body.store.type).toBe('imovel');
+      // Ao confirmar o e-mail, loja e conta são criadas e publicadas
+      const pending = diskStorage.findPendingRegistrationByEmail(email);
+      const verifyRes = await request(app).get(`/api/auth/verify-email?token=${pending!.tokenHash}`);
+      expect(verifyRes.status).toBe(200);
+      const ownerToken = verifyRes.body.token;
+      expect(ownerToken).toBeTruthy();
+
+      // Vitrine pública e painel do lojista passam a responder imediatamente
+      const pubLookupAfter = await request(app).get(`/api/public/store-by-slug/${slug}`);
+      expect(pubLookupAfter.status).toBe(200);
+      expect(pubLookupAfter.body.store.slug).toBe(slug);
+      expect(pubLookupAfter.body.store.type).toBe('imovel');
 
       const ownerBoot = await request(app)
         .get('/api/bootstrap')
@@ -156,7 +166,7 @@ describe('Modelos Especializados - Roteamento de URL e Cadastro Completo', () =>
       expect(ownerBoot.body.stores[0].slug).toBe(slug);
     });
 
-    it('gera endereço limpo 3facil.com/nome_da_loja sem sufixo aleatório, valida disponibilidade e bloqueia duplicidade', async () => {
+    it('gera endereço limpo 3facil.com/nome_da_loja sem sufixo aleatório, evita bloqueio por bots antes da confirmação e bloqueia duplicidade após confirmar', async () => {
       const suffix = Date.now().toString(36).slice(-5);
       const customSlug = `casa_${suffix}`;
 
@@ -165,13 +175,14 @@ describe('Modelos Especializados - Roteamento de URL e Cadastro Completo', () =>
       expect(checkBefore.body.available).toBe(true);
       expect(checkBefore.body.slug).toBe(customSlug);
 
+      const email = `casa-${suffix}@teste.com`;
       const regRes = await request(app)
         .post('/api/auth/register')
         .set('X-Forwarded-For', '203.0.113.226')
         .send({
           name: 'Casa Nobre',
           slug: customSlug,
-          email: `casa-${suffix}@teste.com`,
+          email,
           password: 'SenhaSuperForte123!',
           type: 'imovel',
           whatsapp: '11999887766',
@@ -181,6 +192,16 @@ describe('Modelos Especializados - Roteamento de URL e Cadastro Completo', () =>
 
       expect(regRes.status).toBe(201);
       expect(regRes.body.store.slug).toBe(customSlug);
+
+      // Antes da confirmação, bots não conseguem sequestrar slugs no banco
+      const checkWhilePending = await request(app).get(`/api/public/check-slug/${customSlug}`);
+      expect(checkWhilePending.status).toBe(200);
+      expect(checkWhilePending.body.available).toBe(true);
+
+      // Após confirmar o e-mail, o slug é efetivamente reservado e bloqueia duplicidade
+      const pending = diskStorage.findPendingRegistrationByEmail(email);
+      const verifyRes = await request(app).get(`/api/auth/verify-email?token=${pending!.tokenHash}`);
+      expect(verifyRes.status).toBe(200);
 
       const checkAfter = await request(app).get(`/api/public/check-slug/${customSlug}`);
       expect(checkAfter.status).toBe(200);
