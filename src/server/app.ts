@@ -49,7 +49,7 @@ export function createApp(): Express {
   // 8. Montagem das Rotas da API
   app.use('/api/auth', authLimiter, authRoutes);
   app.use('/api/public', publicRoutes);
-  app.use('/api', publicRoutes); // /api/health
+  app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/api', bootstrapRoutes); // /api/bootstrap
   app.use('/api', storeRoutes);
   app.use('/api', itemRoutes);

@@ -18,7 +18,7 @@ import { Cloud, Server, Boxes, Database, Award, FileCheck2 } from 'lucide-react'
 import { parseAppUrl } from './utils/urlRouting';
 
 const MainApp: React.FC = () => {
-  const { activeStore, stores, selectStore, theme, currentUser, logout } = useStoreContext();
+  const { activeStore, stores, selectStore, theme, currentUser, logout, isHydrating } = useStoreContext();
 
   const isDark = theme === 'dark';
 
@@ -307,6 +307,11 @@ const MainApp: React.FC = () => {
                   }
                 }}
               />
+            ) : isHydrating ? (
+              <div className="py-24 flex flex-col items-center justify-center gap-3 text-slate-400">
+                <div className="h-8 w-8 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" />
+                <span className="text-sm font-medium">Carregando vitrine...</span>
+              </div>
             ) : (
               <StoreNotFoundView
                 requestedSlug={requestedSlug}

@@ -42,6 +42,7 @@ interface StoreContextType {
   theme: 'light' | 'dark';
 
   // Status do Banco de Dados
+  isHydrating: boolean;
   isPostgresConnected: boolean;
   postgresStats: HealthResponse['stats'] | null;
   refreshDatabaseStatus: () => Promise<void>;
@@ -167,6 +168,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return getInitialActiveStoreId(initialList);
   });
 
+  const [isHydrating, setIsHydrating] = useState(true);
   const [isPostgresConnected, setIsPostgresConnected] = useState(false);
   const [postgresStats, setPostgresStats] = useState<HealthResponse['stats'] | null>(null);
 
@@ -195,6 +197,9 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       // Ignora se não autenticado
     }
 
+    const parsed = typeof window !== 'undefined' ? parseAppUrl() : null;
+    let resolvedStoresFromBootstrap: StoreProfile[] | null = null;
+
     const bootstrap = await apiService.getBootstrap();
     if (bootstrap && !bootstrap.error) {
       if (bootstrap.stores) {
@@ -202,11 +207,11 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
           ...s,
           type: normalizeClientStoreType(s.type)
         }));
+        resolvedStoresFromBootstrap = normalizedStores;
         if (normalizedStores.length > 0 || authedUserRole === 'lojista') {
           setStores(normalizedStores);
         }
 
-        const parsed = typeof window !== 'undefined' ? parseAppUrl() : null;
         if (parsed?.queryStoreId) {
           const matchedById = normalizedStores.find((s) => s.id === parsed.queryStoreId);
           setActiveStoreId(matchedById ? matchedById.id : null);
@@ -229,9 +234,45 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
       setIsPostgresConnected(!!bootstrap.connectedToPostgres);
     }
 
+    // Se a URL pediu um slug específico e ele ainda não veio no bootstrap, busca diretamente no backend
+    if (parsed?.requestedSlug) {
+      const slugAlreadyLoaded = resolvedStoresFromBootstrap
+        ? resolvedStoresFromBootstrap.some((s) => s.slug?.toLowerCase() === parsed.requestedSlug)
+        : false;
+      if (!slugAlreadyLoaded) {
+        const directRes = await apiService.getStoreBySlug(parsed.requestedSlug);
+        if (directRes.found && directRes.store) {
+          const normalizedDirect: StoreProfile = {
+            ...directRes.store,
+            type: normalizeClientStoreType(directRes.store.type)
+          };
+          setStores((prev) => {
+            const exists = prev.some((s) => s.id === normalizedDirect.id);
+            const next = exists
+              ? prev.map((s) => (s.id === normalizedDirect.id ? normalizedDirect : s))
+              : [...prev, normalizedDirect];
+            try {
+              if (typeof window !== 'undefined') {
+                localStorage.setItem(LOCAL_STORAGE_STORES, JSON.stringify(next));
+              }
+            } catch {}
+            return next;
+          });
+          if (directRes.items && directRes.items.length > 0) {
+            setItems((prev) => {
+              const otherItems = prev.filter((i) => i.storeId !== normalizedDirect.id);
+              return [...otherItems, ...directRes.items!];
+            });
+          }
+          setActiveStoreId(normalizedDirect.id);
+        }
+      }
+    }
+
     const health = await apiService.checkHealth();
     setIsPostgresConnected(health.connected);
     setPostgresStats(health.stats || null);
+    setIsHydrating(false);
   };
 
   // 1. Ao carregar, tenta buscar os dados reais do backend (Postgres / disco)
@@ -339,10 +380,15 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     };
     setStores((prev) => {
       const exists = prev.some((s) => s.id === normalizedStore.id);
-      if (exists) {
-        return prev.map((s) => (s.id === normalizedStore.id ? normalizedStore : s));
-      }
-      return [...prev, normalizedStore];
+      const next = exists
+        ? prev.map((s) => (s.id === normalizedStore.id ? normalizedStore : s))
+        : [...prev, normalizedStore];
+      try {
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(LOCAL_STORAGE_STORES, JSON.stringify(next));
+        }
+      } catch {}
+      return next;
     });
   };
 
@@ -614,6 +660,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         currentStoreLeads,
         currentUser,
         theme,
+        isHydrating,
         isPostgresConnected,
         postgresStats,
         refreshDatabaseStatus,

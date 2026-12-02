@@ -115,5 +115,45 @@ describe('Modelos Especializados - Roteamento de URL e Cadastro Completo', () =>
         expect(foundPub.type).toBe(m.type);
       }
     });
+
+    it('permite ao lojista abrir sua loja recém-criada via /api/bootstrap e /api/public/store-by-slug/:slug antes da confirmação de e-mail, mantendo bloqueada para visitantes', async () => {
+      const suffix = Date.now().toString(36);
+      const regRes = await request(app)
+        .post('/api/auth/register')
+        .set('X-Forwarded-For', '203.0.113.225')
+        .send({
+          name: `Mobil Teste ${suffix}`,
+          email: `mobil-${suffix}@teste.com`,
+          password: 'SenhaSuperForte123!',
+          type: 'imovel',
+          whatsapp: '91988887766',
+          city: 'Belém',
+          state: 'PA',
+        });
+
+      expect(regRes.status).toBe(201);
+      const ownerToken = regRes.body.token;
+      const slug = regRes.body.store.slug;
+      expect(regRes.body.store.isPublished).toBe(false);
+
+      // Visitante anônimo ainda não vê loja não publicada
+      const anonLookup = await request(app).get(`/api/public/store-by-slug/${slug}`);
+      expect(anonLookup.status).toBe(404);
+
+      // Lojista dono vê sua própria loja pelo slug e no /api/bootstrap
+      const ownerLookup = await request(app)
+        .get(`/api/public/store-by-slug/${slug}`)
+        .set('Authorization', `Bearer ${ownerToken}`);
+      expect(ownerLookup.status).toBe(200);
+      expect(ownerLookup.body.store.slug).toBe(slug);
+      expect(ownerLookup.body.store.type).toBe('imovel');
+
+      const ownerBoot = await request(app)
+        .get('/api/bootstrap')
+        .set('Authorization', `Bearer ${ownerToken}`);
+      expect(ownerBoot.status).toBe(200);
+      expect(ownerBoot.body.stores).toHaveLength(1);
+      expect(ownerBoot.body.stores[0].slug).toBe(slug);
+    });
   });
 });

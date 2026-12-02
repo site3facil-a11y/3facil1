@@ -8,6 +8,27 @@ import { normalizeStoreType, normalizeStateUF } from '../validation/schemas.js';
 
 const router = Router();
 
+const safeJsonParse = <T,>(val: any, fallback: T): T => {
+  if (val === null || val === undefined || val === '') return fallback;
+  if (typeof val !== 'string') return val as T;
+  try {
+    return JSON.parse(val) as T;
+  } catch {
+    return fallback;
+  }
+};
+
+const safeIsoDate = (val: any, fallback?: string): string | undefined => {
+  if (!val) return fallback;
+  try {
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return fallback;
+    return d.toISOString();
+  } catch {
+    return fallback;
+  }
+};
+
 /**
  * GET /api/bootstrap (Autenticado)
  * - Lojista: recebe exclusivamente a sua própria loja, seus itens e seus leads.
@@ -19,37 +40,49 @@ router.get('/bootstrap', authenticateToken, async (req: Request, res: Response) 
     const userRole = req.user?.role;
     const userStoreId = req.user?.storeId;
 
+    if (userRole !== 'superadmin' && !(userRole === 'lojista' && userStoreId)) {
+      return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Acesso negado.' } });
+    }
+
     let allStores: StoreProfile[] = [];
     let allItems: StoreItem[] = [];
     let allLeads: ProposalLead[] = [];
     let rawSettings: any = null;
+    let pgLoaded = false;
 
     const dbAvailable = await isPostgresAvailable();
 
     if (dbAvailable) {
-      const client = await pool.connect();
+      let client: any = null;
       try {
+        client = await pool.connect();
+
         const safeQuery = (sql: string, params?: any[]) =>
           client.query(sql, params).catch((qErr: any) => {
             console.warn('[Bootstrap] Falha não fatal na consulta:', sql.slice(0, 60), qErr?.message);
             return { rows: [] as any[] };
           });
 
+        const isLojista = userRole === 'lojista' && !!userStoreId;
+        const storeWhere = isLojista ? ' WHERE id = $1' : '';
+        const itemWhere = isLojista ? ' WHERE loja_id = $1' : '';
+        const tenantParams = isLojista ? [userStoreId] : undefined;
+
         const [storesRes, autosRes, imoveisRes, produtosRes, servicosRes, autosL, imoveisL, produtosL, servicosL, settingsRes] = await Promise.all([
-          client.query('SELECT * FROM usuarios.lojas'),
-          safeQuery('SELECT * FROM autos.estoque'),
-          safeQuery('SELECT * FROM imoveis.catalogo'),
-          safeQuery('SELECT * FROM loja.produtos'),
-          safeQuery('SELECT * FROM servicos.catalogo'),
-          safeQuery('SELECT * FROM autos.propostas'),
-          safeQuery('SELECT * FROM imoveis.propostas'),
-          safeQuery('SELECT * FROM loja.pedidos'),
-          safeQuery('SELECT * FROM servicos.orcamentos'),
+          client.query(`SELECT * FROM usuarios.lojas${storeWhere}`, tenantParams),
+          safeQuery(`SELECT * FROM autos.estoque${itemWhere}`, tenantParams),
+          safeQuery(`SELECT * FROM imoveis.catalogo${itemWhere}`, tenantParams),
+          safeQuery(`SELECT * FROM loja.produtos${itemWhere}`, tenantParams),
+          safeQuery(`SELECT * FROM servicos.catalogo${itemWhere}`, tenantParams),
+          safeQuery(`SELECT * FROM autos.propostas${itemWhere}`, tenantParams),
+          safeQuery(`SELECT * FROM imoveis.propostas${itemWhere}`, tenantParams),
+          safeQuery(`SELECT * FROM loja.pedidos${itemWhere}`, tenantParams),
+          safeQuery(`SELECT * FROM servicos.orcamentos${itemWhere}`, tenantParams),
           safeQuery('SELECT * FROM usuarios.configuracoes_gerais WHERE chave = $1', ['platform_settings'])
         ]);
 
-        allStores = storesRes.rows.map(r => {
-          const config = typeof r.configuracoes === 'string' ? JSON.parse(r.configuracoes) : (r.configuracoes || {});
+        allStores = storesRes.rows.map((r: any) => {
+          const config = safeJsonParse<Record<string, any>>(r.configuracoes, {});
           return {
             ...config,
             id: r.id,
@@ -70,18 +103,20 @@ router.get('/bootstrap', authenticateToken, async (req: Request, res: Response) 
             plan: r.plano || r.plano_tier,
             monthlyFee: parseFloat(r.mensalidade) || 30,
             subscriptionStatus: r.status_assinatura,
-            nextDueDate: r.vencimento_mensalidade ? new Date(r.vencimento_mensalidade).toISOString() : undefined,
-            lastPaymentDate: r.data_ultimo_pagamento ? new Date(r.data_ultimo_pagamento).toISOString() : undefined,
+            nextDueDate: safeIsoDate(r.vencimento_mensalidade),
+            lastPaymentDate: safeIsoDate(r.data_ultimo_pagamento),
             ownerName: r.owner_name,
             ownerEmail: r.owner_email || r.email || '',
             ownerPhone: r.owner_phone,
             isPublished: r.is_published !== false,
-            createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString()
+            createdAt: safeIsoDate(r.created_at, new Date().toISOString())!
           } as StoreProfile;
         });
 
         const formatItem = (r: any, defaultType: string): StoreItem => {
-          const extra = typeof r.dados_extras === 'string' ? JSON.parse(r.dados_extras) : (r.dados_extras || {});
+          const extra = safeJsonParse<Record<string, any>>(r.dados_extras, {});
+          const parsedPhotos = safeJsonParse<string[]>(r.fotos, extra.images || []);
+          const parsedIncluded = safeJsonParse<string[]>(r.itens_inclusos, extra.includedItems || []);
           return {
             ...extra,
             id: r.id,
@@ -91,7 +126,7 @@ router.get('/bootstrap', authenticateToken, async (req: Request, res: Response) 
             price: parseFloat(r.preco ?? r.preco_venda ?? extra.price) || 0,
             promotionalPrice: r.preco_promocional ? parseFloat(r.preco_promocional) : extra.promotionalPrice,
             description: r.descricao || extra.description || '',
-            images: typeof r.fotos === 'string' ? JSON.parse(r.fotos) : (r.fotos || extra.images || []),
+            images: Array.isArray(parsedPhotos) ? parsedPhotos : [],
             featured: r.destaque || false,
             status: r.status || 'disponivel',
             brand: r.marca || extra.brand,
@@ -125,16 +160,16 @@ router.get('/bootstrap', authenticateToken, async (req: Request, res: Response) 
             condition: r.condicao || extra.condition,
             priceType: r.tipo_preco || extra.priceType,
             estimatedDuration: r.duracao_estimada || extra.estimatedDuration,
-            includedItems: typeof r.itens_inclusos === 'string' ? JSON.parse(r.itens_inclusos) : (r.itens_inclusos || extra.includedItems || []),
-            createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString()
+            includedItems: Array.isArray(parsedIncluded) ? parsedIncluded : [],
+            createdAt: safeIsoDate(r.created_at, new Date().toISOString())!
           } as StoreItem;
         };
 
         allItems = [
-          ...autosRes.rows.map(r => formatItem(r, 'veiculo')),
-          ...imoveisRes.rows.map(r => formatItem(r, 'imovel')),
-          ...produtosRes.rows.map(r => formatItem(r, 'produto')),
-          ...servicosRes.rows.map(r => formatItem(r, 'servico'))
+          ...autosRes.rows.map((r: any) => formatItem(r, 'veiculo')),
+          ...imoveisRes.rows.map((r: any) => formatItem(r, 'imovel')),
+          ...produtosRes.rows.map((r: any) => formatItem(r, 'produto')),
+          ...servicosRes.rows.map((r: any) => formatItem(r, 'servico'))
         ];
 
         const formatLead = (r: any, defaultType: string): ProposalLead => ({
@@ -156,25 +191,29 @@ router.get('/bootstrap', authenticateToken, async (req: Request, res: Response) 
           quantity: r.quantity ? parseInt(r.quantity, 10) : 1,
           changeFor: r.change_for ? String(r.change_for) : undefined,
           status: r.status || 'novo',
-          createdAt: r.created_at ? new Date(r.created_at).toISOString() : new Date().toISOString()
+          createdAt: safeIsoDate(r.created_at, new Date().toISOString())!
         });
 
         allLeads = [
-          ...autosL.rows.map(r => formatLead(r, 'veiculo')),
-          ...imoveisL.rows.map(r => formatLead(r, 'imovel')),
-          ...produtosL.rows.map(r => formatLead(r, 'produto')),
-          ...servicosL.rows.map(r => formatLead(r, 'servico'))
+          ...autosL.rows.map((r: any) => formatLead(r, 'veiculo')),
+          ...imoveisL.rows.map((r: any) => formatLead(r, 'imovel')),
+          ...produtosL.rows.map((r: any) => formatLead(r, 'produto')),
+          ...servicosL.rows.map((r: any) => formatLead(r, 'servico'))
         ];
 
         if (settingsRes.rows.length > 0) {
-          rawSettings = typeof settingsRes.rows[0].valor === 'string'
-            ? JSON.parse(settingsRes.rows[0].valor)
-            : settingsRes.rows[0].valor;
+          rawSettings = safeJsonParse(settingsRes.rows[0].valor, null);
         }
+
+        pgLoaded = true;
+      } catch (pgErr: any) {
+        console.warn('[Bootstrap] Falha ao consultar PostgreSQL, ativando fallback em disco:', pgErr?.message);
       } finally {
-        client.release();
+        if (client) client.release();
       }
-    } else {
+    }
+
+    if (!pgLoaded) {
       // Fallback em disco
       allStores = diskStorage.getStores().map(s => ({
         ...s,
@@ -184,6 +223,16 @@ router.get('/bootstrap', authenticateToken, async (req: Request, res: Response) 
       allItems = diskStorage.getItems();
       allLeads = diskStorage.getLeads();
       rawSettings = diskStorage.getSettings();
+    } else if (userRole === 'lojista' && userStoreId && !allStores.some(s => s.id === userStoreId)) {
+      // Rede de segurança: caso a loja recém-criada esteja apenas em disco durante transição
+      const diskMatch = diskStorage.getStores().find(s => s.id === userStoreId);
+      if (diskMatch) {
+        allStores.push({
+          ...diskMatch,
+          type: normalizeStoreType(diskMatch.type),
+          state: normalizeStateUF(diskMatch.state)
+        });
+      }
     }
 
     // Filtros de RBAC
@@ -210,7 +259,7 @@ router.get('/bootstrap', authenticateToken, async (req: Request, res: Response) 
     });
 
     const s = rawSettings || DEFAULT_PLATFORM_SETTINGS;
-    let returnedSettings = { ...s };
+    const returnedSettings = { ...s };
 
     // Lojista não pode ver chave Pix e e-mails do superadmin
     if (userRole !== 'superadmin') {
@@ -225,9 +274,10 @@ router.get('/bootstrap', authenticateToken, async (req: Request, res: Response) 
       items: filteredItems,
       leads: filteredLeads,
       settings: returnedSettings,
-      connectedToPostgres: dbAvailable
+      connectedToPostgres: dbAvailable && pgLoaded
     });
   } catch (err: any) {
+    console.error('[Bootstrap] Erro fatal ao processar bootstrap autenticado:', err?.message || err);
     res.status(500).json({
       error: {
         code: 'BOOTSTRAP_ERROR',

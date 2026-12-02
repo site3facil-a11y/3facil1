@@ -271,6 +271,25 @@ export const apiService = {
     }
   },
 
+  async getStoreBySlug(slug: string): Promise<{ found: boolean; store?: StoreProfile; items?: StoreItem[] }> {
+    try {
+      const res = await apiFetch(`/api/public/store-by-slug/${encodeURIComponent(slug)}?_t=${Date.now()}`, {
+        cache: 'no-store',
+        headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' }
+      });
+      if (!res.ok) return { found: false };
+      const data = await res.json();
+      if (!data?.store) return { found: false };
+      return {
+        found: true,
+        store: data.store,
+        items: Array.isArray(data.items) ? data.items : []
+      };
+    } catch {
+      return { found: false };
+    }
+  },
+
   // 3. Salvar / Criar Loja
   async saveStore(store: StoreProfile): Promise<{
     success: boolean;
