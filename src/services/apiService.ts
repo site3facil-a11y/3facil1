@@ -162,6 +162,7 @@ export const apiService = {
 
   async register(registerData: {
     name?: string;
+    slug?: string;
     email: string;
     password: string;
     type?: string;
@@ -287,6 +288,18 @@ export const apiService = {
       };
     } catch {
       return { found: false };
+    }
+  },
+
+  async checkSlugAvailability(slug: string): Promise<{ available: boolean; slug: string; reason?: string }> {
+    try {
+      const res = await apiFetch(`/api/public/check-slug/${encodeURIComponent(slug)}?_t=${Date.now()}`, {
+        cache: 'no-store'
+      });
+      if (!res.ok) return { available: true, slug };
+      return await res.json();
+    } catch {
+      return { available: true, slug };
     }
   },
 

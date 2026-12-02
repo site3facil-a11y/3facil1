@@ -2054,7 +2054,7 @@ describe('18. Criação de Lojas por Tipo (Serviço, Imóvel, Veículo, Produto)
 
     expect(resSvc.status).toBe(201);
     expect(resSvc.body.store.type).toBe('servico');
-    expect(resSvc.body.store.slug).toMatch(/^prestacao-reformas-agil-/);
+    expect(resSvc.body.store.slug).toMatch(/^prestacao_reformas_agil/);
 
     const emailImv = `reg-imovel-${Date.now()}@teste.com`;
     const resImv = await request(app)

@@ -37,15 +37,20 @@ router.post(
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
-        .replace(/[^a-z0-9-]+/g, '-')
-        .replace(/(^-|-$)/g, '');
+        .replace(/\s+/g, '_')
+        .replace(/[^a-z0-9_-]+/g, '')
+        .replace(/^[_-]+|[_-]+$/g, '')
+        .slice(0, 30);
       if (candidateSlug.length < 2) {
-        candidateSlug = `loja-${Date.now().toString(36)}`;
+        candidateSlug = `loja_${Date.now().toString(36).slice(-4)}`;
       }
 
+      const baseSlug = candidateSlug;
       const diskSlugs = new Set(diskStorage.getStores().map(s => (s.slug || '').toLowerCase()));
+      let counter = 2;
       while (diskSlugs.has(candidateSlug.toLowerCase()) || (pgReady && await storeRepository.slugExists(candidateSlug))) {
-        candidateSlug = `${candidateSlug.slice(0, 88)}-${crypto.randomBytes(3).toString('hex')}`;
+        candidateSlug = `${baseSlug.slice(0, 26)}_${counter}`;
+        counter += 1;
       }
 
       // O servidor sempre gera o ID da loja — nunca aceita ID do cliente

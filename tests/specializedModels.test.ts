@@ -155,5 +155,52 @@ describe('Modelos Especializados - Roteamento de URL e Cadastro Completo', () =>
       expect(ownerBoot.body.stores).toHaveLength(1);
       expect(ownerBoot.body.stores[0].slug).toBe(slug);
     });
+
+    it('gera endereço limpo 3facil.com/nome_da_loja sem sufixo aleatório, valida disponibilidade e bloqueia duplicidade', async () => {
+      const suffix = Date.now().toString(36).slice(-5);
+      const customSlug = `casa_${suffix}`;
+
+      const checkBefore = await request(app).get(`/api/public/check-slug/${customSlug}`);
+      expect(checkBefore.status).toBe(200);
+      expect(checkBefore.body.available).toBe(true);
+      expect(checkBefore.body.slug).toBe(customSlug);
+
+      const regRes = await request(app)
+        .post('/api/auth/register')
+        .set('X-Forwarded-For', '203.0.113.226')
+        .send({
+          name: 'Casa Nobre',
+          slug: customSlug,
+          email: `casa-${suffix}@teste.com`,
+          password: 'SenhaSuperForte123!',
+          type: 'imovel',
+          whatsapp: '11999887766',
+          city: 'São Paulo',
+          state: 'SP',
+        });
+
+      expect(regRes.status).toBe(201);
+      expect(regRes.body.store.slug).toBe(customSlug);
+
+      const checkAfter = await request(app).get(`/api/public/check-slug/${customSlug}`);
+      expect(checkAfter.status).toBe(200);
+      expect(checkAfter.body.available).toBe(false);
+
+      const dupRes = await request(app)
+        .post('/api/auth/register')
+        .set('X-Forwarded-For', '203.0.113.227')
+        .send({
+          name: 'Outra Casa',
+          slug: customSlug,
+          email: `outra-${suffix}@teste.com`,
+          password: 'SenhaSuperForte123!',
+          type: 'imovel',
+          whatsapp: '11999887765',
+          city: 'São Paulo',
+          state: 'SP',
+        });
+
+      expect(dupRes.status).toBe(409);
+    });
   });
 });

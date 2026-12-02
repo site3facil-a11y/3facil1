@@ -101,6 +101,7 @@ import { storeRepository } from '../server/repositories/storeRepository.js';
 import { StoreProfile } from '../types/store.js';
 import { registerIpLimiter, checkEmailRegistrationRateLimit, checkResendVerificationRateLimit } from '../server/middlewares/rateLimiters.js';
 import { pool, isPostgresAvailable } from '../../server/postgres.js';
+import { sanitizeStoreSlug, isReservedStoreSlug } from '../utils/urlRouting.js';
 
 // POST /api/auth/register (Cadastro público blindado)
 router.post('/register', registerIpLimiter, validateBody(registerSchema), async (req: Request, res: Response): Promise<void> => {
@@ -143,7 +144,7 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
     }
 
     // 3. Extração estrita dos campos permitidos (ignora id, role, plan, isVerified, etc. enviados pelo cliente)
-    const { name, storeName, email, password, whatsapp, phone, city, state, type = 'produto' } = req.body;
+    const { name, storeName, slug: requestedRawSlug, email, password, whatsapp, phone, city, state, type = 'produto' } = req.body;
     const finalName = (name || storeName || 'Minha Loja').trim();
     const cleanEmail = email.toLowerCase().trim();
 
@@ -160,26 +161,67 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
       return;
     }
 
-    // 6. Preparar dados da nova loja e da conta
+    // 6. Preparar dados da nova loja e da conta (slug limpo = 3facil.com/nome_da_loja)
+    const postgresActive = isPostgresAvailable();
+    const diskSlugs = new Set(diskStorage.getStores().map(s => (s.slug || '').toLowerCase()));
+    const isSlugTaken = async (candidate: string): Promise<boolean> => {
+      if (diskSlugs.has(candidate.toLowerCase())) return true;
+      if (postgresActive) {
+        try {
+          return await storeRepository.slugExists(candidate);
+        } catch {
+          return false;
+        }
+      }
+      return false;
+    };
+
+    let finalSlug = '';
+    const hasExplicitSlug = typeof requestedRawSlug === 'string' && requestedRawSlug.trim().length > 0;
+
+    if (hasExplicitSlug) {
+      const cleaned = sanitizeStoreSlug(requestedRawSlug, 30);
+      if (cleaned.length < 3 || isReservedStoreSlug(cleaned)) {
+        res.status(400).json({
+          error: isReservedStoreSlug(cleaned)
+            ? 'Este endereço é reservado pela plataforma. Escolha outro nome para sua loja.'
+            : 'O endereço da loja deve ter entre 3 e 30 caracteres (sem espaços).'
+        });
+        return;
+      }
+      if (await isSlugTaken(cleaned)) {
+        res.status(409).json({
+          error: `O endereço 3facil.com/${cleaned} já está em uso. Escolha outro nome curto para sua loja.`
+        });
+        return;
+      }
+      finalSlug = cleaned;
+    } else {
+      let baseSlug = sanitizeStoreSlug(finalName, 30);
+      if (baseSlug.length < 3) baseSlug = `loja_${Date.now().toString(36).slice(-4)}`;
+      if (isReservedStoreSlug(baseSlug)) baseSlug = `${baseSlug.slice(0, 24)}_loja`;
+
+      finalSlug = baseSlug;
+      let suffixCounter = 2;
+      while (await isSlugTaken(finalSlug)) {
+        finalSlug = `${baseSlug.slice(0, 26)}_${suffixCounter}`;
+        suffixCounter += 1;
+      }
+    }
+
     const userRole = 'lojista';
     const newStoreId = `store-${crypto.randomUUID()}`;
     const accountId = crypto.randomUUID();
     const passwordHash = await hashPassword(password);
     const sanitizedType = normalizeStoreType(type);
     const normalizedState = normalizeStateUF(state);
-    const baseSlug = finalName
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '') || 'loja';
     const nowIso = new Date().toISOString();
     const nextDueDate = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
 
     const newStore: StoreProfile = {
       id: newStoreId,
       name: finalName,
-      slug: `${baseSlug.slice(0, 80)}-${Date.now().toString(36)}`,
+      slug: finalSlug,
       type: sanitizedType,
       description: '',
       slogan: '',
@@ -204,7 +246,6 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
     };
 
     // 7. Persistência Atômica via Transação PostgreSQL
-    const postgresActive = isPostgresAvailable();
     const isProduction = process.env.NODE_ENV === 'production';
     const allowDiskFallback = process.env.ALLOW_DISK_FALLBACK_IN_PRODUCTION === 'true';
 

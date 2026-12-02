@@ -77,6 +77,15 @@ export const loginSchema = z.object({
 
 export const registerSchema = z.object({
   name: z.string().trim().min(2, { message: 'Nome da loja deve ter no mínimo 2 caracteres.' }).max(120),
+  slug: z
+    .string()
+    .trim()
+    .min(3, { message: 'Endereço da loja deve ter no mínimo 3 caracteres.' })
+    .max(30, { message: 'Endereço da loja deve ter no máximo 30 caracteres.' })
+    .regex(/^[a-z0-9_-]+$/, {
+      message: 'Endereço da loja deve conter apenas letras minúsculas, números, "_" ou "-", sem espaços.'
+    })
+    .optional(),
   email: z.string().trim().email({ message: 'E-mail inválido.' }).max(255),
   password: z.string().min(10, { message: 'Senha deve ter no mínimo 10 caracteres.' }).max(128),
   type: z.enum(['veiculos', 'imoveis', 'produtos', 'servicos', 'veiculo', 'imovel', 'produto', 'servico'], {
@@ -101,8 +110,8 @@ export const registerSchema = z.object({
 
 export const createStoreSchema = z.object({
   name: z.string().trim().min(2, { message: 'Nome da loja deve ter no mínimo 2 caracteres.' }).max(120),
-  slug: z.string().trim().min(2).max(100).regex(/^[a-z0-9-]+$/, {
-    message: 'Slug deve conter apenas letras minúsculas, números e hífens.'
+  slug: z.string().trim().min(2).max(100).regex(/^[a-z0-9_-]+$/, {
+    message: 'Endereço da loja deve conter apenas letras minúsculas, números, "_" ou "-", sem espaços.'
   }),
   type: z.enum(['veiculo', 'imovel', 'produto', 'servico', 'veiculos', 'imoveis', 'produtos', 'servicos']),
   slogan: z.string().trim().max(255).optional().default(''),
@@ -145,8 +154,8 @@ export const resetPasswordSchema = z.object({
 
 export const updateStoreSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
-  slug: z.string().trim().min(2).max(100).regex(/^[a-z0-9-]+$/, {
-    message: 'Slug deve conter apenas letras minúsculas, números e hífens.'
+  slug: z.string().trim().min(2).max(100).regex(/^[a-z0-9_-]+$/, {
+    message: 'Endereço da loja deve conter apenas letras minúsculas, números, "_" ou "-", sem espaços.'
   }).optional(),
   type: z.enum(['veiculo', 'imovel', 'produto', 'servico', 'veiculos', 'imoveis', 'produtos', 'servicos']).optional(),
   description: z.string().trim().max(2000).optional(),

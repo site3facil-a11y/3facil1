@@ -5,6 +5,8 @@ import { DEFAULT_PLATFORM_SETTINGS } from '../../data/demoStores.js';
 import { StoreProfile, StoreItem } from '../../types/store.js';
 import { normalizeStoreType, normalizeStateUF } from '../validation/schemas.js';
 import { optionalAuthenticateToken } from '../../middlewares/auth.js';
+import { storeRepository } from '../repositories/storeRepository.js';
+import { sanitizeStoreSlug, isReservedStoreSlug } from '../../utils/urlRouting.js';
 
 const router = Router();
 
@@ -287,6 +289,52 @@ router.get('/store-by-slug/:slug', optionalAuthenticateToken, async (req: Reques
     res.status(500).json({
       error: { code: 'STORE_LOOKUP_ERROR', message: 'Erro ao buscar loja.' }
     });
+  }
+});
+
+/**
+ * GET /api/public/check-slug/:slug
+ * Verifica se o endereço curto desejado (3facil.com/nome_da_loja) segue as regras e está disponível
+ */
+router.get('/check-slug/:slug', async (req: Request, res: Response) => {
+  try {
+    const raw = String(req.params.slug || '');
+    const cleaned = sanitizeStoreSlug(raw, 30);
+
+    if (cleaned.length < 3) {
+      return res.json({
+        available: false,
+        slug: cleaned,
+        reason: 'Mínimo de 3 caracteres (sem espaços).'
+      });
+    }
+
+    if (isReservedStoreSlug(cleaned)) {
+      return res.json({
+        available: false,
+        slug: cleaned,
+        reason: 'Endereço reservado pela plataforma.'
+      });
+    }
+
+    const diskTaken = diskStorage.getStores().some(s => (s.slug || '').toLowerCase() === cleaned);
+    let pgTaken = false;
+    if (!diskTaken && isPostgresAvailable()) {
+      try {
+        pgTaken = await storeRepository.slugExists(cleaned);
+      } catch {
+        pgTaken = false;
+      }
+    }
+
+    const available = !diskTaken && !pgTaken;
+    res.json({
+      available,
+      slug: cleaned,
+      ...(available ? {} : { reason: 'Este endereço já está em uso por outra loja.' })
+    });
+  } catch {
+    res.status(500).json({ available: false, slug: '', reason: 'Erro ao verificar disponibilidade.' });
   }
 });
 

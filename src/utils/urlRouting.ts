@@ -7,7 +7,26 @@ export const RESERVED_ROUTE_SEGMENTS = new Set([
   'landing',
   'login',
   'api',
+  'assets',
+  'uploads',
+  'sitemap.xml',
+  'robots.txt',
 ]);
+
+export function sanitizeStoreSlug(raw: string, maxLength = 30): string {
+  return String(raw || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_')
+    .replace(/_{2,}/g, '_')
+    .replace(/^[_-]+|[_-]+$/g, '')
+    .slice(0, maxLength);
+}
+
+export function isReservedStoreSlug(slug: string): boolean {
+  return RESERVED_ROUTE_SEGMENTS.has((slug || '').toLowerCase().trim());
+}
 
 export interface ParsedAppUrl {
   pathSlug: string;

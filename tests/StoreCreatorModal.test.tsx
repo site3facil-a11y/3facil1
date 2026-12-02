@@ -361,7 +361,7 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
         expect(apiService.saveStore).toHaveBeenCalledWith(
           expect.objectContaining({
             name: 'Serviços & Manutenção Ótima',
-            slug: 'servicos-manutencao-otima',
+            slug: 'servicos_manutencao_otima',
             type: 'servico',
             state: 'SP',
           })

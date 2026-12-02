@@ -15,11 +15,13 @@ import {
   AlertCircle,
   Loader2,
   Mail,
-  ShieldCheck
+  ShieldCheck,
+  Globe
 } from 'lucide-react';
 import { StoreType, StoreProfile } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
 import { apiService } from '../../services/apiService';
+import { sanitizeStoreSlug, isReservedStoreSlug } from '../../utils/urlRouting';
 
 export interface ApiErrorPayload {
   status?: number;
@@ -92,6 +94,11 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
 
   const [selectedType, setSelectedType] = useState<StoreType>(initialType);
   const [name, setName] = useState('');
+  const [slug, setSlug] = useState('');
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [slugStatus, setSlugStatus] = useState<{ checking: boolean; available?: boolean; reason?: string }>({
+    checking: false
+  });
   const [ownerName, setOwnerName] = useState('');
   const [slogan, setSlogan] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
@@ -124,6 +131,50 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
       errorBannerRef.current.focus();
     }
   }, [errorMessage]);
+
+  useEffect(() => {
+    const cleaned = sanitizeStoreSlug(slug, 30);
+    if (!cleaned || cleaned.length < 3) {
+      setSlugStatus({
+        checking: false,
+        available: undefined,
+        reason: slug.length > 0 ? 'Mínimo de 3 caracteres (sem espaços).' : undefined
+      });
+      return;
+    }
+
+    if (isReservedStoreSlug(cleaned)) {
+      setSlugStatus({
+        checking: false,
+        available: false,
+        reason: 'Endereço reservado pela plataforma.'
+      });
+      return;
+    }
+
+    if (typeof apiService.checkSlugAvailability !== 'function') {
+      setSlugStatus({ checking: false, available: true });
+      return;
+    }
+
+    let cancelled = false;
+    setSlugStatus({ checking: true });
+    const timer = setTimeout(async () => {
+      const res = await apiService.checkSlugAvailability(cleaned);
+      if (!cancelled) {
+        setSlugStatus({
+          checking: false,
+          available: res.available,
+          reason: res.reason
+        });
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [slug]);
 
   if (!isOpen) return null;
 
@@ -166,14 +217,32 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
     },
   ];
 
-  const buildSlug = (rawText: string) => {
-    const cleaned = rawText
+  const normalizeSlugWhileTyping = (rawText: string) =>
+    String(rawText || '')
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '');
-    return cleaned.length >= 2 ? cleaned : `loja-${Date.now().toString(36)}`;
+      .replace(/\s+/g, '_')
+      .replace(/[^a-z0-9_-]+/g, '')
+      .replace(/_{2,}/g, '_')
+      .slice(0, 30);
+
+  const buildSlug = (rawText: string) => {
+    const cleaned = sanitizeStoreSlug(rawText, 30);
+    return cleaned.length >= 3 ? cleaned : `loja_${Date.now().toString(36).slice(-4)}`;
+  };
+
+  const handleStoreNameChange = (nextName: string) => {
+    setName(nextName);
+    if (!slugTouched) {
+      setSlug(sanitizeStoreSlug(nextName, 30));
+    }
+  };
+
+  const handleSlugChange = (rawSlug: string) => {
+    const normalized = normalizeSlugWhileTyping(rawSlug);
+    setSlugTouched(normalized.length > 0);
+    setSlug(normalized);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -181,12 +250,27 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
     setErrorMessage(null);
 
     const cleanName = name.trim();
+    const cleanSlug = sanitizeStoreSlug(slug || cleanName, 30);
     const cleanEmail = email.toLowerCase().trim();
     const cleanWhatsapp = whatsapp.replace(/\D/g, '');
     const cleanState = state.trim().slice(0, 2).toUpperCase() || 'SP';
 
     if (!cleanName || !cleanWhatsapp || !cleanEmail) {
       setErrorMessage('Por favor, preencha todos os campos obrigatórios (*).');
+      return;
+    }
+
+    if (cleanSlug.length < 3 || isReservedStoreSlug(cleanSlug)) {
+      setErrorMessage(
+        isReservedStoreSlug(cleanSlug)
+          ? 'Este endereço é reservado pela plataforma. Escolha outro nome curto para a loja.'
+          : 'O endereço da loja (3facil.com/nome_da_loja) deve ter entre 3 e 30 caracteres sem espaços.'
+      );
+      return;
+    }
+
+    if (slugStatus.available === false) {
+      setErrorMessage(slugStatus.reason || `O endereço 3facil.com/${cleanSlug} já está em uso.`);
       return;
     }
 
@@ -205,6 +289,7 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
         // REGISTRO PÚBLICO: Chama EXCLUSIVAMENTE /api/auth/register
         const result = await apiService.register({
           name: cleanName,
+          slug: cleanSlug,
           email: cleanEmail,
           password: password,
           type: selectedType,
@@ -268,7 +353,7 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
         };
 
         const res = await apiService.saveStore({
-          slug: buildSlug(cleanName),
+          slug: cleanSlug || buildSlug(cleanName),
           type: selectedType,
           name: cleanName,
           slogan: slogan.trim() || 'Qualidade, procedência e excelência no atendimento',
@@ -336,6 +421,9 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
     setErrorMessage(null);
     setSelectedType('veiculo');
     setName('');
+    setSlug('');
+    setSlugTouched(false);
+    setSlugStatus({ checking: false });
     setOwnerName('');
     setSlogan('');
     setWhatsapp('');
@@ -549,13 +637,67 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="Ex: Elite Motors, Casa Nobre Imóveis"
+                    maxLength={40}
+                    placeholder="Ex: Elite Motors, Casa Nobre"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => handleStoreNameChange(e.target.value)}
                     className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${
                       isDark ? 'bg-slate-950 text-slate-200 border-slate-800' : 'bg-slate-50 text-slate-900 border-slate-300'
                     }`}
                   />
+                  <p className={`text-[11px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    Prefira um nome curto (até 30 caracteres). Ele define o endereço da sua loja.
+                  </p>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className={`block text-xs mb-1 font-medium flex items-center gap-1.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                    <Globe className="h-3.5 w-3.5 text-blue-500" />
+                    <span>Endereço da Loja na Internet (sem espaços, curto) *</span>
+                  </label>
+                  <div className={`flex items-center rounded-xl border overflow-hidden focus-within:border-blue-500 ${
+                    slugStatus.available === false
+                      ? 'border-red-500/70'
+                      : slugStatus.available === true
+                        ? 'border-emerald-500/60'
+                        : isDark
+                          ? 'border-slate-800'
+                          : 'border-slate-300'
+                  } ${isDark ? 'bg-slate-950' : 'bg-slate-50'}`}>
+                    <span className={`px-3 py-2.5 text-xs sm:text-sm font-mono border-r select-none shrink-0 ${
+                      isDark ? 'bg-slate-900 text-slate-400 border-slate-800' : 'bg-slate-100 text-slate-500 border-slate-200'
+                    }`}>
+                      3facil.com/
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={30}
+                      placeholder="nome_da_loja"
+                      value={slug}
+                      onChange={(e) => handleSlugChange(e.target.value)}
+                      className={`w-full text-xs sm:text-sm px-3 py-2.5 font-mono focus:outline-none bg-transparent ${
+                        isDark ? 'text-blue-300' : 'text-blue-700'
+                      }`}
+                    />
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className={isDark ? 'text-slate-400' : 'text-slate-500'}>
+                      Regras: sem espaços, letras minúsculas, números, _ ou - (3 a 30 caracteres).
+                    </span>
+                    {slugStatus.checking && (
+                      <span className="text-slate-400">Verificando...</span>
+                    )}
+                    {!slugStatus.checking && slugStatus.available === true && sanitizeStoreSlug(slug, 30).length >= 3 && (
+                      <span className="text-emerald-500 font-semibold">
+                        Disponível: 3facil.com/{sanitizeStoreSlug(slug, 30)}
+                      </span>
+                    )}
+                    {!slugStatus.checking && slugStatus.available === false && (
+                      <span className="text-red-500 font-semibold">
+                        {slugStatus.reason || 'Endereço indisponível.'}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div>
