@@ -936,9 +936,7 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
                         <option value="pix">⚡ PIX (Chave da Loja / QR Code)</option>
                         <option value="cartao_entrega">💳 Cartão na Entrega / Retirada (Débito ou Crédito na Maquininha)</option>
                         <option value="dinheiro_entrega">💵 Dinheiro na Entrega / Retirada</option>
-                        <option value="cartao_credito">💳 Cartão de Crédito Online / Link de Pagamento</option>
                         <option value="a_vista">Transferência Bancária</option>
-                        <option value="outro">A Combinar no WhatsApp</option>
                       </>
                     ) : isService ? (
                       <>

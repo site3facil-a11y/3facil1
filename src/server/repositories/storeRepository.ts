@@ -39,6 +39,7 @@ export const storeRepository = {
         whatsapp: r.whatsapp,
         email: r.email || r.owner_email || '',
         phone: r.telefone,
+        address: r.endereco || config.address || '',
         city: r.cidade,
         state: r.estado,
         plan: r.plano || r.plano_tier,

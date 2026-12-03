@@ -56,6 +56,7 @@ export interface PendingRegistration {
   type: 'veiculo' | 'imovel' | 'produto' | 'servico';
   whatsapp: string;
   phone: string;
+  address?: string;
   city: string;
   state: string;
   expiresAt: number;

@@ -168,6 +168,7 @@ export const apiService = {
     type?: string;
     whatsapp?: string;
     phone?: string;
+    address?: string;
     city?: string;
     state?: string;
     role?: 'superadmin' | 'lojista';

@@ -252,6 +252,12 @@ describe('Carrinho de Compras para Lojas de Produtos', () => {
 
       fireEvent.click(screen.getByRole('button', { name: /Finalizar Pedido/i }));
 
+      expect(screen.queryByRole('option', { name: /Cartão de Crédito \(Link\)/i })).toBeNull();
+      expect(screen.queryByRole('option', { name: /Combinar no WhatsApp/i })).toBeNull();
+      expect(screen.getByRole('option', { name: /PIX/i })).not.toBeNull();
+      expect(screen.getByRole('option', { name: /Cartão na Entrega/i })).not.toBeNull();
+      expect(screen.getByRole('option', { name: /Dinheiro na Entrega/i })).not.toBeNull();
+
       fireEvent.change(screen.getByLabelText(/Seu Nome Completo/i), {
         target: { value: 'Mariana Costa' },
       });

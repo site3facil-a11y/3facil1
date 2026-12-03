@@ -246,6 +246,16 @@ export async function runMigrations(client: any): Promise<void> {
             ON usuarios.pending_registrations (LOWER(TRIM(email)));
         `);
       }
+    },
+    {
+      id: '005_pending_registration_address',
+      description: 'Adiciona coluna address na tabela usuarios.pending_registrations',
+      up: async (dbClient: any) => {
+        await dbClient.query(`
+          ALTER TABLE usuarios.pending_registrations
+          ADD COLUMN IF NOT EXISTS address VARCHAR(255) DEFAULT '';
+        `);
+      }
     }
   ];
 
@@ -393,6 +403,7 @@ export async function initDatabase(force: boolean = false) {
           type VARCHAR(20) NOT NULL DEFAULT 'produto',
           whatsapp VARCHAR(30) NOT NULL,
           phone VARCHAR(30) DEFAULT '',
+          address VARCHAR(255) DEFAULT '',
           city VARCHAR(100) DEFAULT 'São Paulo',
           state VARCHAR(10) DEFAULT 'SP',
           expires_at TIMESTAMPTZ NOT NULL,

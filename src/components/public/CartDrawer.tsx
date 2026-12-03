@@ -678,8 +678,6 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     <option value="pix">PIX (Chave da Loja)</option>
                     <option value="cartao_entrega">Cartão na Entrega / Retirada</option>
                     <option value="dinheiro_entrega">Dinheiro na Entrega / Retirada</option>
-                    <option value="cartao_credito">Cartão de Crédito (Link)</option>
-                    <option value="outro">Combinar no WhatsApp</option>
                   </select>
                 </div>
 

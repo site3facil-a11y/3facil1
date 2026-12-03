@@ -144,9 +144,10 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
     }
 
     // 3. Extração estrita dos campos permitidos (ignora id, role, plan, isVerified, etc. enviados pelo cliente)
-    const { name, storeName, slug: requestedRawSlug, email, password, whatsapp, phone, city, state, type = 'produto' } = req.body;
+    const { name, storeName, slug: requestedRawSlug, email, password, whatsapp, phone, address, city, state, type = 'produto' } = req.body;
     const finalName = (name || storeName || 'Minha Loja').trim();
     const cleanEmail = email.toLowerCase().trim();
+    const cleanAddress = typeof address === 'string' ? address.trim().slice(0, 255) : '';
 
     // 4. Rate limit por e-mail: máximo 3 cadastros por dia
     if (!checkEmailRegistrationRateLimit(cleanEmail)) {
@@ -242,6 +243,7 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
         type: sanitizedType,
         whatsapp: String(whatsapp || '').slice(0, 20),
         phone: String(phone || whatsapp || '').slice(0, 20),
+        address: cleanAddress,
         city: (city || 'São Paulo').trim(),
         state: normalizedState,
         expiresAt: verificationExpiresAt,
@@ -279,6 +281,7 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
       email: cleanEmail,
       whatsapp: whatsapp || '',
       phone: phone || whatsapp || '',
+      address: cleanAddress,
       city: city || 'São Paulo',
       state: normalizedState,
       ownerName: finalName,
@@ -330,6 +333,7 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
         name: previewStore.name,
         slug: previewStore.slug,
         type: previewStore.type,
+        address: previewStore.address || '',
         city: previewStore.city,
         state: previewStore.state,
         whatsapp: previewStore.whatsapp,
@@ -417,6 +421,7 @@ router.get('/verify-email', async (req: Request, res: Response): Promise<void> =
         email: cleanEmail,
         whatsapp: pending.whatsapp || '',
         phone: pending.phone || pending.whatsapp || '',
+        address: pending.address || '',
         city: pending.city || 'São Paulo',
         state: normalizeStateUF(pending.state),
         ownerName: pending.name,
@@ -441,16 +446,16 @@ router.get('/verify-email', async (req: Request, res: Response): Promise<void> =
           await client.query(`
             INSERT INTO usuarios.lojas (
               id, nome, slug, tipo, descricao, slogan, theme_color,
-              whatsapp, email, telefone, cidade, estado,
+              whatsapp, email, telefone, cidade, estado, endereco,
               plano_tier, mensalidade, status_assinatura, vencimento_mensalidade,
               owner_name, owner_email, owner_phone, password_hash,
               configuracoes, is_published, created_at, updated_at
             ) VALUES (
               $1, $2, $3, $4, $5, $6, $7,
-              $8, $9, $10, $11, $12,
-              $13, $14, $15, $16,
-              $17, $18, $19, $20,
-              $21, $22, $23, $24
+              $8, $9, $10, $11, $12, $13,
+              $14, $15, $16, $17,
+              $18, $19, $20, $21,
+              $22, $23, $24, $25
             )
           `, [
             newStoreId,
@@ -465,6 +470,7 @@ router.get('/verify-email', async (req: Request, res: Response): Promise<void> =
             String(newStore.phone || '').slice(0, 20),
             newStore.city,
             newStore.state,
+            newStore.address || '',
             'starter',
             30,
             'trial',
@@ -715,6 +721,7 @@ router.post('/resend-verification', async (req: Request, res: Response): Promise
         email: cleanEmail,
         whatsapp: pending.whatsapp,
         phone: pending.phone || pending.whatsapp,
+        address: pending.address || '',
         city: pending.city,
         state: pending.state,
         ownerName: pending.name,

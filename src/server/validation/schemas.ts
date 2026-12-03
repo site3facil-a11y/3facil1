@@ -87,12 +87,13 @@ export const registerSchema = z.object({
     })
     .optional(),
   email: z.string().trim().email({ message: 'E-mail inválido.' }).max(255),
-  password: z.string().min(10, { message: 'Senha deve ter no mínimo 10 caracteres.' }).max(128),
+  password: z.string().min(8, { message: 'Senha deve ter no mínimo 8 caracteres.' }).max(128),
   type: z.enum(['veiculos', 'imoveis', 'produtos', 'servicos', 'veiculo', 'imovel', 'produto', 'servico'], {
     message: 'Tipo de catálogo inválido.'
   }).optional().default('produto'),
   whatsapp: z.string().trim().min(8, { message: 'WhatsApp inválido.' }).max(30),
   phone: z.string().trim().max(30).optional(),
+  address: z.string().trim().max(255).optional(),
   city: z.string().trim().max(100).optional(),
   state: z.string().trim().max(50).optional(),
   // Campos ignorados pelo servidor mas aceitos no parser para descarte seguro
@@ -125,6 +126,7 @@ export const createStoreSchema = z.object({
   ownerName: z.string().trim().max(150).optional(),
   ownerEmail: z.string().trim().email().max(255).optional(),
   ownerPhone: z.string().trim().max(30).optional(),
+  address: z.string().trim().max(255).optional().default(''),
   city: z.string().trim().max(100).optional().default('São Paulo'),
   state: z.string().trim().max(50).optional().default('SP'),
   plan: z.enum(['starter', 'pro', 'enterprise', 'personalizado']).optional().default('pro'),

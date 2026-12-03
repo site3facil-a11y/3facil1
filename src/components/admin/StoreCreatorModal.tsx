@@ -70,6 +70,38 @@ export const mapRegisterError = (result: ApiErrorPayload): string => {
   return result.error || 'Ocorreu um erro ao processar seu cadastro.';
 };
 
+export const parseCityAndState = (rawValue: string): { city: string; state: string } => {
+  const cleaned = String(rawValue || '').trim().replace(/\s+/g, ' ');
+  if (!cleaned) {
+    return { city: 'São Paulo', state: 'SP' };
+  }
+
+  // Aceita formatos: "Cidade/UF", "Cidade / UF", "Cidade - UF", "Cidade, UF"
+  const sepMatch = cleaned.match(/^(.*?)\s*[/,-]\s*([a-zA-Z]{2})\s*$/);
+  if (sepMatch) {
+    const cityPart = sepMatch[1].trim();
+    const statePart = sepMatch[2].toUpperCase();
+    return {
+      city: cityPart || 'São Paulo',
+      state: statePart || 'SP',
+    };
+  }
+
+  // Aceita formato "Cidade UF" com UF de 2 letras no final
+  const spaceMatch = cleaned.match(/^(.+?)\s+([a-zA-Z]{2})$/);
+  if (spaceMatch) {
+    return {
+      city: spaceMatch[1].trim() || 'São Paulo',
+      state: spaceMatch[2].toUpperCase(),
+    };
+  }
+
+  return {
+    city: cleaned,
+    state: 'SP',
+  };
+};
+
 interface StoreCreatorModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -103,8 +135,8 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
   const [slogan, setSlogan] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
   const [email, setEmail] = useState('');
-  const [city, setCity] = useState('São Paulo');
-  const [state, setState] = useState('SP');
+  const [address, setAddress] = useState('');
+  const [cityState, setCityState] = useState('São Paulo/SP');
   const [bannerUrl, setBannerUrl] = useState('');
   const [password, setPassword] = useState('');
 
@@ -256,7 +288,8 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
     const cleanSlug = sanitizeStoreSlug(slug || cleanName, 30);
     const cleanEmail = email.toLowerCase().trim();
     const cleanWhatsapp = whatsapp.replace(/\D/g, '');
-    const cleanState = state.trim().slice(0, 2).toUpperCase() || 'SP';
+    const cleanAddress = address.trim();
+    const { city: cleanCity, state: cleanState } = parseCityAndState(cityState);
 
     if (!cleanName || !cleanWhatsapp || !cleanEmail) {
       setErrorMessage('Por favor, preencha todos os campos obrigatórios (*).');
@@ -277,10 +310,10 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
       return;
     }
 
-    // Se NÃO for superadmin, valida senha mínima de 10 caracteres no frontend
+    // Se NÃO for superadmin, valida senha mínima de 8 caracteres no frontend
     if (!isSuperAdmin) {
-      if (!password || password.length < 10) {
-        setErrorMessage('A senha de acesso deve conter no mínimo 10 caracteres.');
+      if (!password || password.length < 8) {
+        setErrorMessage('A senha de acesso deve conter no mínimo 8 caracteres.');
         return;
       }
     }
@@ -297,7 +330,8 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
           password: password,
           type: selectedType,
           whatsapp: cleanWhatsapp,
-          city: city.trim(),
+          address: cleanAddress,
+          city: cleanCity,
           state: cleanState
         });
 
@@ -319,7 +353,8 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
           email: result.store?.email || cleanEmail,
           whatsapp: result.store?.whatsapp || cleanWhatsapp,
           phone: result.store?.phone || cleanWhatsapp,
-          city: result.store?.city || city.trim(),
+          address: result.store?.address || cleanAddress,
+          city: result.store?.city || cleanCity,
           state: result.store?.state || cleanState,
           ownerName: result.store?.ownerName || ownerName.trim() || cleanName,
           ownerEmail: result.store?.ownerEmail || cleanEmail,
@@ -367,7 +402,8 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
           phone: cleanWhatsapp,
           whatsapp: cleanWhatsapp,
           email: cleanEmail,
-          city: city.trim() || 'São Paulo',
+          address: cleanAddress,
+          city: cleanCity,
           state: cleanState,
           enableWhatsApp: true,
           enableEmailProposal: true,
@@ -446,8 +482,8 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
     setSlogan('');
     setWhatsapp('');
     setEmail('');
-    setCity('São Paulo');
-    setState('SP');
+    setAddress('');
+    setCityState('São Paulo/SP');
     setBannerUrl('');
     setPassword('');
     onClose();
@@ -817,14 +853,14 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
                 {!isSuperAdmin && (
                   <div>
                     <label className={`block text-xs mb-1 font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                      Senha de Acesso do Lojista * <span className="text-[10px] text-slate-400 font-normal">(mínimo 10 caracteres)</span>
+                      Senha de Acesso do Lojista * <span className="text-[10px] text-slate-400 font-normal">(mínimo 8 caracteres)</span>
                     </label>
                     <input
                       type="password"
                       required
-                      placeholder="Mínimo 10 caracteres"
+                      placeholder="Mínimo 8 caracteres"
                       value={password}
-                      minLength={10}
+                      minLength={8}
                       onChange={(e) => setPassword(e.target.value)}
                       className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${
                         isDark ? 'bg-slate-950 text-slate-200 border-slate-800' : 'bg-slate-50 text-slate-900 border-slate-300'
@@ -834,27 +870,28 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
                 )}
 
                 <div>
-                  <label className={`block text-xs mb-1 font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Cidade</label>
+                  <label className={`block text-xs mb-1 font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Endereço</label>
                   <input
                     type="text"
-                    placeholder="Ex: São Paulo"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border ${
+                    maxLength={255}
+                    placeholder="Ex: Rua das Flores, 120 - Centro"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${
                       isDark ? 'bg-slate-950 text-slate-200 border-slate-800' : 'bg-slate-50 text-slate-900 border-slate-300'
                     }`}
                   />
                 </div>
 
                 <div>
-                  <label className={`block text-xs mb-1 font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Estado (UF)</label>
+                  <label className={`block text-xs mb-1 font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Cidade/UF</label>
                   <input
                     type="text"
-                    maxLength={2}
-                    placeholder="Ex: SP"
-                    value={state}
-                    onChange={(e) => setState(e.target.value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 2))}
-                    className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border uppercase ${
+                    maxLength={105}
+                    placeholder="Ex: São Paulo/SP"
+                    value={cityState}
+                    onChange={(e) => setCityState(e.target.value)}
+                    className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${
                       isDark ? 'bg-slate-950 text-slate-200 border-slate-800' : 'bg-slate-50 text-slate-900 border-slate-300'
                     }`}
                   />

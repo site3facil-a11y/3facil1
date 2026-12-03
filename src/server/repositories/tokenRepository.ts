@@ -21,8 +21,8 @@ export const tokenRepository = {
           );
           await client.query(
             `INSERT INTO usuarios.pending_registrations (
-              token_hash, email, password_hash, name, slug, type, whatsapp, phone, city, state, expires_at, created_at
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, to_timestamp($11 / 1000.0), $12)`,
+              token_hash, email, password_hash, name, slug, type, whatsapp, phone, address, city, state, expires_at, created_at
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, to_timestamp($12 / 1000.0), $13)`,
             [
               pending.tokenHash,
               cleanEmail,
@@ -32,6 +32,7 @@ export const tokenRepository = {
               pending.type,
               pending.whatsapp,
               pending.phone || '',
+              pending.address || '',
               pending.city || 'São Paulo',
               pending.state || 'SP',
               pending.expiresAt,
@@ -62,7 +63,7 @@ export const tokenRepository = {
         const client = await pool.connect();
         try {
           const res = await client.query(
-            `SELECT token_hash, email, password_hash, name, slug, type, whatsapp, phone, city, state,
+            `SELECT token_hash, email, password_hash, name, slug, type, whatsapp, phone, address, city, state,
                     EXTRACT(EPOCH FROM expires_at) * 1000 AS expires_at_ms, created_at
              FROM usuarios.pending_registrations
              WHERE LOWER(TRIM(email)) = $1 AND expires_at > NOW()
@@ -80,6 +81,7 @@ export const tokenRepository = {
               type: row.type,
               whatsapp: row.whatsapp,
               phone: row.phone || '',
+              address: row.address || '',
               city: row.city || 'São Paulo',
               state: row.state || 'SP',
               expiresAt: Number(row.expires_at_ms),
@@ -108,7 +110,7 @@ export const tokenRepository = {
           const res = await client.query(
             `DELETE FROM usuarios.pending_registrations
              WHERE (token_hash = $1 OR token_hash = $2) AND expires_at > NOW()
-             RETURNING token_hash, email, password_hash, name, slug, type, whatsapp, phone, city, state,
+             RETURNING token_hash, email, password_hash, name, slug, type, whatsapp, phone, address, city, state,
                        EXTRACT(EPOCH FROM expires_at) * 1000 AS expires_at_ms, created_at`,
             [hash, tokenOrHash]
           );
@@ -124,6 +126,7 @@ export const tokenRepository = {
               type: row.type,
               whatsapp: row.whatsapp,
               phone: row.phone || '',
+              address: row.address || '',
               city: row.city || 'São Paulo',
               state: row.state || 'SP',
               expiresAt: Number(row.expires_at_ms),

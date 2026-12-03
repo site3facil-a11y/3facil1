@@ -4,7 +4,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { 
   StoreCreatorModal, 
-  mapRegisterError 
+  mapRegisterError,
+  parseCityAndState 
 } from '../src/components/admin/StoreCreatorModal';
 import { apiService } from '../src/services/apiService';
 
@@ -78,10 +79,10 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
         status: 400,
         error: 'Validation failed',
         details: [
-          { field: 'password', message: 'A senha de acesso deve conter no mínimo 10 caracteres.' }
+          { field: 'password', message: 'A senha de acesso deve conter no mínimo 8 caracteres.' }
         ]
       });
-      expect(msg).toBe('password: A senha de acesso deve conter no mínimo 10 caracteres.');
+      expect(msg).toBe('password: A senha de acesso deve conter no mínimo 8 caracteres.');
     });
 
     it('mapeia 400 sem details exibindo mensagem de erro do servidor', () => {
@@ -100,6 +101,16 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
     });
   });
 
+  describe('Função parseCityAndState (Extração de Cidade/UF)', () => {
+    it('separa corretamente cidade e UF nos formatos Cidade/UF, Cidade - UF e Cidade, UF', () => {
+      expect(parseCityAndState('Curitiba/PR')).toEqual({ city: 'Curitiba', state: 'PR' });
+      expect(parseCityAndState('Belo Horizonte - mg')).toEqual({ city: 'Belo Horizonte', state: 'MG' });
+      expect(parseCityAndState('Florianópolis, sc')).toEqual({ city: 'Florianópolis', state: 'SC' });
+      expect(parseCityAndState('Porto Alegre RS')).toEqual({ city: 'Porto Alegre', state: 'RS' });
+      expect(parseCityAndState('')).toEqual({ city: 'São Paulo', state: 'SP' });
+    });
+  });
+
   describe('Componente StoreCreatorModal - Exibição, Scroll e Foco de Erro', () => {
     const fillValidForm = () => {
       fireEvent.change(screen.getByPlaceholderText(/Elite Motors/i), {
@@ -111,8 +122,8 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
       fireEvent.change(screen.getByPlaceholderText(/contato@minhaloja.com.br/i), {
         target: { value: 'contato@modelo.com' }
       });
-      fireEvent.change(screen.getByPlaceholderText(/Mínimo 10 caracteres/i), {
-        target: { value: 'SenhaSegura123!' }
+      fireEvent.change(screen.getByPlaceholderText(/Mínimo 8 caracteres/i), {
+        target: { value: 'Senha123' }
       });
     };
 
@@ -308,8 +319,8 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
       fireEvent.change(screen.getByPlaceholderText(/contato@minhaloja.com.br/i), {
         target: { value: 'servico@agil.com' }
       });
-      fireEvent.change(screen.getByPlaceholderText(/Mínimo 10 caracteres/i), {
-        target: { value: 'SenhaSegura123!' }
+      fireEvent.change(screen.getByPlaceholderText(/Mínimo 8 caracteres/i), {
+        target: { value: 'Senha123' }
       });
 
       fireEvent.click(screen.getByRole('button', { name: /Criar Loja/i }));
@@ -405,19 +416,61 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
       fireEvent.change(screen.getByPlaceholderText(/contato@minhaloja.com.br/i), {
         target: { value: 'vendas@eletronicos.com' }
       });
-      fireEvent.change(screen.getByPlaceholderText(/Mínimo 10 caracteres/i), {
-        target: { value: 'SenhaSegura123!' }
+      fireEvent.change(screen.getByPlaceholderText(/Mínimo 8 caracteres/i), {
+        target: { value: 'Senha123' }
+      });
+      fireEvent.change(screen.getByPlaceholderText(/Rua das Flores, 120/i), {
+        target: { value: 'Av. Brasil, 500 - Centro' }
+      });
+      fireEvent.change(screen.getByPlaceholderText(/São Paulo\/SP/i), {
+        target: { value: 'Campinas/SP' }
       });
 
       fireEvent.click(screen.getByRole('button', { name: /Criar Loja/i }));
 
       await waitFor(() => {
         expect(apiService.register).toHaveBeenCalledWith(
-          expect.objectContaining({ type: 'produto', name: 'Eletrônicos Express' })
+          expect.objectContaining({
+            type: 'produto',
+            name: 'Eletrônicos Express',
+            address: 'Av. Brasil, 500 - Centro',
+            city: 'Campinas',
+            state: 'SP',
+          })
         );
         expect(mockSelectStore).not.toHaveBeenCalled();
         expect(screen.getByText(/Modelo: Produtos Físicos/i)).not.toBeNull();
       });
+    });
+
+    it('exibe campos Endereço e Cidade/UF e valida senha com mínimo de 8 caracteres', async () => {
+      render(<StoreCreatorModal isOpen={true} onClose={onCloseMock} />);
+
+      expect(screen.getByPlaceholderText(/Rua das Flores, 120/i)).not.toBeNull();
+      expect(screen.getByPlaceholderText(/São Paulo\/SP/i)).not.toBeNull();
+      expect(screen.queryByPlaceholderText(/^Ex: SP$/i)).toBeNull();
+
+      fireEvent.change(screen.getByPlaceholderText(/Elite Motors/i), {
+        target: { value: 'Loja Oito Digitos' }
+      });
+      fireEvent.change(screen.getByPlaceholderText(/11987654321/i), {
+        target: { value: '11988887777' }
+      });
+      fireEvent.change(screen.getByPlaceholderText(/contato@minhaloja.com.br/i), {
+        target: { value: 'oito@modelo.com' }
+      });
+      fireEvent.change(screen.getByPlaceholderText(/Mínimo 8 caracteres/i), {
+        target: { value: '1234567' }
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: /Criar Loja/i }));
+
+      await waitFor(() => {
+        expect(screen.getByTestId('top-error-message').textContent).toContain(
+          'A senha de acesso deve conter no mínimo 8 caracteres.'
+        );
+      });
+      expect(apiService.register).not.toHaveBeenCalled();
     });
   });
 });
