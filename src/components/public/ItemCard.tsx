@@ -436,6 +436,15 @@ export const ItemCard: React.FC<ItemCardProps> = ({
                 <Eye className="h-3.5 w-3.5 text-blue-500" />
                 <span>Detalhes</span>
               </button>
+            ) : store.type === 'servico' && item.itemType === 'servico' ? (
+              <button
+                type="button"
+                onClick={() => onOpenProposal(item)}
+                className="flex items-center justify-center space-x-1.5 py-2 px-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-sm transition active:scale-95 text-center"
+              >
+                <Calendar className="h-3.5 w-3.5" />
+                <span>Agendar</span>
+              </button>
             ) : store.whatsapp ? (
               onOpenWhatsAppLead ? (
                 <button

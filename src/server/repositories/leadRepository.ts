@@ -31,24 +31,36 @@ const UNIFIED_LEADS_SQL = `
   SELECT id, loja_id, item_id, item_title, COALESCE(NULLIF(item_type, ''), 'veiculo') as item_type, item_price,
          client_name, client_phone, client_email, client_message, proposal_value, payment_method, trade_details,
          NULL::varchar as order_type, NULL::text as delivery_address, NULL::int as quantity, NULL::varchar as change_for,
+         NULL::varchar as preferred_date, NULL::varchar as preferred_period, NULL::varchar as preferred_time,
+         NULL::varchar as service_location_type, NULL::varchar as appointment_status, NULL::text as appointment_note,
+         NULL::timestamptz as appointment_updated_at,
          status, COALESCE(notes, '') as notes, last_read_at, updated_at, created_at
   FROM autos.propostas
   UNION ALL
   SELECT id, loja_id, item_id, item_title, COALESCE(NULLIF(item_type, ''), 'imovel') as item_type, item_price,
          client_name, client_phone, client_email, client_message, proposal_value, payment_method, trade_details,
          NULL::varchar as order_type, NULL::text as delivery_address, NULL::int as quantity, NULL::varchar as change_for,
+         NULL::varchar as preferred_date, NULL::varchar as preferred_period, NULL::varchar as preferred_time,
+         NULL::varchar as service_location_type, NULL::varchar as appointment_status, NULL::text as appointment_note,
+         NULL::timestamptz as appointment_updated_at,
          status, COALESCE(notes, '') as notes, last_read_at, updated_at, created_at
   FROM imoveis.propostas
   UNION ALL
   SELECT id, loja_id, item_id, item_title, COALESCE(NULLIF(item_type, ''), 'produto') as item_type, item_price,
          client_name, client_phone, client_email, client_message, proposal_value, payment_method, trade_details,
          order_type, delivery_address, quantity, change_for,
+         NULL::varchar as preferred_date, NULL::varchar as preferred_period, NULL::varchar as preferred_time,
+         NULL::varchar as service_location_type, NULL::varchar as appointment_status, NULL::text as appointment_note,
+         NULL::timestamptz as appointment_updated_at,
          status, COALESCE(notes, '') as notes, last_read_at, updated_at, created_at
   FROM loja.pedidos
   UNION ALL
   SELECT id, loja_id, item_id, item_title, COALESCE(NULLIF(item_type, ''), 'servico') as item_type, item_price,
          client_name, client_phone, client_email, client_message, proposal_value, payment_method, trade_details,
          NULL::varchar as order_type, NULL::text as delivery_address, NULL::int as quantity, NULL::varchar as change_for,
+         preferred_date, preferred_period, preferred_time,
+         service_location_type, appointment_status, appointment_note,
+         appointment_updated_at,
          status, COALESCE(notes, '') as notes, last_read_at, updated_at, created_at
   FROM servicos.orcamentos
 `;
@@ -75,6 +87,15 @@ function mapRowToLead(row: any): ProposalLead {
     deliveryAddress: row.delivery_address || undefined,
     quantity: row.quantity !== undefined && row.quantity !== null ? Number(row.quantity) : undefined,
     changeFor: row.change_for || undefined,
+    preferredDate: row.preferred_date || undefined,
+    preferredPeriod: row.preferred_period || undefined,
+    preferredTime: row.preferred_time || undefined,
+    serviceLocationType: row.service_location_type || undefined,
+    appointmentStatus: row.appointment_status || undefined,
+    appointmentNote: row.appointment_note || undefined,
+    appointmentUpdatedAt: row.appointment_updated_at
+      ? new Date(row.appointment_updated_at).toISOString()
+      : undefined,
     notes: row.notes || undefined,
     status: (row.status || 'novo') as ProposalLead['status'],
     lastReadAt: row.last_read_at ? new Date(row.last_read_at).toISOString() : undefined,
@@ -207,6 +228,31 @@ export const leadRepository = {
         } catch {}
       }
 
+      if (type === 'servico') {
+        try {
+          await client.query(`
+            INSERT INTO servicos.orcamentos (
+              id, loja_id, item_id, item_title, item_type, item_price,
+              client_name, client_phone, client_email,
+              client_message, proposal_value, payment_method, trade_details,
+              preferred_date, preferred_period, preferred_time,
+              service_location_type, appointment_status, appointment_note, appointment_updated_at,
+              status, created_at
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+          `, [
+            lead.id, lead.storeId, lead.itemId, lead.itemTitle, lead.itemType, lead.itemPrice || 0,
+            lead.clientName, lead.clientPhone, lead.clientEmail || '',
+            lead.clientMessage || '', lead.proposalValue || null, lead.paymentMethod || 'outro',
+            lead.tradeDetails || '',
+            lead.preferredDate || null, lead.preferredPeriod || null, lead.preferredTime || null,
+            lead.serviceLocationType || null, lead.appointmentStatus || null, lead.appointmentNote || null,
+            lead.appointmentUpdatedAt ? new Date(lead.appointmentUpdatedAt) : null,
+            lead.status || 'novo', createdAt
+          ]);
+          return;
+        } catch {}
+      }
+
       const table = LEAD_TABLES[type] || 'loja.pedidos';
       await client.query(`
         INSERT INTO ${table} (
@@ -233,7 +279,18 @@ export const leadRepository = {
 
   async updateLead(
     id: string,
-    updates: { status?: string; notes?: string; lastReadAt?: string },
+    updates: {
+      status?: string;
+      notes?: string;
+      lastReadAt?: string;
+      preferredDate?: string;
+      preferredPeriod?: string;
+      preferredTime?: string;
+      serviceLocationType?: string;
+      appointmentStatus?: string;
+      appointmentNote?: string;
+      appointmentUpdatedAt?: string;
+    },
     itemType?: SupportedLeadType
   ): Promise<boolean> {
     const client = await pool.connect();
@@ -241,6 +298,47 @@ export const leadRepository = {
       const statusParam = updates.status ?? null;
       const notesParam = updates.notes ?? null;
       const lastReadParam = updates.lastReadAt ? new Date(updates.lastReadAt) : null;
+
+      const hasSchedulingUpdate =
+        updates.preferredDate !== undefined ||
+        updates.preferredPeriod !== undefined ||
+        updates.preferredTime !== undefined ||
+        updates.serviceLocationType !== undefined ||
+        updates.appointmentStatus !== undefined ||
+        updates.appointmentNote !== undefined ||
+        updates.appointmentUpdatedAt !== undefined;
+
+      if (itemType === 'servico' && hasSchedulingUpdate) {
+        const res = await client.query(
+          `UPDATE servicos.orcamentos SET
+             status = COALESCE($1, status),
+             notes = COALESCE($2, notes),
+             last_read_at = COALESCE($3, last_read_at),
+             preferred_date = COALESCE($4, preferred_date),
+             preferred_period = COALESCE($5, preferred_period),
+             preferred_time = COALESCE($6, preferred_time),
+             service_location_type = COALESCE($7, service_location_type),
+             appointment_status = COALESCE($8, appointment_status),
+             appointment_note = COALESCE($9, appointment_note),
+             appointment_updated_at = COALESCE($10, appointment_updated_at),
+             updated_at = CURRENT_TIMESTAMP
+           WHERE id = $11`,
+          [
+            statusParam,
+            notesParam,
+            lastReadParam,
+            updates.preferredDate ?? null,
+            updates.preferredPeriod ?? null,
+            updates.preferredTime ?? null,
+            updates.serviceLocationType ?? null,
+            updates.appointmentStatus ?? null,
+            updates.appointmentNote ?? null,
+            updates.appointmentUpdatedAt ? new Date(updates.appointmentUpdatedAt) : null,
+            id,
+          ]
+        );
+        return (res.rowCount || 0) > 0;
+      }
 
       if (itemType && LEAD_TABLES[itemType]) {
         const table = LEAD_TABLES[itemType];

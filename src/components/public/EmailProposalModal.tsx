@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   X, 
   Send, 
@@ -53,12 +53,13 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { submitProposal, theme } = useStoreContext();
+  const { submitProposal, submitServiceAppointment, theme } = useStoreContext();
   const isDark = theme === 'dark';
 
   const [step, setStep] = useState<'form' | 'success'>('form');
   const [createdProposal, setCreatedProposal] = useState<ProposalLead | null>(null);
   const [copied, setCopied] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Tipos de Negócio
   const isProduct = item?.itemType === 'produto';
@@ -113,7 +114,18 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
   const [preferredPeriod, setPreferredPeriod] = useState<'manha' | 'tarde' | 'noite' | 'sabado'>('manha');
 
   // Estados específicos para Serviços
-  const [serviceLocationType, setServiceLocationType] = useState<'domicilio' | 'estabelecimento'>('estabelecimento');
+  const [preferredTime, setPreferredTime] = useState('');
+  const [serviceLocationType, setServiceLocationType] = useState<'domicilio' | 'estabelecimento' | 'online'>('estabelecimento');
+
+  useEffect(() => {
+    if (isOpen && item) {
+      const nextUnitPrice = item.promotionalPrice && item.promotionalPrice > 0 ? item.promotionalPrice : item.price;
+      setOfferValue(String(nextUnitPrice));
+      setPaymentMethod(item.itemType === 'produto' || item.itemType === 'servico' ? 'pix' : 'a_vista');
+      setVisitType(item.transactionType === 'aluguel' ? 'alugar' : 'agendar_visita');
+      setErrorMsg('');
+    }
+  }, [isOpen, item?.id]);
 
   if (!isOpen || !item) return null;
 
@@ -126,7 +138,7 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
     ? Number(offerValue) 
     : unitPrice;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!clientName.trim() || !clientPhone.trim()) {
       setErrorMsg('Por favor, preencha pelo menos seu Nome e WhatsApp de contato.');
@@ -135,6 +147,11 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
 
     if (isProduct && orderType === 'entrega' && (!deliveryStreet.trim() || !deliveryNeighborhood.trim())) {
       setErrorMsg('Por favor, informe a Rua/Número e o Bairro para a entrega do produto.');
+      return;
+    }
+
+    if (isService && !preferredDate.trim()) {
+      setErrorMsg('Por favor, selecione a data desejada para o agendamento.');
       return;
     }
 
@@ -186,13 +203,24 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
       tradeOrOrderNote = parts.join(' | ') || undefined;
     } else if (isService) {
       const parts: string[] = [];
-      parts.push(`Local: ${serviceLocationType === 'domicilio' ? 'No Endereço do Cliente' : 'No Estabelecimento'}`);
+      parts.push(`Data: ${preferredDate}`);
+      parts.push(`Período: ${preferredPeriod.toUpperCase()}`);
+      if (preferredTime.trim()) parts.push(`Horário: ${preferredTime.trim()}`);
+      parts.push(
+        `Local: ${
+          serviceLocationType === 'online'
+            ? 'Atendimento Online'
+            : serviceLocationType === 'domicilio'
+            ? 'No Endereço do Cliente'
+            : 'No Estabelecimento'
+        }`
+      );
       tradeOrOrderNote = parts.join(' | ') || undefined;
     } else {
       tradeOrOrderNote = tradeDetails.trim() || undefined;
     }
 
-    const newLead = submitProposal({
+    const baseLeadPayload = {
       itemId: item.id,
       itemTitle: item.title,
       itemType: item.itemType,
@@ -213,11 +241,27 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
       hasTradeIn: isVehicle ? hasTradeIn : undefined,
       visitType: isRealEstate ? visitType : undefined,
       useFgts: isRealEstate ? useFgts : undefined,
-      preferredDate: (isRealEstate || (isVehicle && testDriveRequested)) && preferredDate ? preferredDate : undefined,
-      preferredPeriod: (isRealEstate || (isVehicle && testDriveRequested)) ? preferredPeriod : undefined,
+      preferredDate: (isService || isRealEstate || (isVehicle && testDriveRequested)) && preferredDate ? preferredDate : undefined,
+      preferredPeriod: (isService || isRealEstate || (isVehicle && testDriveRequested)) ? preferredPeriod : undefined,
+      preferredTime: isService && preferredTime.trim() ? preferredTime.trim() : undefined,
       serviceLocationType: isService ? serviceLocationType : undefined,
-    });
+      appointmentStatus: isService ? ('pendente' as const) : undefined,
+    };
 
+    if (isService) {
+      setIsSubmitting(true);
+      const result = await submitServiceAppointment(baseLeadPayload);
+      setIsSubmitting(false);
+      if (!result.success || !result.lead) {
+        setErrorMsg(result.error || 'Não foi possível registrar o agendamento. Tente novamente.');
+        return;
+      }
+      setCreatedProposal(result.lead);
+      setStep('success');
+      return;
+    }
+
+    const newLead = submitProposal(baseLeadPayload);
     setCreatedProposal(newLead);
     setStep('success');
   };
@@ -258,6 +302,10 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
     setUseFgts(false);
     setHasRealEstateTrade(false);
     setPreferredDate('');
+    setPreferredTime('');
+    setServiceLocationType('estabelecimento');
+    setErrorMsg('');
+    setIsSubmitting(false);
     onClose();
   };
 
@@ -272,8 +320,10 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
   }`;
 
   // Título e Ícone Dinâmicos por Segmento
-  const modalHeaderIcon = isProduct || isService
+  const modalHeaderIcon = isProduct
     ? <ShoppingBag className="h-5 w-5 text-emerald-500" />
+    : isService
+    ? <Calendar className="h-5 w-5 text-purple-500" />
     : isVehicle
     ? <Car className="h-5 w-5 text-amber-500" />
     : isRealEstate
@@ -281,11 +331,11 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
     : <FileText className="h-5 w-5 text-blue-500" />;
 
   const modalTitle = step === 'success'
-    ? (isProduct || isService ? 'Compra Registrada com Sucesso!' : 'Documento Gerado com Sucesso')
+    ? (isProduct ? 'Compra Registrada com Sucesso!' : isService ? 'Agendamento Solicitado com Sucesso!' : 'Documento Gerado com Sucesso')
     : isProduct
     ? 'Realizar Pedido / Comprar'
     : isService
-    ? 'Comprar'
+    ? 'Agendar Serviço'
     : isVehicle
     ? 'Proposta de Compra de Veículo'
     : isRealEstate
@@ -307,8 +357,10 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
         }`}>
           <div className="flex items-center space-x-3">
             <div className={`p-2.5 rounded-2xl border ${
-              isProduct || isService
-                ? 'bg-emerald-500/10 border-emerald-500/20' 
+              isProduct
+                ? 'bg-emerald-500/10 border-emerald-500/20'
+                : isService
+                ? 'bg-purple-500/10 border-purple-500/20'
                 : 'bg-blue-500/10 border-blue-500/20'
             }`}>
               {modalHeaderIcon}
@@ -833,26 +885,71 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
               )}
 
               {/* ------------------------------------------------------------------ */}
-              {/* BLOCO EXCLUSIVO PARA PRESTAÇÃO DE SERVIÇOS */}
+              {/* BLOCO EXCLUSIVO PARA PRESTAÇÃO DE SERVIÇOS (AGENDAMENTO) */}
               {/* ------------------------------------------------------------------ */}
               {isService && (
-                <div className="space-y-3 pt-1">
-                  <div className={`text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
-                    <Wrench className="h-4 w-4" />
-                    <span>Detalhes do Atendimento</span>
+                <div className={`space-y-3 p-4 rounded-2xl border ${
+                  isDark ? 'bg-purple-950/20 border-purple-800/40' : 'bg-purple-50/50 border-purple-200'
+                }`}>
+                  <div className={`text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${isDark ? 'text-purple-400' : 'text-purple-700'}`}>
+                    <Calendar className="h-4 w-4" />
+                    <span>Data, Horário e Local do Atendimento</span>
                   </div>
 
-                  <div>
-                    <label className={labelClass}>Local Desejado de Atendimento *</label>
-                    <select
-                      value={serviceLocationType}
-                      onChange={(e) => setServiceLocationType(e.target.value as any)}
-                      className={inputClass}
-                    >
-                      <option value="estabelecimento">No Estabelecimento / Loja</option>
-                      <option value="domicilio">No Meu Endereço (Entrega / Domicílio)</option>
-                    </select>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className={labelClass}>Data Desejada *</label>
+                      <input
+                        type="date"
+                        required
+                        min={new Date().toISOString().split('T')[0]}
+                        value={preferredDate}
+                        onChange={(e) => setPreferredDate(e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+
+                    <div>
+                      <label className={labelClass}>Período Preferido *</label>
+                      <select
+                        value={preferredPeriod}
+                        onChange={(e) => setPreferredPeriod(e.target.value as any)}
+                        className={inputClass}
+                      >
+                        <option value="manha">Manhã (08:00 às 12:00)</option>
+                        <option value="tarde">Tarde (13:00 às 18:00)</option>
+                        <option value="noite">Noite (18:00 às 21:00)</option>
+                        <option value="sabado">Sábado</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className={labelClass}>Horário Sugerido (Opcional)</label>
+                      <input
+                        type="time"
+                        value={preferredTime}
+                        onChange={(e) => setPreferredTime(e.target.value)}
+                        className={inputClass}
+                      />
+                    </div>
+
+                    <div>
+                      <label className={labelClass}>Local / Modalidade *</label>
+                      <select
+                        value={serviceLocationType}
+                        onChange={(e) => setServiceLocationType(e.target.value as any)}
+                        className={inputClass}
+                      >
+                        <option value="estabelecimento">No Estabelecimento / Escritório</option>
+                        <option value="online">Atendimento Online (Videochamada)</option>
+                        <option value="domicilio">No Meu Endereço (Domicílio)</option>
+                      </select>
+                    </div>
                   </div>
+
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    O prestador receberá sua solicitação no CRM e confirmará ou reagendará para o melhor horário com você.
+                  </p>
                 </div>
               )}
 
@@ -1010,9 +1107,12 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
               <div className="pt-2">
                 <button
                   type="submit"
-                  className={`w-full flex items-center justify-center space-x-2 py-3.5 px-4 rounded-2xl text-white font-bold text-xs sm:text-sm shadow-md transition active:scale-[0.99] ${
-                    isProduct || isService
+                  disabled={isSubmitting}
+                  className={`w-full flex items-center justify-center space-x-2 py-3.5 px-4 rounded-2xl text-white font-bold text-xs sm:text-sm shadow-md transition active:scale-[0.99] disabled:opacity-60 ${
+                    isProduct
                       ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-emerald-600/20'
+                      : isService
+                      ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 shadow-purple-600/20'
                       : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 shadow-blue-600/20'
                   }`}
                 >
@@ -1023,8 +1123,8 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
                     </>
                   ) : isService ? (
                     <>
-                      <ShoppingBag className="h-4 w-4" />
-                      <span>Comprar ({formatCurrency(calculatedTotal)})</span>
+                      <Calendar className="h-4 w-4" />
+                      <span>{isSubmitting ? 'Registrando agendamento...' : 'Solicitar Agendamento'}</span>
                     </>
                   ) : (
                     <>
@@ -1038,25 +1138,27 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
             </form>
           ) : (
             /* ------------------------------------------------------------------ */
-            /* TELA DE SUCESSO: PEDIDO / PROPOSTA CRIADA COM ENVIO VIA WHATSAPP */
+            /* TELA DE SUCESSO: PEDIDO / AGENDAMENTO / PROPOSTA CRIADA           */
             /* ------------------------------------------------------------------ */
             createdProposal && (
               <div className="space-y-5">
                 
                 <div className={`p-4 rounded-2xl border flex items-start space-x-3.5 ${
-                  isProduct || isService
+                  isProduct
                     ? isDark ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : isService || isRealEstate
+                    ? isDark ? 'bg-purple-500/10 border-purple-500/30 text-purple-300' : 'bg-purple-50 border-purple-200 text-purple-900'
                     : isVehicle
                     ? isDark ? 'bg-amber-500/10 border-amber-500/30 text-amber-300' : 'bg-amber-50 border-amber-200 text-amber-900'
-                    : isRealEstate
-                    ? isDark ? 'bg-purple-500/10 border-purple-500/30 text-purple-300' : 'bg-purple-50 border-purple-200 text-purple-900'
                     : isDark ? 'bg-blue-500/10 border-blue-500/30 text-blue-300' : 'bg-blue-50 border-blue-200 text-blue-900'
                 }`}>
                   <CheckCircle2 className="h-6 w-6 text-emerald-500 shrink-0 mt-0.5" />
                   <div>
                     <h4 className="text-sm font-bold">
-                      {isProduct || isService
-                        ? '🎉 Seu Pedido de Compra foi Registrado com Sucesso!' 
+                      {isProduct
+                        ? '🎉 Seu Pedido de Compra foi Registrado com Sucesso!'
+                        : isService
+                        ? '📅 Solicitação de Agendamento Enviada!'
                         : isVehicle
                         ? '🚗 Proposta do Veículo Gerada com Sucesso!'
                         : isRealEstate
@@ -1064,8 +1166,10 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
                         : 'Sua proposta foi formulada com sucesso!'}
                     </h4>
                     <p className="text-xs mt-1 opacity-90 leading-relaxed">
-                      {isProduct || isService
+                      {isProduct
                         ? 'Os detalhes da sua compra foram gravados no painel da loja. Para agilizar o atendimento, confirme agora com a equipe pelo WhatsApp:'
+                        : isService
+                        ? 'Seu pedido de horário foi enviado para o CRM do prestador, que irá confirmar ou ajustar a data com você. Se quiser agilizar, envie o resumo no WhatsApp abaixo:'
                         : 'Os dados foram salvos no painel da empresa e você pode enviar a mensagem direta formatada no WhatsApp abaixo:'}
                     </p>
                   </div>
@@ -1085,8 +1189,10 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
                     >
                       <MessageCircle className="h-5 w-5" />
                       <span>
-                        {isProduct || isService
-                          ? 'Confirmar Compra no WhatsApp da Loja' 
+                        {isProduct
+                          ? 'Confirmar Compra no WhatsApp da Loja'
+                          : isService
+                          ? 'Enviar Agendamento no WhatsApp'
                           : isVehicle 
                           ? 'Enviar Proposta / Test Drive no WhatsApp' 
                           : isRealEstate
@@ -1100,7 +1206,13 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
                 {/* Prévia do Pedido / Documento Formatado */}
                 <div className="space-y-2">
                   <div className={`flex items-center justify-between text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                    <span>{isProduct || isService ? 'Comprovante da Compra:' : 'Documento da Proposta:'}</span>
+                    <span>
+                      {isProduct
+                        ? 'Comprovante da Compra:'
+                        : isService
+                        ? 'Comprovante do Agendamento:'
+                        : 'Documento da Proposta:'}
+                    </span>
                     <button
                       onClick={handleCopyProposal}
                       className={`flex items-center gap-1 font-semibold transition ${

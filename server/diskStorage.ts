@@ -241,7 +241,18 @@ export const diskStorage = {
 
   updateLead(
     leadId: string,
-    updates: { status?: ProposalLead['status']; notes?: string; lastReadAt?: string }
+    updates: {
+      status?: ProposalLead['status'];
+      notes?: string;
+      lastReadAt?: string;
+      preferredDate?: string;
+      preferredPeriod?: ProposalLead['preferredPeriod'];
+      preferredTime?: string;
+      serviceLocationType?: ProposalLead['serviceLocationType'];
+      appointmentStatus?: ProposalLead['appointmentStatus'];
+      appointmentNote?: string;
+      appointmentUpdatedAt?: string;
+    }
   ): ProposalLead[] {
     const leads = this.getLeads();
     const nowIso = new Date().toISOString();
@@ -252,6 +263,13 @@ export const diskStorage = {
         ...(updates.status !== undefined ? { status: updates.status } : {}),
         ...(updates.notes !== undefined ? { notes: updates.notes } : {}),
         ...(updates.lastReadAt !== undefined ? { lastReadAt: updates.lastReadAt } : {}),
+        ...(updates.preferredDate !== undefined ? { preferredDate: updates.preferredDate } : {}),
+        ...(updates.preferredPeriod !== undefined ? { preferredPeriod: updates.preferredPeriod } : {}),
+        ...(updates.preferredTime !== undefined ? { preferredTime: updates.preferredTime } : {}),
+        ...(updates.serviceLocationType !== undefined ? { serviceLocationType: updates.serviceLocationType } : {}),
+        ...(updates.appointmentStatus !== undefined ? { appointmentStatus: updates.appointmentStatus } : {}),
+        ...(updates.appointmentNote !== undefined ? { appointmentNote: updates.appointmentNote } : {}),
+        ...(updates.appointmentUpdatedAt !== undefined ? { appointmentUpdatedAt: updates.appointmentUpdatedAt } : {}),
         updatedAt: nowIso,
       };
     });

@@ -242,8 +242,12 @@ export interface ProposalLead {
   useFgts?: boolean;
   preferredDate?: string;
   preferredPeriod?: 'manha' | 'tarde' | 'noite' | 'sabado';
-  // Campos específicos para Serviços
-  serviceLocationType?: 'domicilio' | 'estabelecimento';
+  // Campos específicos para Serviços e Agendamentos
+  preferredTime?: string;
+  serviceLocationType?: 'domicilio' | 'estabelecimento' | 'online';
+  appointmentStatus?: 'pendente' | 'confirmado' | 'reagendado';
+  appointmentNote?: string;
+  appointmentUpdatedAt?: string;
   urgency?: 'urgente' | 'esta_semana' | 'planejado';
   leadOrigin?: 'whatsapp' | 'proposta';
   notes?: string;
@@ -254,6 +258,19 @@ export interface ProposalLead {
   lastMessagePreview?: string;
   lastMessageAt?: string;
   status: LeadStatus;
+}
+
+export type AppointmentStatus = 'pendente' | 'confirmado' | 'reagendado';
+
+export interface ServiceScheduleUpdatePayload {
+  status?: LeadStatus;
+  appointmentStatus: AppointmentStatus;
+  preferredDate?: string;
+  preferredPeriod?: 'manha' | 'tarde' | 'noite' | 'sabado';
+  preferredTime?: string;
+  serviceLocationType?: 'domicilio' | 'estabelecimento' | 'online';
+  appointmentNote?: string;
+  notifyEmail?: boolean;
 }
 
 export interface LojistaDashboardSummary {

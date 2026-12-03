@@ -1315,31 +1315,39 @@ export async function sendLeadReplyEmail(
   customSubject?: string
 ): Promise<{ success: boolean; message: string; simulated?: boolean; queueId?: string }> {
   const recipientEmail = (lead.clientEmail || '').trim();
-  if (!recipientEmail || !recipientEmail.includes('@')) {
+  if (!recipientEmail || !recipientEmail.includes('@') || recipientEmail.endsWith('@cliente.3facil.com')) {
     return { success: false, message: 'Cliente sem e-mail válido cadastrado.' };
   }
+
+  const escapeHtml = (str?: string | null): string =>
+    String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
 
   const safeSubject = (customSubject && customSubject.trim())
     ? customSubject.trim()
     : `Re: ${lead.itemTitle} — ${store.name}`;
 
   const cleanContent = messageContent.trim();
-  const escapedHtml = cleanContent
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\n/g, '<br />');
+  const escapedHtml = escapeHtml(cleanContent).replace(/\n/g, '<br />');
+  const safeStoreName = escapeHtml(store.name);
+  const safeClientName = escapeHtml(lead.clientName);
+  const safeItemTitle = escapeHtml(lead.itemTitle);
+  const safeWhatsapp = escapeHtml(store.whatsapp);
 
   const htmlContent = `
     <div style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #0b1120; color: #e2e8f0; padding: 24px; border-radius: 16px; max-width: 560px; margin: 0 auto; border: 1px solid #334155;">
-      <h2 style="color: #60a5fa; margin-top: 0; font-size: 20px;">Resposta de ${store.name}</h2>
-      <p style="font-size: 14px; color: #cbd5e1;">Olá, <strong>${lead.clientName}</strong>! Sobre seu interesse em <strong>${lead.itemTitle}</strong>:</p>
+      <h2 style="color: #60a5fa; margin-top: 0; font-size: 20px;">Resposta de ${safeStoreName}</h2>
+      <p style="font-size: 14px; color: #cbd5e1;">Olá, <strong>${safeClientName}</strong>! Sobre seu interesse em <strong>${safeItemTitle}</strong>:</p>
       <div style="background-color: #0f172a; border-radius: 12px; padding: 18px 20px; margin: 18px 0; border: 1px solid #334155; font-size: 14px; line-height: 1.6; color: #f8fafc;">
         ${escapedHtml}
       </div>
       <p style="color: #94a3b8; font-size: 12px; margin-bottom: 0;">
         Atenciosamente,<br />
-        <strong>${store.name}</strong>${store.whatsapp ? ` • WhatsApp: ${store.whatsapp}` : ''}
+        <strong>${safeStoreName}</strong>${safeWhatsapp ? ` • WhatsApp: ${safeWhatsapp}` : ''}
       </p>
     </div>
   `;
@@ -1351,4 +1359,94 @@ export async function sendLeadReplyEmail(
     text: `Olá ${lead.clientName},\n\nSobre ${lead.itemTitle}:\n\n${cleanContent}\n\nAtenciosamente,\n${store.name}`,
     html: htmlContent,
   }, 'lead_reply');
+}
+
+// Notificação de confirmação ou reagendamento de serviço para o cliente
+export async function sendServiceScheduleEmail(
+  store: StoreProfile,
+  lead: ProposalLead,
+  action: 'confirmado' | 'reagendado'
+): Promise<{ success: boolean; message: string; simulated?: boolean; queueId?: string }> {
+  const recipientEmail = (lead.clientEmail || '').trim();
+  if (!recipientEmail || !recipientEmail.includes('@') || recipientEmail.endsWith('@cliente.3facil.com')) {
+    return { success: false, message: 'Cliente sem e-mail válido cadastrado.' };
+  }
+
+  const escapeHtml = (str?: string | null): string =>
+    String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const formatDate = (d?: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((d || '').trim());
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : (d || 'A combinar');
+  };
+
+  const periodLabels: Record<string, string> = {
+    manha: 'Manhã (08h às 12h)',
+    tarde: 'Tarde (13h às 18h)',
+    noite: 'Noite (18h às 21h)',
+    sabado: 'Sábado',
+  };
+
+  const locLabels: Record<string, string> = {
+    online: 'Atendimento Online (Videochamada)',
+    domicilio: 'No Endereço do Cliente (Domicílio)',
+    estabelecimento: 'No Estabelecimento / Escritório',
+  };
+
+  const dateText = formatDate(lead.preferredDate);
+  const timeText = lead.preferredTime ? ` às ${lead.preferredTime}` : '';
+  const periodText = lead.preferredPeriod ? ` (${periodLabels[lead.preferredPeriod] || lead.preferredPeriod})` : '';
+  const locText = locLabels[lead.serviceLocationType || 'estabelecimento'] || 'No Estabelecimento';
+
+  const isReschedule = action === 'reagendado';
+  const subject = isReschedule
+    ? `📅 Reagendamento de Serviço: ${lead.itemTitle} — ${store.name}`
+    : `✅ Agendamento Confirmado: ${lead.itemTitle} — ${store.name}`;
+
+  const heading = isReschedule
+    ? '📅 Novo Horário Sugerido / Reagendado'
+    : '✅ Agendamento Confirmado!';
+
+  const safeStore = escapeHtml(store.name);
+  const safeClient = escapeHtml(lead.clientName);
+  const safeTitle = escapeHtml(lead.itemTitle);
+  const safeDate = escapeHtml(`${dateText}${timeText}${periodText}`);
+  const safeLoc = escapeHtml(locText);
+  const safeNote = escapeHtml(lead.appointmentNote);
+  const safeWa = escapeHtml(store.whatsapp);
+
+  const htmlContent = `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #0b1120; color: #e2e8f0; padding: 24px; border-radius: 16px; max-width: 560px; margin: 0 auto; border: 1px solid #334155;">
+      <h2 style="color: ${isReschedule ? '#fbbf24' : '#34d399'}; margin-top: 0; font-size: 20px;">${heading}</h2>
+      <p style="font-size: 14px; color: #cbd5e1;">
+        Olá, <strong>${safeClient}</strong>! ${
+          isReschedule
+            ? `A equipe da <strong>${safeStore}</strong> atualizou a data do seu atendimento:`
+            : `Seu atendimento com <strong>${safeStore}</strong> está confirmado:`
+        }
+      </p>
+      <div style="background-color: #0f172a; border-radius: 12px; padding: 18px 20px; margin: 18px 0; border: 1px solid #334155; font-size: 14px; line-height: 1.6;">
+        <p style="margin: 4px 0;"><strong style="color: #94a3b8;">Serviço:</strong> ${safeTitle}</p>
+        <p style="margin: 4px 0;"><strong style="color: #94a3b8;">Data e Horário:</strong> <span style="color: #f8fafc; font-weight: 700;">${safeDate}</span></p>
+        <p style="margin: 4px 0;"><strong style="color: #94a3b8;">Modalidade:</strong> ${safeLoc}</p>
+        ${safeNote ? `<p style="margin: 8px 0 0 0; color: #cbd5e1;"><strong style="color: #94a3b8;">Observação:</strong> ${safeNote}</p>` : ''}
+      </div>
+      <p style="color: #94a3b8; font-size: 12px; margin-bottom: 0;">
+        Qualquer dúvida ou ajuste, responda este e-mail ou fale pelo WhatsApp${safeWa ? `: <strong>${safeWa}</strong>` : '.'}
+      </p>
+    </div>
+  `;
+
+  return sendWithRetry({
+    to: recipientEmail,
+    replyTo: store.ownerEmail || store.email || undefined,
+    subject,
+    text: `Olá ${lead.clientName},\n\n${isReschedule ? 'Atualizamos a data do seu atendimento' : 'Seu agendamento está confirmado'} com ${store.name}:\n\nServiço: ${lead.itemTitle}\nData e Horário: ${dateText}${timeText}${periodText}\nModalidade: ${locText}${lead.appointmentNote ? `\nObservação: ${lead.appointmentNote}` : ''}`,
+    html: htmlContent,
+  }, 'service_schedule');
 }

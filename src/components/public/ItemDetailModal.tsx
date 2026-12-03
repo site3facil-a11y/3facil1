@@ -617,19 +617,26 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                 )}
               </>
             ) : (
-              store.enableEmailProposal && (
+              (store.enableEmailProposal || item.itemType === 'servico') && (
                 <button
                   onClick={() => {
                     onClose();
                     onOpenProposal(item);
                   }}
                   className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 py-3 px-5 rounded-xl text-xs font-semibold border transition ${
-                    isDark 
+                    item.itemType === 'servico'
+                      ? 'bg-purple-600 hover:bg-purple-500 text-white border-purple-500 shadow-md'
+                      : isDark 
                       ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700' 
                       : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300 shadow-sm'
                   }`}
                 >
-                  {(item.itemType === 'produto' || item.itemType === 'servico') ? (
+                  {item.itemType === 'servico' ? (
+                    <>
+                      <Calendar className="h-4 w-4" />
+                      <span>Agendar Serviço</span>
+                    </>
+                  ) : item.itemType === 'produto' ? (
                     <>
                       <ShoppingBag className="h-4 w-4 text-emerald-500" />
                       <span>Comprar</span>

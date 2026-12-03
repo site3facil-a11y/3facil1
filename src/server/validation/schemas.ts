@@ -294,7 +294,11 @@ export const createLeadSchema = z.object({
   deliveryAddress: z.string().trim().max(300).optional().nullable(),
   quantity: z.number().int().positive().max(999).optional().default(1),
   changeFor: z.union([z.number().nonnegative().finite(), z.string().trim().max(50)]).optional().nullable(),
-  cartItems: z.array(cartOrderItemSchema).min(1).max(50).optional()
+  cartItems: z.array(cartOrderItemSchema).min(1).max(50).optional(),
+  preferredDate: z.string().trim().max(20).optional(),
+  preferredPeriod: z.enum(['manha', 'tarde', 'noite', 'sabado']).optional(),
+  preferredTime: z.string().trim().max(20).optional(),
+  serviceLocationType: z.enum(['domicilio', 'estabelecimento', 'online']).optional()
 }).passthrough();
 
 export const CRM_STATUS_VALUES = [
@@ -310,21 +314,48 @@ export const CRM_STATUS_VALUES = [
   'cancelado'
 ] as const;
 
+export const APPOINTMENT_STATUS_VALUES = ['pendente', 'confirmado', 'reagendado'] as const;
+
 export const updateLeadStatusSchema = z.object({
   status: z.enum(CRM_STATUS_VALUES, {
     message: 'Status de lead inválido.'
   }),
-  notes: z.string().trim().max(4000).optional()
+  notes: z.string().trim().max(4000).optional(),
+  appointmentStatus: z.enum(APPOINTMENT_STATUS_VALUES).optional(),
+  preferredDate: z.string().trim().max(20).optional(),
+  preferredPeriod: z.enum(['manha', 'tarde', 'noite', 'sabado']).optional(),
+  preferredTime: z.string().trim().max(20).optional(),
+  serviceLocationType: z.enum(['domicilio', 'estabelecimento', 'online']).optional(),
+  appointmentNote: z.string().trim().max(1000).optional(),
+  notifyEmail: z.boolean().optional()
 }).strict();
 
 export const patchLeadSchema = z.object({
   status: z.enum(CRM_STATUS_VALUES, {
     message: 'Status de lead inválido.'
   }).optional(),
-  notes: z.string().trim().max(4000).optional()
-}).strict().refine((data) => data.status !== undefined || data.notes !== undefined, {
-  message: 'Informe ao menos status ou notes para atualizar o lead.'
-});
+  notes: z.string().trim().max(4000).optional(),
+  appointmentStatus: z.enum(APPOINTMENT_STATUS_VALUES).optional(),
+  preferredDate: z.string().trim().max(20).optional(),
+  preferredPeriod: z.enum(['manha', 'tarde', 'noite', 'sabado']).optional(),
+  preferredTime: z.string().trim().max(20).optional(),
+  serviceLocationType: z.enum(['domicilio', 'estabelecimento', 'online']).optional(),
+  appointmentNote: z.string().trim().max(1000).optional(),
+  notifyEmail: z.boolean().optional()
+}).strict().refine(
+  (data) =>
+    data.status !== undefined ||
+    data.notes !== undefined ||
+    data.appointmentStatus !== undefined ||
+    data.preferredDate !== undefined ||
+    data.preferredPeriod !== undefined ||
+    data.preferredTime !== undefined ||
+    data.serviceLocationType !== undefined ||
+    data.appointmentNote !== undefined,
+  {
+    message: 'Informe ao menos um campo válido para atualizar o lead.'
+  }
+);
 
 export const createLeadMessageSchema = z.object({
   content: z.string().trim().min(1, { message: 'Mensagem não pode ser vazia.' }).max(4000),

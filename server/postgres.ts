@@ -256,6 +256,21 @@ export async function runMigrations(client: any): Promise<void> {
           ADD COLUMN IF NOT EXISTS address VARCHAR(255) DEFAULT '';
         `);
       }
+    },
+    {
+      id: '006_service_scheduling_columns',
+      description: 'Adiciona colunas de agendamento e confirmação em servicos.orcamentos',
+      up: async (dbClient: any) => {
+        await dbClient.query(`
+          ALTER TABLE servicos.orcamentos ADD COLUMN IF NOT EXISTS preferred_date VARCHAR(20);
+          ALTER TABLE servicos.orcamentos ADD COLUMN IF NOT EXISTS preferred_period VARCHAR(30);
+          ALTER TABLE servicos.orcamentos ADD COLUMN IF NOT EXISTS preferred_time VARCHAR(20);
+          ALTER TABLE servicos.orcamentos ADD COLUMN IF NOT EXISTS service_location_type VARCHAR(30);
+          ALTER TABLE servicos.orcamentos ADD COLUMN IF NOT EXISTS appointment_status VARCHAR(30);
+          ALTER TABLE servicos.orcamentos ADD COLUMN IF NOT EXISTS appointment_note TEXT;
+          ALTER TABLE servicos.orcamentos ADD COLUMN IF NOT EXISTS appointment_updated_at TIMESTAMPTZ NULL;
+        `);
+      }
     }
   ];
 
@@ -608,6 +623,13 @@ export async function initDatabase(force: boolean = false) {
           proposal_value NUMERIC(12, 2),
           payment_method VARCHAR(50) DEFAULT 'outro',
           trade_details TEXT,
+          preferred_date VARCHAR(20),
+          preferred_period VARCHAR(30),
+          preferred_time VARCHAR(20),
+          service_location_type VARCHAR(30),
+          appointment_status VARCHAR(30),
+          appointment_note TEXT,
+          appointment_updated_at TIMESTAMPTZ NULL,
           status VARCHAR(30) NOT NULL DEFAULT 'novo',
           notes TEXT DEFAULT '',
           last_read_at TIMESTAMPTZ NULL,

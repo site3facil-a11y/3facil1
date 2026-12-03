@@ -18,9 +18,15 @@ import { isPostgresAvailable } from '../../../server/postgres.js';
 import { diskStorage } from '../../../server/diskStorage.js';
 import { AppError } from '../errors/AppError.js';
 import { LeadMessage, OrderCartLine, ProposalLead, StoreItem, StoreProfile } from '../../types/store.js';
-import { sendLeadReplyEmail, sendNewLeadEmail } from '../../../server/emailService.js';
+import { sendLeadReplyEmail, sendNewLeadEmail, sendServiceScheduleEmail } from '../../../server/emailService.js';
 import { getTrustedAppUrl } from '../config/env.js';
-import { formatCartOrderCrmMessage, formatPaymentMethodLabel } from '../../utils/formatters.js';
+import {
+  formatCartOrderCrmMessage,
+  formatPaymentMethodLabel,
+  formatPreferredDatePtBr,
+  formatPreferredPeriodLabel,
+  formatServiceLocationLabel,
+} from '../../utils/formatters.js';
 
 const router = Router();
 
@@ -217,6 +223,20 @@ router.post(
         }
       }
 
+      // 2c. Se for agendamento de serviço, força status inicial seguro ('pendente') e formata resumo de data/local
+      let resolvedAppointmentStatus: ProposalLead['appointmentStatus'] | undefined;
+      if (resolvedItemType === 'servico' && (rawLead.preferredDate || rawLead.serviceLocationType)) {
+        resolvedAppointmentStatus = 'pendente';
+        const dateLabel = formatPreferredDatePtBr(rawLead.preferredDate) || 'A combinar';
+        const timePart = rawLead.preferredTime ? ` às ${rawLead.preferredTime}` : '';
+        const periodPart = rawLead.preferredPeriod ? ` (${formatPreferredPeriodLabel(rawLead.preferredPeriod)})` : '';
+        const locLabel = formatServiceLocationLabel(rawLead.serviceLocationType);
+        resolvedTradeDetails = `[Agendamento: ${dateLabel}${timePart}${periodPart} | Local: ${locLabel}]`.slice(0, 2000);
+        if (!resolvedClientMessage) {
+          resolvedClientMessage = `Solicitação de agendamento para ${dateLabel}${timePart}${periodPart} — ${locLabel}.`;
+        }
+      }
+
       // 3. Gerar SEMPRE ID novo no servidor (impede overwrite de leads existentes)
       const leadId = `lead-${crypto.randomUUID()}`;
       const nowIso = new Date().toISOString();
@@ -235,6 +255,13 @@ router.post(
         deliveryAddress: resolvedDeliveryAddress,
         tradeDetails: resolvedTradeDetails,
         cartItems: authoritativeCartLines,
+        preferredDate: rawLead.preferredDate ? rawLead.preferredDate.trim() : undefined,
+        preferredPeriod: rawLead.preferredPeriod,
+        preferredTime: rawLead.preferredTime ? rawLead.preferredTime.trim() : undefined,
+        serviceLocationType: rawLead.serviceLocationType,
+        appointmentStatus: resolvedAppointmentStatus,
+        appointmentNote: undefined,
+        appointmentUpdatedAt: undefined,
         clientName: rawLead.clientName.trim(),
         clientPhone: rawLead.clientPhone.trim(),
         clientEmail: rawLead.clientEmail ? rawLead.clientEmail.trim().toLowerCase() : '',
@@ -443,14 +470,35 @@ router.get('/leads/:id', authenticateToken, async (req: Request, res: Response, 
 async function handleUpdateLead(req: Request, res: Response, next: NextFunction) {
   try {
     const { id } = req.params;
-    const { status, notes } = req.body as { status?: ProposalLead['status']; notes?: string };
+    const {
+      status,
+      notes,
+      appointmentStatus,
+      preferredDate,
+      preferredPeriod,
+      preferredTime,
+      serviceLocationType,
+      appointmentNote,
+      notifyEmail,
+    } = req.body as {
+      status?: ProposalLead['status'];
+      notes?: string;
+      appointmentStatus?: ProposalLead['appointmentStatus'];
+      preferredDate?: string;
+      preferredPeriod?: ProposalLead['preferredPeriod'];
+      preferredTime?: string;
+      serviceLocationType?: ProposalLead['serviceLocationType'];
+      appointmentNote?: string;
+      notifyEmail?: boolean;
+    };
 
     const pgReady = await isPostgresAvailable();
     const diskLead = diskStorage.getLeads().find((l) => l.id === id);
     const dbLead = pgReady ? await leadRepository.findFullLeadById(id).catch(() => null) : null;
 
-    const targetStoreId = dbLead?.storeId || diskLead?.storeId;
-    const targetType = (dbLead?.itemType || diskLead?.itemType) as SupportedLeadType | undefined;
+    const existingLead = dbLead || diskLead;
+    const targetStoreId = existingLead?.storeId;
+    const targetType = existingLead?.itemType as SupportedLeadType | undefined;
 
     if (!targetStoreId) {
       throw AppError.notFound('Lead não encontrado.');
@@ -460,22 +508,96 @@ async function handleUpdateLead(req: Request, res: Response, next: NextFunction)
       throw AppError.forbidden('Acesso negado: este lead pertence a outra loja.');
     }
 
+    const hasScheduleChanges =
+      appointmentStatus !== undefined ||
+      preferredDate !== undefined ||
+      preferredPeriod !== undefined ||
+      preferredTime !== undefined ||
+      serviceLocationType !== undefined ||
+      appointmentNote !== undefined;
+
+    const appointmentUpdatedAt = hasScheduleChanges ? new Date().toISOString() : undefined;
+
+    const updatePayload = {
+      status,
+      notes,
+      appointmentStatus,
+      preferredDate,
+      preferredPeriod,
+      preferredTime,
+      serviceLocationType,
+      appointmentNote,
+      appointmentUpdatedAt,
+    };
+
     if (pgReady) {
-      await leadRepository.updateLead(id, { status, notes }, targetType);
+      await leadRepository.updateLead(id, updatePayload, targetType);
     } else if (process.env.NODE_ENV === 'production') {
       throw new AppError(503, 'DB_UNAVAILABLE', 'Banco de dados PostgreSQL indisponível para atualização de lead.');
     }
 
-    const updatedList = diskStorage.updateLead(id, { status, notes });
+    const updatedList = diskStorage.updateLead(id, updatePayload);
     const updatedLead =
       (pgReady ? await leadRepository.findFullLeadById(id).catch(() => null) : null) ||
       updatedList.find((l) => l.id === id) ||
       null;
 
+    // Registrar evento no histórico do CRM e opcionalmente notificar o cliente por e-mail
+    let emailSent = false;
+    if (
+      updatedLead &&
+      (appointmentStatus === 'confirmado' || appointmentStatus === 'reagendado')
+    ) {
+      const dateTxt = formatPreferredDatePtBr(updatedLead.preferredDate) || 'A combinar';
+      const timeTxt = updatedLead.preferredTime ? ` às ${updatedLead.preferredTime}` : '';
+      const periodTxt = updatedLead.preferredPeriod
+        ? ` (${formatPreferredPeriodLabel(updatedLead.preferredPeriod)})`
+        : '';
+      const locTxt = formatServiceLocationLabel(updatedLead.serviceLocationType);
+      const summaryContent =
+        appointmentStatus === 'confirmado'
+          ? `Agendamento confirmado para ${dateTxt}${timeTxt}${periodTxt} — ${locTxt}.${updatedLead.appointmentNote ? ` Obs: ${updatedLead.appointmentNote}` : ''}`
+          : `Agendamento reagendado para ${dateTxt}${timeTxt}${periodTxt} — ${locTxt}.${updatedLead.appointmentNote ? ` Motivo/Obs: ${updatedLead.appointmentNote}` : ''}`;
+
+      const scheduleLogMsg: LeadMessage = {
+        id: `msg-${crypto.randomUUID()}`,
+        leadId: updatedLead.id,
+        storeId: updatedLead.storeId,
+        senderRole: 'lojista',
+        senderName: 'Agenda do CRM',
+        channel: 'app',
+        content: summaryContent,
+        isRead: true,
+        createdAt: appointmentUpdatedAt || new Date().toISOString(),
+      };
+
+      if (pgReady) {
+        await leadMessageRepository.createMessage(scheduleLogMsg).catch(() => {});
+      }
+      diskStorage.saveLeadMessage(scheduleLogMsg);
+
+      if (notifyEmail) {
+        const targetStore = pgReady
+          ? (await storeRepository.findById(updatedLead.storeId).catch(() => null)) ||
+            diskStorage.findStoreById(updatedLead.storeId)
+          : diskStorage.findStoreById(updatedLead.storeId);
+
+        if (targetStore) {
+          const mailRes = await sendServiceScheduleEmail(
+            targetStore,
+            updatedLead,
+            appointmentStatus
+          ).catch(() => ({ success: false }));
+          emailSent = Boolean(mailRes.success);
+        }
+      }
+    }
+
     res.json({
       success: true,
       message: 'Lead atualizado com sucesso.',
       lead: updatedLead,
+      ...(hasScheduleChanges ? { emailSent } : {}),
     });
   } catch (err) {
     next(err);

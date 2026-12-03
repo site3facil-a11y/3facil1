@@ -1,6 +1,13 @@
 import React, { useState } from 'react';
-import { ProposalLead, StoreProfile } from '../../types/store';
-import { formatCurrency, formatPaymentMethodLabel } from '../../utils/formatters';
+import { AppointmentStatus, ProposalLead, ServiceScheduleUpdatePayload, StoreProfile } from '../../types/store';
+import {
+  formatCurrency,
+  formatPaymentMethodLabel,
+  formatPreferredDatePtBr,
+  formatPreferredPeriodLabel,
+  formatServiceLocationLabel,
+  generateServiceAppointmentWhatsAppLink,
+} from '../../utils/formatters';
 import { 
   MessageCircle, 
   Trash2, 
@@ -9,6 +16,8 @@ import {
   CheckCircle2, 
   Clock, 
   Calendar, 
+  CalendarCheck2,
+  CalendarClock,
   Car, 
   Home, 
   ShoppingBag, 
@@ -21,13 +30,18 @@ import {
   List, 
   Sparkles,
   Archive,
-  ChevronRight
+  ChevronRight,
+  X
 } from 'lucide-react';
 
 interface CRMKanbanProps {
   leads: ProposalLead[];
   activeStore: StoreProfile;
   onUpdateLeadStatus: (leadId: string, status: ProposalLead['status']) => void;
+  onUpdateLeadSchedule?: (
+    leadId: string,
+    payload: ServiceScheduleUpdatePayload
+  ) => Promise<{ success: boolean; lead?: ProposalLead; emailSent?: boolean; error?: string }>;
   onDeleteLead: (leadId: string) => void;
   isDark: boolean;
 }
@@ -46,12 +60,31 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
   leads,
   activeStore,
   onUpdateLeadStatus,
+  onUpdateLeadSchedule,
   onDeleteLead,
   isDark,
 }) => {
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('todos');
+  const [savingScheduleId, setSavingScheduleId] = useState<string | null>(null);
+  const [scheduleNotice, setScheduleNotice] = useState<{
+    leadId: string;
+    message: string;
+    whatsappUrl: string;
+    action: 'confirmado' | 'reagendado';
+  } | null>(null);
+
+  // Estado do Modal de Reagendamento
+  const [rescheduleLead, setRescheduleLead] = useState<ProposalLead | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [reschedulePeriod, setReschedulePeriod] = useState<'manha' | 'tarde' | 'noite' | 'sabado'>('manha');
+  const [rescheduleTime, setRescheduleTime] = useState('');
+  const [rescheduleLocation, setRescheduleLocation] = useState<'estabelecimento' | 'online' | 'domicilio'>('estabelecimento');
+  const [rescheduleNote, setRescheduleNote] = useState('');
+  const [rescheduleNotifyEmail, setRescheduleNotifyEmail] = useState(true);
+  const [rescheduleError, setRescheduleError] = useState('');
+  const [rescheduleSuccessLead, setRescheduleSuccessLead] = useState<ProposalLead | null>(null);
 
   const effectiveStoreType = activeStore.type || activeStore.storeType;
 
@@ -174,16 +207,25 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
 
       case 'servico':
       default:
-        // Serviços (3 Colunas Enxutas)
+        // Serviços (4 Colunas com Agendamento)
         return [
           {
             id: 'novo',
             title: 'Nova Solicitação',
-            subtitle: 'Aguardando contato',
+            subtitle: 'Aguardando confirmação',
             colorBadge: 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30',
             borderColor: 'border-blue-500',
             bgLight: 'bg-blue-50/50',
             bgDark: 'bg-blue-950/20',
+          },
+          {
+            id: 'em_contato',
+            title: 'Agendamento Confirmado',
+            subtitle: 'Data acertada com o cliente',
+            colorBadge: 'bg-purple-500/15 text-purple-600 dark:text-purple-400 border-purple-500/30',
+            borderColor: 'border-purple-500',
+            bgLight: 'bg-purple-50/50',
+            bgDark: 'bg-purple-950/20',
           },
           {
             id: 'proposta_enviada',
@@ -260,11 +302,121 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
       } else {
         msg += `Recebemos seu contato a respeito do imóvel *${lead.itemTitle}*. Como podemos te ajudar hoje?`;
       }
+    } else if (effectiveStoreType === 'servico' || lead.itemType === 'servico') {
+      const actionForMsg: AppointmentStatus =
+        lead.appointmentStatus || (lead.status === 'em_contato' ? 'confirmado' : 'pendente');
+      const serviceWa = generateServiceAppointmentWhatsAppLink(lead, activeStore, actionForMsg);
+      if (serviceWa) return serviceWa;
+      msg += `Recebemos sua solicitação referente a *${lead.itemTitle}*. Podemos confirmar os detalhes do atendimento?`;
     } else {
       msg += `Recebemos sua solicitação referente a *${lead.itemTitle}*. Como podemos te ajudar no orçamento?`;
     }
 
     return `https://wa.me/${finalPhone}?text=${encodeURIComponent(msg)}`;
+  };
+
+  const hasValidClientEmail = (lead: ProposalLead) =>
+    Boolean(lead.clientEmail && !lead.clientEmail.endsWith('@cliente.3facil.com'));
+
+  const handleConfirmAppointment = async (lead: ProposalLead) => {
+    setSavingScheduleId(lead.id);
+    const payload: ServiceScheduleUpdatePayload = {
+      status: 'em_contato',
+      appointmentStatus: 'confirmado',
+      preferredDate: lead.preferredDate,
+      preferredPeriod: lead.preferredPeriod,
+      preferredTime: lead.preferredTime,
+      serviceLocationType: lead.serviceLocationType,
+      appointmentNote: lead.appointmentNote,
+      notifyEmail: hasValidClientEmail(lead),
+    };
+
+    if (onUpdateLeadSchedule) {
+      const res = await onUpdateLeadSchedule(lead.id, payload);
+      setSavingScheduleId(null);
+      if (!res.success) return;
+      const updatedLead = res.lead || { ...lead, ...payload, status: 'em_contato' as const };
+      setScheduleNotice({
+        leadId: lead.id,
+        action: 'confirmado',
+        message: `Agendamento de ${lead.clientName} confirmado!`,
+        whatsappUrl: generateServiceAppointmentWhatsAppLink(updatedLead, activeStore, 'confirmado'),
+      });
+    } else {
+      onUpdateLeadStatus(lead.id, 'em_contato');
+      setSavingScheduleId(null);
+      setScheduleNotice({
+        leadId: lead.id,
+        action: 'confirmado',
+        message: `Agendamento de ${lead.clientName} confirmado!`,
+        whatsappUrl: generateServiceAppointmentWhatsAppLink({ ...lead, appointmentStatus: 'confirmado' }, activeStore, 'confirmado'),
+      });
+    }
+  };
+
+  const openRescheduleModal = (lead: ProposalLead) => {
+    setRescheduleLead(lead);
+    setRescheduleDate(lead.preferredDate || new Date().toISOString().split('T')[0]);
+    setReschedulePeriod(lead.preferredPeriod || 'manha');
+    setRescheduleTime(lead.preferredTime || '');
+    setRescheduleLocation(lead.serviceLocationType || 'estabelecimento');
+    setRescheduleNote(lead.appointmentNote || '');
+    setRescheduleNotifyEmail(hasValidClientEmail(lead));
+    setRescheduleError('');
+    setRescheduleSuccessLead(null);
+  };
+
+  const handleRescheduleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rescheduleLead) return;
+    if (!rescheduleDate.trim()) {
+      setRescheduleError('Informe a nova data para reagendar o atendimento.');
+      return;
+    }
+
+    setRescheduleError('');
+    setSavingScheduleId(rescheduleLead.id);
+
+    const payload: ServiceScheduleUpdatePayload = {
+      status: 'em_contato',
+      appointmentStatus: 'reagendado',
+      preferredDate: rescheduleDate,
+      preferredPeriod: reschedulePeriod,
+      preferredTime: rescheduleTime.trim() || undefined,
+      serviceLocationType: rescheduleLocation,
+      appointmentNote: rescheduleNote.trim() || undefined,
+      notifyEmail: rescheduleNotifyEmail && hasValidClientEmail(rescheduleLead),
+    };
+
+    if (onUpdateLeadSchedule) {
+      const res = await onUpdateLeadSchedule(rescheduleLead.id, payload);
+      setSavingScheduleId(null);
+      if (!res.success) {
+        setRescheduleError(res.error || 'Não foi possível salvar o reagendamento.');
+        return;
+      }
+      const updatedLead = res.lead || {
+        ...rescheduleLead,
+        ...payload,
+        status: 'em_contato' as const,
+      };
+      setRescheduleSuccessLead(updatedLead);
+      setScheduleNotice({
+        leadId: rescheduleLead.id,
+        action: 'reagendado',
+        message: `Novo horário salvo para ${rescheduleLead.clientName}!`,
+        whatsappUrl: generateServiceAppointmentWhatsAppLink(updatedLead, activeStore, 'reagendado'),
+      });
+    } else {
+      onUpdateLeadStatus(rescheduleLead.id, 'em_contato');
+      setSavingScheduleId(null);
+      const updatedLead = {
+        ...rescheduleLead,
+        ...payload,
+        status: 'em_contato' as const,
+      };
+      setRescheduleSuccessLead(updatedLead);
+    }
   };
 
   // Helper para avançar ou recuar etapa
@@ -381,6 +533,39 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
         </div>
       </div>
 
+      {/* Aviso Rápido Após Confirmar / Reagendar Agendamento */}
+      {scheduleNotice && (
+        <div className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+          isDark ? 'bg-emerald-950/30 border-emerald-700/40 text-emerald-200' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+        }`}>
+          <div className="flex items-center gap-2 text-xs font-semibold">
+            <CalendarCheck2 className="h-4 w-4 text-emerald-500 shrink-0" />
+            <span>{scheduleNotice.message}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {scheduleNotice.whatsappUrl && (
+              <a
+                href={scheduleNotice.whatsappUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                <span>Avisar cliente no WhatsApp</span>
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={() => setScheduleNotice(null)}
+              className="p-1.5 rounded-lg opacity-70 hover:opacity-100"
+              aria-label="Fechar aviso"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ------------------------------------------------------------- */}
       {/* MODO 1: KANBAN COM 3 OU 4 COLUNAS ENXUTAS                     */}
       {/* ------------------------------------------------------------- */}
@@ -448,6 +633,11 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                                 <MessageCircle className="h-2.5 w-2.5 fill-current" />
                                 Botão WhatsApp
+                              </span>
+                            ) : lead.itemType === 'servico' ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30">
+                                <Calendar className="h-2.5 w-2.5" />
+                                Agendamento
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400 border border-blue-500/30">
@@ -535,6 +725,81 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                             <div className="flex items-center gap-1.5 text-[10px] font-semibold text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 p-1.5 rounded-lg border border-cyan-500/20">
                               <Calendar className="h-3 w-3" />
                               <span>Visita no Imóvel ({lead.preferredPeriod || 'Flexível'})</span>
+                            </div>
+                          )}
+
+                          {/* Contexto Especial de Agendamento de Serviço */}
+                          {(lead.itemType === 'servico' || (effectiveStoreType === 'servico' && Boolean(lead.preferredDate || lead.appointmentStatus))) && (
+                            <div className={`p-2.5 rounded-xl border space-y-2 ${
+                              isDark ? 'bg-purple-950/20 border-purple-800/40' : 'bg-purple-50/70 border-purple-200'
+                            }`}>
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span className="text-[10px] font-bold uppercase tracking-wide text-purple-600 dark:text-purple-300 flex items-center gap-1">
+                                  <Calendar className="h-3 w-3" />
+                                  <span>Agenda</span>
+                                </span>
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                                  lead.appointmentStatus === 'confirmado'
+                                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                                    : lead.appointmentStatus === 'reagendado'
+                                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
+                                    : 'bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30'
+                                }`}>
+                                  {lead.appointmentStatus === 'confirmado'
+                                    ? 'Confirmado'
+                                    : lead.appointmentStatus === 'reagendado'
+                                    ? 'Reagendado'
+                                    : 'Aguardando confirmação'}
+                                </span>
+                              </div>
+
+                              <div className="text-[11px] space-y-0.5 text-slate-700 dark:text-slate-200">
+                                <div className="font-semibold">
+                                  {lead.preferredDate ? formatPreferredDatePtBr(lead.preferredDate) : 'Data a definir'}
+                                  {lead.preferredTime ? ` às ${lead.preferredTime}` : ''}
+                                  {lead.preferredPeriod ? ` • ${formatPreferredPeriodLabel(lead.preferredPeriod)}` : ''}
+                                </div>
+                                {lead.serviceLocationType && (
+                                  <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                                    Local: {formatServiceLocationLabel(lead.serviceLocationType)}
+                                  </div>
+                                )}
+                                {lead.appointmentNote && (
+                                  <div className="text-[10px] italic text-slate-500 dark:text-slate-400">
+                                    Obs.: {lead.appointmentNote}
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                                <button
+                                  type="button"
+                                  disabled={savingScheduleId === lead.id || lead.appointmentStatus === 'confirmado'}
+                                  onClick={() => handleConfirmAppointment(lead)}
+                                  className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[10px] font-bold transition ${
+                                    lead.appointmentStatus === 'confirmado'
+                                      ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 cursor-default'
+                                      : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm'
+                                  }`}
+                                >
+                                  <CalendarCheck2 className="h-3 w-3" />
+                                  <span>{lead.appointmentStatus === 'confirmado' ? 'Confirmado' : 'Confirmar'}</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={savingScheduleId === lead.id}
+                                  onClick={() => openRescheduleModal(lead)}
+                                  className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[10px] font-bold border transition ${
+                                    isDark
+                                      ? 'bg-slate-900 hover:bg-slate-800 text-amber-300 border-amber-500/40'
+                                      : 'bg-white hover:bg-amber-50 text-amber-700 border-amber-300'
+                                  }`}
+                                >
+                                  <CalendarClock className="h-3 w-3" />
+                                  <span>Reagendar</span>
+                                </button>
+                              </div>
                             </div>
                           )}
 
@@ -665,12 +930,51 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                     <p className="text-xs text-slate-500">
                       {lead.clientPhone} • {lead.itemTitle} • <strong>{formatCurrency(lead.proposalValue || lead.itemPrice)}</strong>
                     </p>
+                    {(lead.itemType === 'servico' || effectiveStoreType === 'servico') && (lead.preferredDate || lead.appointmentStatus) && (
+                      <p className="text-[11px] font-medium text-purple-600 dark:text-purple-400">
+                        Agendamento: {lead.preferredDate ? formatPreferredDatePtBr(lead.preferredDate) : 'A definir'}
+                        {lead.preferredTime ? ` às ${lead.preferredTime}` : ''}
+                        {lead.preferredPeriod ? ` (${formatPreferredPeriodLabel(lead.preferredPeriod)})` : ''}
+                        {' • '}
+                        {lead.appointmentStatus === 'confirmado'
+                          ? 'Confirmado'
+                          : lead.appointmentStatus === 'reagendado'
+                          ? 'Reagendado'
+                          : 'Aguardando confirmação'}
+                      </p>
+                    )}
                     <p className="text-[11px] text-slate-400">
                       Recebido em: {new Date(lead.createdAt).toLocaleString('pt-BR')}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {(lead.itemType === 'servico' || effectiveStoreType === 'servico') && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={savingScheduleId === lead.id || lead.appointmentStatus === 'confirmado'}
+                          onClick={() => handleConfirmAppointment(lead)}
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold transition"
+                        >
+                          <CalendarCheck2 className="h-3.5 w-3.5" />
+                          <span>{lead.appointmentStatus === 'confirmado' ? 'Confirmado' : 'Confirmar'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openRescheduleModal(lead)}
+                          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition ${
+                            isDark
+                              ? 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-amber-500/40'
+                              : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
+                          }`}
+                        >
+                          <CalendarClock className="h-3.5 w-3.5" />
+                          <span>Reagendar</span>
+                        </button>
+                      </>
+                    )}
+
                     <select
                       value={lead.status}
                       onChange={(e) => onUpdateLeadStatus(lead.id, e.target.value as ProposalLead['status'])}
@@ -711,6 +1015,190 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Reagendamento de Serviço */}
+      {rescheduleLead && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+          <div className={`w-full max-w-md rounded-3xl border shadow-2xl overflow-hidden ${
+            isDark ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
+          }`}>
+            <div className={`px-5 py-4 border-b flex items-center justify-between ${
+              isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-100 bg-slate-50'
+            }`}>
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-amber-500/15 text-amber-500">
+                  <CalendarClock className="h-4 w-4" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold">Reagendar Atendimento</h4>
+                  <p className="text-[11px] text-slate-400 truncate max-w-[240px]">
+                    {rescheduleLead.clientName} • {rescheduleLead.itemTitle}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setRescheduleLead(null);
+                  setRescheduleSuccessLead(null);
+                }}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {rescheduleSuccessLead ? (
+              <div className="p-5 space-y-4">
+                <div className={`p-3.5 rounded-2xl border text-xs ${
+                  isDark ? 'bg-emerald-950/30 border-emerald-700/40 text-emerald-200' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                }`}>
+                  <strong>Novo horário salvo no CRM!</strong>
+                  <p className="mt-1">
+                    Data: {formatPreferredDatePtBr(rescheduleSuccessLead.preferredDate)}
+                    {rescheduleSuccessLead.preferredTime ? ` às ${rescheduleSuccessLead.preferredTime}` : ''} ({formatPreferredPeriodLabel(rescheduleSuccessLead.preferredPeriod)})
+                  </p>
+                </div>
+
+                {rescheduleSuccessLead.clientPhone && (
+                  <a
+                    href={generateServiceAppointmentWhatsAppLink(rescheduleSuccessLead, activeStore, 'reagendado')}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-center gap-2 w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md transition"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    <span>Avisar Cliente no WhatsApp</span>
+                  </a>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRescheduleLead(null);
+                    setRescheduleSuccessLead(null);
+                  }}
+                  className={`w-full py-2.5 rounded-xl text-xs font-semibold border transition ${
+                    isDark ? 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200' : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-800'
+                  }`}
+                >
+                  Fechar
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleRescheduleSubmit} className="p-5 space-y-3.5">
+                {rescheduleError && (
+                  <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-500 text-xs">
+                    {rescheduleError}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">Nova Data *</label>
+                    <input
+                      type="date"
+                      required
+                      value={rescheduleDate}
+                      onChange={(e) => setRescheduleDate(e.target.value)}
+                      className={`w-full text-xs px-3 py-2 rounded-xl border ${
+                        isDark ? 'bg-slate-950 border-slate-800 text-slate-100' : 'bg-slate-50 border-slate-200 text-slate-900'
+                      }`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">Período</label>
+                    <select
+                      value={reschedulePeriod}
+                      onChange={(e) => setReschedulePeriod(e.target.value as any)}
+                      className={`w-full text-xs px-3 py-2 rounded-xl border ${
+                        isDark ? 'bg-slate-950 border-slate-800 text-slate-100' : 'bg-slate-50 border-slate-200 text-slate-900'
+                      }`}
+                    >
+                      <option value="manha">Manhã (08h às 12h)</option>
+                      <option value="tarde">Tarde (13h às 18h)</option>
+                      <option value="noite">Noite (18h às 21h)</option>
+                      <option value="sabado">Sábado</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">Horário Acertado</label>
+                    <input
+                      type="time"
+                      value={rescheduleTime}
+                      onChange={(e) => setRescheduleTime(e.target.value)}
+                      className={`w-full text-xs px-3 py-2 rounded-xl border ${
+                        isDark ? 'bg-slate-950 border-slate-800 text-slate-100' : 'bg-slate-50 border-slate-200 text-slate-900'
+                      }`}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">Modalidade</label>
+                    <select
+                      value={rescheduleLocation}
+                      onChange={(e) => setRescheduleLocation(e.target.value as any)}
+                      className={`w-full text-xs px-3 py-2 rounded-xl border ${
+                        isDark ? 'bg-slate-950 border-slate-800 text-slate-100' : 'bg-slate-50 border-slate-200 text-slate-900'
+                      }`}
+                    >
+                      <option value="estabelecimento">No Estabelecimento</option>
+                      <option value="online">Atendimento Online</option>
+                      <option value="domicilio">Domicílio do Cliente</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Motivo / Observação ao Cliente</label>
+                  <textarea
+                    rows={2}
+                    placeholder="Ex: Horário das 14h disponível na sexta-feira..."
+                    value={rescheduleNote}
+                    onChange={(e) => setRescheduleNote(e.target.value)}
+                    className={`w-full text-xs px-3 py-2 rounded-xl border resize-none ${
+                      isDark ? 'bg-slate-950 border-slate-800 text-slate-100' : 'bg-slate-50 border-slate-200 text-slate-900'
+                    }`}
+                  />
+                </div>
+
+                {hasValidClientEmail(rescheduleLead) && (
+                  <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={rescheduleNotifyEmail}
+                      onChange={(e) => setRescheduleNotifyEmail(e.target.checked)}
+                      className="rounded text-blue-600"
+                    />
+                    <span>Enviar e-mail automático de reagendamento para o cliente</span>
+                  </label>
+                )}
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setRescheduleLead(null)}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold border ${
+                      isDark ? 'bg-slate-800 border-slate-700 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingScheduleId === rescheduleLead.id}
+                    className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow-sm transition disabled:opacity-60"
+                  >
+                    {savingScheduleId === rescheduleLead.id ? 'Salvando...' : 'Salvar Reagendamento'}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

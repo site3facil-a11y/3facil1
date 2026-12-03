@@ -180,8 +180,10 @@ export const generateProposalPlainText = (
   const isVehicle = proposal.itemType === 'veiculo';
   const isRealEstate = proposal.itemType === 'imovel';
 
-  const docTitle = isProduct || isService
+  const docTitle = isProduct
     ? 'PEDIDO DE COMPRA'
+    : isService
+    ? 'SOLICITAÇÃO DE AGENDAMENTO DE SERVIÇO'
     : isVehicle
     ? 'PROPOSTA DE COMPRA DE VEÍCULO'
     : isRealEstate
@@ -211,11 +213,15 @@ DADOS DO ATENDIMENTO IMOBILIÁRIO:
 Objetivo Principal: ${objLabel}
 ${proposal.preferredDate ? `Data Sugerida para Visita: ${proposal.preferredDate} (${proposal.preferredPeriod ? proposal.preferredPeriod.toUpperCase() : 'A combinar'})\n` : ''}${proposal.useFgts ? `Uso de Recursos do FGTS: Sim, pretendo utilizar FGTS\n` : ''}`;
   } else if (isService) {
-    const locLabel = proposal.serviceLocationType === 'domicilio' ? 'No Endereço do Cliente (Entrega / Domicílio)' : 'No Estabelecimento / Loja';
+    const locLabel = formatServiceLocationLabel(proposal.serviceLocationType);
+    const dateLabel = formatPreferredDatePtBr(proposal.preferredDate) || 'A combinar';
+    const timePart = proposal.preferredTime ? ` às ${proposal.preferredTime}` : '';
+    const periodLabel = proposal.preferredPeriod ? ` (${formatPreferredPeriodLabel(proposal.preferredPeriod)})` : '';
     orderSpecificSection = `
-LOCAL DE ATENDIMENTO:
+DADOS DO AGENDAMENTO:
 -----------------------------------------------------
-Local Desejado: ${locLabel}
+Data Pretendida: ${dateLabel}${timePart}${periodLabel}
+Local de Atendimento: ${locLabel}
 `;
   }
 
@@ -257,8 +263,10 @@ export const generateMailtoLink = (
 ): string => {
   const isProduct = proposal.itemType === 'produto';
   const isService = proposal.itemType === 'servico';
-  const prefix = isProduct || isService
+  const prefix = isProduct
     ? '[NOVO PEDIDO]'
+    : isService
+    ? '[AGENDAMENTO DE SERVIÇO]'
     : '[PROPOSTA DE COMPRA]';
 
   const subject = `${prefix} ${proposal.itemTitle} - ${proposal.clientName}`;
@@ -395,16 +403,20 @@ export const generateProposalWhatsAppLink = (
   }
 
   if (isService) {
-    const locLabel = proposal.serviceLocationType === 'domicilio' ? 'No meu endereço (Entrega / Domicílio)' : 'No estabelecimento / loja';
+    const locLabel = formatServiceLocationLabel(proposal.serviceLocationType);
     const totalVal = proposal.proposalValue ? formatCurrency(proposal.proposalValue) : formatCurrency(proposal.itemPrice);
+    const dateLabel = formatPreferredDatePtBr(proposal.preferredDate) || 'A combinar';
+    const timePart = proposal.preferredTime ? ` às ${proposal.preferredTime}` : '';
+    const periodPart = proposal.preferredPeriod ? ` (${formatPreferredPeriodLabel(proposal.preferredPeriod)})` : '';
 
-    let msg = `🛍️ *NOVO PEDIDO DE COMPRA* 🛍️\n\n` +
-      `*Loja:* ${store.name}\n` +
+    let msg = `📅 *SOLICITAÇÃO DE AGENDAMENTO* 📅\n\n` +
+      `*Empresa / Profissional:* ${store.name}\n` +
       `*Cliente:* ${proposal.clientName} (${proposal.clientPhone})\n` +
-      `*E-mail:* ${proposal.clientEmail}\n\n` +
-      `*Item / Serviço:* ${proposal.itemTitle}\n` +
+      (proposal.clientEmail && !proposal.clientEmail.endsWith('@cliente.3facil.com') ? `*E-mail:* ${proposal.clientEmail}\n` : '') +
+      `\n*Serviço:* ${proposal.itemTitle}\n` +
       `*Valor:* *${totalVal}*\n` +
-      `*Local de Atendimento:* ${locLabel}\n` +
+      `*Data Desejada:* *${dateLabel}${timePart}*${periodPart}\n` +
+      `*Modalidade / Local:* ${locLabel}\n` +
       `*Forma de Pagamento:* ${formattedPayment}\n`;
 
     if (proposal.clientMessage) {
@@ -559,4 +571,83 @@ export const generateCartWhatsAppLink = (
   const message = formatCartOrderWhatsAppMessage(store, order);
   return `https://wa.me/${finalPhone}?text=${encodeURIComponent(message)}`;
 };
+
+export const formatPreferredDatePtBr = (dateStr?: string): string => {
+  if (!dateStr) return '';
+  const clean = dateStr.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean);
+  if (match) {
+    return `${match[3]}/${match[2]}/${match[1]}`;
+  }
+  return clean;
+};
+
+export const formatPreferredPeriodLabel = (period?: string): string => {
+  switch (period) {
+    case 'manha':
+      return 'Manhã (08h às 12h)';
+    case 'tarde':
+      return 'Tarde (13h às 18h)';
+    case 'noite':
+      return 'Noite (18h às 21h)';
+    case 'sabado':
+      return 'Sábado';
+    default:
+      return period || 'A combinar';
+  }
+};
+
+export const formatServiceLocationLabel = (loc?: string): string => {
+  switch (loc) {
+    case 'online':
+      return 'Atendimento Online (Videochamada)';
+    case 'domicilio':
+      return 'No Endereço do Cliente (Domicílio)';
+    case 'estabelecimento':
+    default:
+      return 'No Estabelecimento / Escritório';
+  }
+};
+
+export const generateServiceAppointmentWhatsAppLink = (
+  lead: ProposalLead,
+  store: StoreProfile,
+  action: 'confirmado' | 'reagendado' | 'pendente' = 'confirmado'
+): string => {
+  const cleanPhone = (lead.clientPhone || '').replace(/\D/g, '');
+  if (cleanPhone.length < 10) return '';
+  const finalPhone = cleanPhone.startsWith('55') && cleanPhone.length >= 12 ? cleanPhone : `55${cleanPhone}`;
+
+  const dateText = formatPreferredDatePtBr(lead.preferredDate) || 'Data a combinar';
+  const timeText = lead.preferredTime ? ` às *${lead.preferredTime}*` : '';
+  const periodText = lead.preferredPeriod ? ` (${formatPreferredPeriodLabel(lead.preferredPeriod)})` : '';
+  const locationText = formatServiceLocationLabel(lead.serviceLocationType);
+
+  let msg = '';
+  if (action === 'reagendado') {
+    msg =
+      `📅 *REAGENDAMENTO DE ATENDIMENTO — ${store.name}*\n\n` +
+      `Olá, *${lead.clientName}*! Tudo bem?\n` +
+      `Ajustamos o horário do seu atendimento de *${lead.itemTitle}*:\n\n` +
+      `*Nova Data:* *${dateText}*${timeText}${periodText}\n` +
+      `*Modalidade:* ${locationText}\n` +
+      (lead.appointmentNote ? `\n*Observação:* ${lead.appointmentNote}\n` : '') +
+      `\nEssa nova data e horário ficam bons para você?`;
+  } else if (action === 'confirmado') {
+    msg =
+      `✅ *AGENDAMENTO CONFIRMADO — ${store.name}*\n\n` +
+      `Olá, *${lead.clientName}*! Seu agendamento foi confirmado com sucesso:\n\n` +
+      `*Serviço:* ${lead.itemTitle}\n` +
+      `*Data e Horário:* *${dateText}*${timeText}${periodText}\n` +
+      `*Modalidade:* ${locationText}\n` +
+      (lead.appointmentNote ? `\n*Informações:* ${lead.appointmentNote}\n` : '') +
+      `\nQualquer imprevisto ou necessidade de ajuste, é só responder por aqui!`;
+  } else {
+    msg =
+      `Olá, *${lead.clientName}*! Recebemos sua solicitação de agendamento para *${lead.itemTitle}* (${dateText}${lead.preferredTime ? ` às ${lead.preferredTime}` : ''}) na *${store.name}*. Podemos confirmar esse horário com você?`;
+  }
+
+  return `https://wa.me/${finalPhone}?text=${encodeURIComponent(msg)}`;
+};
+
 

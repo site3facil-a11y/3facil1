@@ -6,6 +6,7 @@ import {
   CurrentUser,
   SaaSPlatformSettings,
   SaaSPlanConfig,
+  ServiceScheduleUpdatePayload,
 } from '../types/store';
 import { apiService, HealthResponse } from '../services/apiService';
 import {
@@ -89,7 +90,14 @@ interface StoreContextType {
       cartItems: Array<{ itemId: string; quantity: number; notes?: string }>;
     }
   ) => Promise<{ success: boolean; lead?: ProposalLead; error?: string }>;
+  submitServiceAppointment: (
+    appointment: Omit<ProposalLead, 'id' | 'storeId' | 'createdAt' | 'status'>
+  ) => Promise<{ success: boolean; lead?: ProposalLead; error?: string }>;
   updateLeadStatus: (leadId: string, status: ProposalLead['status']) => void;
+  updateLeadSchedule: (
+    leadId: string,
+    payload: ServiceScheduleUpdatePayload
+  ) => Promise<{ success: boolean; lead?: ProposalLead; emailSent?: boolean; error?: string }>;
   deleteLead: (leadId: string) => void;
 
   // Configurações da Plataforma
@@ -577,9 +585,80 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     };
   };
 
+  const submitServiceAppointment: StoreContextType['submitServiceAppointment'] = async (appointmentData) => {
+    const targetStoreId = activeStore?.id || activeStoreId || '';
+    if (!targetStoreId) {
+      return { success: false, error: 'Loja não identificada para registrar o agendamento.' };
+    }
+
+    const res = await apiService.createLead({
+      ...appointmentData,
+      appointmentStatus: 'pendente',
+      storeId: targetStoreId,
+    });
+
+    if (res.success && res.lead) {
+      setLeads((prev) => [res.lead!, ...prev]);
+      return { success: true, lead: res.lead };
+    }
+
+    if (res.status === 0) {
+      const fallbackLead: ProposalLead = {
+        ...appointmentData,
+        id: generateUUID(),
+        storeId: targetStoreId,
+        createdAt: new Date().toISOString(),
+        status: 'novo',
+        appointmentStatus: 'pendente',
+      } as ProposalLead;
+      setLeads((prev) => [fallbackLead, ...prev]);
+      return { success: true, lead: fallbackLead };
+    }
+
+    return {
+      success: false,
+      error: res.error || 'Não foi possível registrar o agendamento no servidor.',
+    };
+  };
+
   const updateLeadStatus = (leadId: string, status: ProposalLead['status']) => {
     setLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, status } : l)));
     apiService.updateLeadStatus(leadId, status);
+  };
+
+  const updateLeadSchedule: StoreContextType['updateLeadSchedule'] = async (leadId, payload) => {
+    const res = await apiService.updateLeadSchedule(leadId, payload);
+    if (!res.success) {
+      return {
+        success: false,
+        error: res.error || 'Não foi possível atualizar o agendamento.',
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    setLeads((prev) =>
+      prev.map((l) => {
+        if (l.id !== leadId) return l;
+        if (res.lead) return { ...l, ...res.lead };
+        return {
+          ...l,
+          status: payload.status || l.status,
+          appointmentStatus: payload.appointmentStatus,
+          preferredDate: payload.preferredDate ?? l.preferredDate,
+          preferredPeriod: payload.preferredPeriod ?? l.preferredPeriod,
+          preferredTime: payload.preferredTime ?? l.preferredTime,
+          serviceLocationType: payload.serviceLocationType ?? l.serviceLocationType,
+          appointmentNote: payload.appointmentNote ?? l.appointmentNote,
+          appointmentUpdatedAt: nowIso,
+        };
+      })
+    );
+
+    return {
+      success: true,
+      lead: res.lead,
+      emailSent: res.emailSent,
+    };
   };
 
   const deleteLead = (leadId: string) => {
@@ -756,7 +835,9 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         updateItemStatus,
         submitProposal,
         submitCartOrder,
+        submitServiceAppointment,
         updateLeadStatus,
+        updateLeadSchedule,
         deleteLead,
         updatePlatformSettings,
         exportDataJSON,

@@ -1,4 +1,4 @@
-import { StoreProfile, StoreItem, ProposalLead, SaaSPlatformSettings } from '../types/store';
+import { StoreProfile, StoreItem, ProposalLead, SaaSPlatformSettings, ServiceScheduleUpdatePayload } from '../types/store';
 import { apiFetch, setAuthToken, removeAuthToken, getAuthToken } from './api';
 
 export interface BootstrapResponse {
@@ -520,6 +520,38 @@ export const apiService = {
     } catch (err) {
       console.warn('[API Service] Erro ao atualizar status do lead na API:', err);
       return false;
+    }
+  },
+
+  // Confirmar ou Reagendar Agendamento de Serviço
+  async updateLeadSchedule(
+    leadId: string,
+    payload: ServiceScheduleUpdatePayload
+  ): Promise<{ success: boolean; lead?: ProposalLead; emailSent?: boolean; error?: string }> {
+    try {
+      const res = await apiFetch(`/api/leads/${leadId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        const errorMsg =
+          data?.error?.message ||
+          (typeof data?.error === 'string' ? data.error : null) ||
+          data?.message ||
+          `Não foi possível atualizar o agendamento (HTTP ${res.status}).`;
+        return { success: false, error: errorMsg };
+      }
+      return {
+        success: true,
+        lead: data.lead,
+        emailSent: Boolean(data.emailSent)
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Erro de conexão ao atualizar agendamento.'
+      };
     }
   },
 

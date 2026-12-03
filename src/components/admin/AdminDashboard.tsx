@@ -73,6 +73,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     toggleItemFeatured, 
     updateItemStatus,
     updateLeadStatus,
+    updateLeadSchedule,
     deleteLead,
     updateStore,
     exportDataJSON,
@@ -326,15 +327,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         }`}>
           <div className="flex items-center justify-between mb-2">
             <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              {isProduto ? 'Pedidos Recebidos' : isServico ? 'Orçamentos Recebidos' : 'Propostas Recebidas'}
+              {isProduto ? 'Pedidos Recebidos' : isServico ? 'Agendamentos Recebidos' : 'Propostas Recebidas'}
             </span>
             <div className={`p-2 rounded-xl ${isProduto ? 'bg-emerald-500/10 text-emerald-500' : 'bg-purple-500/10 text-purple-500'}`}>
-              {isProduto ? <ShoppingBag className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
+              {isProduto ? <ShoppingBag className="h-4 w-4" /> : isServico ? <Calendar className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
             </div>
           </div>
           <div className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{totalLeads}</div>
           <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-            <strong className="text-rose-500">{newLeads} novos</strong> {isProduto ? 'pedidos pendentes' : isServico ? 'orçamentos pendentes' : 'leads pendentes'}
+            <strong className="text-rose-500">{newLeads} novos</strong> {isProduto ? 'pedidos pendentes' : isServico ? 'agendamentos pendentes' : 'leads pendentes'}
           </div>
         </div>
 
@@ -621,6 +622,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           leads={currentStoreLeads}
           activeStore={activeStore}
           onUpdateLeadStatus={updateLeadStatus}
+          onUpdateLeadSchedule={updateLeadSchedule}
           onDeleteLead={deleteLead}
           isDark={isDark}
         />
