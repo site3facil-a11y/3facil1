@@ -348,17 +348,19 @@ describe('Carrinho de Compras para Lojas de Produtos', () => {
     });
   });
 
-  describe('ItemCard - Exclusividade de carrinho para perfil produto', () => {
-    it('exibe botão Adicionar para loja produto e mantém Ver Veículo para loja veiculo', () => {
+  describe('ItemCard - Exclusividade de carrinho e botão Detalhes para perfil produto', () => {
+    it('exibe Adicionar + Detalhes (sem WhatsApp) para loja produto e mantém Ver Veículo + WhatsApp para loja veiculo', () => {
       const prodStore = makeStore('prod', 'produto');
       const prodItem = makeProduct({ storeId: 'prod' });
+      const onClickDetails = vi.fn();
 
       const { rerender } = render(
         <ItemCard
           item={prodItem}
           store={prodStore}
-          onClickDetails={vi.fn()}
+          onClickDetails={onClickDetails}
           onOpenProposal={vi.fn()}
+          onOpenWhatsAppLead={vi.fn()}
           onAddToCart={vi.fn()}
           onUpdateCartQuantity={vi.fn()}
           cartQuantity={0}
@@ -366,6 +368,12 @@ describe('Carrinho de Compras para Lojas de Produtos', () => {
       );
 
       expect(screen.getByRole('button', { name: /Adicionar/i })).not.toBeNull();
+      const detailsBtn = screen.getByRole('button', { name: /Detalhes/i });
+      expect(detailsBtn).not.toBeNull();
+      expect(screen.queryByRole('button', { name: /WhatsApp/i })).toBeNull();
+
+      fireEvent.click(detailsBtn);
+      expect(onClickDetails).toHaveBeenCalledWith(prodItem);
 
       const autoStore = makeStore('auto', 'veiculo');
       const vehicleItem: VehicleItem = {
@@ -396,11 +404,14 @@ describe('Carrinho de Compras para Lojas de Produtos', () => {
           store={autoStore}
           onClickDetails={vi.fn()}
           onOpenProposal={vi.fn()}
+          onOpenWhatsAppLead={vi.fn()}
         />
       );
 
       expect(screen.queryByRole('button', { name: /Adicionar/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Detalhes/i })).toBeNull();
       expect(screen.getByRole('button', { name: /Ver Veículo/i })).not.toBeNull();
+      expect(screen.getByRole('button', { name: /WhatsApp/i })).not.toBeNull();
     });
   });
 });
