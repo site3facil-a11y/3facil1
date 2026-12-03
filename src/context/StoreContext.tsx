@@ -80,6 +80,11 @@ interface StoreContextType {
   submitProposal: (
     lead: Omit<ProposalLead, 'id' | 'storeId' | 'createdAt' | 'status'>
   ) => ProposalLead;
+  submitCartOrder: (
+    order: Omit<ProposalLead, 'id' | 'storeId' | 'createdAt' | 'status' | 'cartItems'> & {
+      cartItems: Array<{ itemId: string; quantity: number; notes?: string }>;
+    }
+  ) => Promise<{ success: boolean; lead?: ProposalLead; error?: string }>;
   updateLeadStatus: (leadId: string, status: ProposalLead['status']) => void;
   deleteLead: (leadId: string) => void;
 
@@ -506,6 +511,41 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     return newLead;
   };
 
+  const submitCartOrder: StoreContextType['submitCartOrder'] = async (orderData) => {
+    const targetStoreId = activeStore?.id || activeStoreId || '';
+    if (!targetStoreId) {
+      return { success: false, error: 'Loja não identificada para finalizar o pedido.' };
+    }
+
+    const res = await apiService.createLead({
+      ...orderData,
+      storeId: targetStoreId,
+    });
+
+    if (res.success && res.lead) {
+      setLeads((prev) => [res.lead!, ...prev]);
+      return { success: true, lead: res.lead };
+    }
+
+    // Se falhou por erro de rede (status 0), mantém fallback local se o usuário estiver testando offline
+    if (res.status === 0) {
+      const fallbackLead: ProposalLead = {
+        ...orderData,
+        id: generateUUID(),
+        storeId: targetStoreId,
+        createdAt: new Date().toISOString(),
+        status: 'novo',
+      } as ProposalLead;
+      setLeads((prev) => [fallbackLead, ...prev]);
+      return { success: true, lead: fallbackLead };
+    }
+
+    return {
+      success: false,
+      error: res.error || 'Não foi possível registrar o pedido no servidor.',
+    };
+  };
+
   const updateLeadStatus = (leadId: string, status: ProposalLead['status']) => {
     setLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, status } : l)));
     apiService.updateLeadStatus(leadId, status);
@@ -683,6 +723,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         toggleItemFeatured,
         updateItemStatus,
         submitProposal,
+        submitCartOrder,
         updateLeadStatus,
         deleteLead,
         updatePlatformSettings,

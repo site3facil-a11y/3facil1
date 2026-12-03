@@ -407,6 +407,43 @@ export const apiService = {
     }
   },
 
+  async createLead(
+    payload: Omit<ProposalLead, 'id' | 'createdAt' | 'status' | 'cartItems'> & {
+      cartItems?: Array<{ itemId: string; quantity: number; notes?: string }>;
+    }
+  ): Promise<{ success: boolean; lead?: ProposalLead; error?: string; status?: number }> {
+    try {
+      const res = await apiFetch('/api/leads', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        const errorMsg =
+          data?.error?.message ||
+          (typeof data?.error === 'string' ? data.error : null) ||
+          data?.message ||
+          `Não foi possível enviar o pedido (HTTP ${res.status}).`;
+        return {
+          success: false,
+          status: res.status,
+          error: errorMsg
+        };
+      }
+      return {
+        success: true,
+        status: res.status,
+        lead: data.lead
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        status: 0,
+        error: err?.message || 'Erro de conexão ao registrar o pedido.'
+      };
+    }
+  },
+
   // Atualizar Status do Lead
   async updateLeadStatus(leadId: string, status: string): Promise<boolean> {
     try {

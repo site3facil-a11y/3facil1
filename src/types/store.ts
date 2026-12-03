@@ -187,6 +187,27 @@ export interface LeadMessage {
   createdAt: string;
 }
 
+export interface CartItem {
+  itemId: string;
+  title: string;
+  price: number;
+  promotionalPrice?: number;
+  unitPrice: number;
+  quantity: number;
+  imageUrl?: string;
+  category?: string;
+  sku?: string;
+  notes?: string;
+}
+
+export interface OrderCartLine {
+  itemId: string;
+  title?: string;
+  quantity: number;
+  unitPrice: number;
+  notes?: string;
+}
+
 export interface ProposalLead {
   id: string;
   storeId: string;
@@ -211,6 +232,7 @@ export interface ProposalLead {
   deliveryAddress?: string;
   quantity?: number;
   changeFor?: string | number;
+  cartItems?: OrderCartLine[];
   // Campos específicos para Veículos
   testDriveRequested?: boolean;
   downPayment?: number;

@@ -8,6 +8,7 @@ import {
   updateLeadStatusSchema,
   patchLeadSchema,
   createLeadMessageSchema,
+  normalizeStoreType,
 } from '../validation/schemas.js';
 import { leadRepository, SupportedLeadType } from '../repositories/leadRepository.js';
 import { leadMessageRepository } from '../repositories/leadMessageRepository.js';
@@ -16,9 +17,10 @@ import { storeRepository } from '../repositories/storeRepository.js';
 import { isPostgresAvailable } from '../../../server/postgres.js';
 import { diskStorage } from '../../../server/diskStorage.js';
 import { AppError } from '../errors/AppError.js';
-import { LeadMessage, ProposalLead } from '../../types/store.js';
+import { LeadMessage, OrderCartLine, ProposalLead, StoreItem, StoreProfile } from '../../types/store.js';
 import { sendLeadReplyEmail, sendNewLeadEmail } from '../../../server/emailService.js';
 import { getTrustedAppUrl } from '../config/env.js';
+import { formatCartOrderCrmMessage, formatPaymentMethodLabel } from '../../utils/formatters.js';
 
 const router = Router();
 
@@ -48,7 +50,7 @@ function attachDiskMessageSummary(leads: ProposalLead[]): ProposalLead[] {
 
 /**
  * POST /api/leads
- * Público com rate limit próprio e validação rigorosa (cliente enviando proposta do catálogo).
+ * Público com rate limit próprio e validação rigorosa (cliente enviando proposta do catálogo ou pedido de carrinho).
  */
 router.post(
   '/leads',
@@ -56,26 +58,149 @@ router.post(
   validateBody(createLeadSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const rawLead = req.body as ProposalLead;
+      const rawLead = req.body as ProposalLead & {
+        cartItems?: Array<{ itemId: string; quantity: number; notes?: string }>;
+      };
       const cleanStoreId = rawLead.storeId.trim();
 
       // 1. Validar se a loja existe
       const pgReady = await isPostgresAvailable();
-      let storeExists = false;
+      let targetStore: StoreProfile | null = null;
 
       if (pgReady) {
-        const dbStore = await storeRepository.findById(cleanStoreId).catch(() => null);
-        storeExists = Boolean(dbStore);
+        targetStore = await storeRepository.findById(cleanStoreId).catch(() => null);
       } else {
-        storeExists = diskStorage.getStores().some((s) => s.id === cleanStoreId);
+        targetStore = diskStorage.getStores().find((s) => s.id === cleanStoreId) || null;
       }
 
-      if (!storeExists) {
+      if (!targetStore) {
         throw AppError.notFound('A loja destinatária informada não foi encontrada.', 'RESOURCE_NOT_FOUND');
       }
 
-      // 2. Se itemId foi enviado (e não for 'geral'), validar se o item pertence a esta loja
-      if (rawLead.itemId && rawLead.itemId.trim() !== 'geral') {
+      const normalizedStoreType = normalizeStoreType(targetStore.type || targetStore.storeType);
+      const hasCartItems = Array.isArray(rawLead.cartItems) && rawLead.cartItems.length > 0;
+
+      // 2. Se for pedido multi-item do carrinho, validar exclusivamente para perfil 'produto' e recalcular preços no servidor
+      let authoritativeCartLines: OrderCartLine[] | undefined;
+      let resolvedItemId = rawLead.itemId ? rawLead.itemId.trim() : 'geral';
+      let resolvedItemTitle = rawLead.itemTitle ? rawLead.itemTitle.trim().slice(0, 200) : 'Interesse no Anúncio';
+      let resolvedItemType: ProposalLead['itemType'] = rawLead.itemType || normalizedStoreType;
+      let resolvedItemPrice = rawLead.itemPrice || 0;
+      let resolvedProposalValue = rawLead.proposalValue;
+      let resolvedQuantity = rawLead.quantity || 1;
+      let resolvedOrderType = rawLead.orderType;
+      let resolvedDeliveryAddress = rawLead.deliveryAddress ? rawLead.deliveryAddress.trim() : undefined;
+      let resolvedTradeDetails = rawLead.tradeDetails;
+      let resolvedClientMessage = rawLead.clientMessage ? rawLead.clientMessage.trim().slice(0, 2000) : '';
+
+      if (hasCartItems) {
+        if (normalizedStoreType !== 'produto') {
+          throw AppError.badRequest('O carrinho de compras é exclusivo para lojas do perfil de produtos.');
+        }
+
+        const effectiveOrderType: 'entrega' | 'retirada' = rawLead.orderType === 'retirada' ? 'retirada' : 'entrega';
+        if (effectiveOrderType === 'entrega' && (!resolvedDeliveryAddress || resolvedDeliveryAddress.length < 5)) {
+          throw AppError.badRequest('Informe o endereço completo para entrega do pedido.');
+        }
+        if (effectiveOrderType === 'retirada') {
+          resolvedDeliveryAddress = undefined;
+        }
+
+        const resolvedLines: OrderCartLine[] = [];
+        let calculatedTotal = 0;
+        let calculatedQuantity = 0;
+
+        for (const reqItem of rawLead.cartItems!) {
+          const cleanItemId = reqItem.itemId.trim();
+          let fullItem: StoreItem | null = null;
+
+          if (pgReady) {
+            fullItem = await itemRepository.findFullItemById(cleanItemId, 'produto').catch(() => null);
+          } else {
+            fullItem = diskStorage.getItems().find((i) => i.id === cleanItemId) || null;
+          }
+
+          if (!fullItem || fullItem.storeId !== cleanStoreId) {
+            throw AppError.badRequest('Um ou mais itens do carrinho não pertencem à loja selecionada.');
+          }
+          if (fullItem.itemType !== 'produto') {
+            throw AppError.badRequest('Apenas produtos podem ser adicionados ao carrinho de compras.');
+          }
+          if (
+            (fullItem.status as string) === 'inativo' ||
+            fullItem.status === 'pausado' ||
+            fullItem.status === 'esgotado' ||
+            fullItem.inStock === false
+          ) {
+            throw AppError.badRequest(`O produto "${fullItem.title}" não está disponível no momento.`);
+          }
+
+          const promo =
+            typeof fullItem.promotionalPrice === 'number' && fullItem.promotionalPrice > 0
+              ? fullItem.promotionalPrice
+              : 0;
+          const basePrice = typeof fullItem.price === 'number' && fullItem.price >= 0 ? fullItem.price : 0;
+          const unitPrice = Math.round((promo > 0 ? promo : basePrice) * 100) / 100;
+
+          const lineQty = reqItem.quantity;
+          calculatedQuantity += lineQty;
+          calculatedTotal += unitPrice * lineQty;
+
+          resolvedLines.push({
+            itemId: fullItem.id,
+            title: fullItem.title,
+            quantity: lineQty,
+            unitPrice,
+            notes: reqItem.notes?.trim() || undefined,
+          });
+        }
+
+        calculatedTotal = Math.round(calculatedTotal * 100) / 100;
+        authoritativeCartLines = resolvedLines;
+
+        resolvedItemId = resolvedLines.length === 1 ? resolvedLines[0].itemId : 'geral';
+        resolvedItemType = 'produto';
+        resolvedItemPrice = calculatedTotal;
+        resolvedProposalValue = calculatedTotal;
+        resolvedQuantity = calculatedQuantity;
+        resolvedOrderType = effectiveOrderType;
+
+        const summaryTitle =
+          resolvedLines.length === 1
+            ? `${resolvedLines[0].quantity}x ${resolvedLines[0].title}`
+            : `Pedido (${resolvedLines.length} itens / ${calculatedQuantity} un.): ${resolvedLines
+                .map((l) => `${l.quantity}x ${l.title}`)
+                .join(', ')}`;
+        resolvedItemTitle = summaryTitle.slice(0, 200);
+
+        const paymentLabel = formatPaymentMethodLabel(rawLead.paymentMethod);
+        const changeSuffix =
+          rawLead.paymentMethod === 'dinheiro_entrega' && rawLead.changeFor
+            ? ` | Troco para: ${rawLead.changeFor}`
+            : '';
+        resolvedTradeDetails = `[Modalidade: ${
+          effectiveOrderType === 'retirada' ? 'Retirada no Balcão' : 'Entrega em Domicílio'
+        } | Itens: ${calculatedQuantity} un. | Pagamento: ${paymentLabel}${changeSuffix}]`.slice(0, 2000);
+
+        resolvedClientMessage = formatCartOrderCrmMessage({
+          items: resolvedLines.map((l) => ({
+            title: l.title || 'Produto',
+            quantity: l.quantity,
+            unitPrice: l.unitPrice,
+            notes: l.notes,
+          })),
+          totalAmount: calculatedTotal,
+          clientName: rawLead.clientName.trim(),
+          clientPhone: rawLead.clientPhone.trim(),
+          clientEmail: rawLead.clientEmail ? rawLead.clientEmail.trim().toLowerCase() : '',
+          orderType: effectiveOrderType,
+          deliveryAddress: resolvedDeliveryAddress,
+          paymentMethod: rawLead.paymentMethod || 'outro',
+          changeFor: rawLead.changeFor ?? undefined,
+          customerNotes: rawLead.clientMessage,
+        });
+      } else if (rawLead.itemId && rawLead.itemId.trim() !== 'geral') {
+        // 2b. Fluxo clássico de item único: validar se o item pertence a esta loja
         const cleanItemId = rawLead.itemId.trim();
         let itemStoreId: string | undefined;
 
@@ -100,11 +225,20 @@ router.post(
         ...rawLead,
         id: leadId,
         storeId: cleanStoreId,
+        itemId: resolvedItemId,
+        itemTitle: resolvedItemTitle,
+        itemType: resolvedItemType,
+        itemPrice: resolvedItemPrice,
+        proposalValue: resolvedProposalValue,
+        quantity: resolvedQuantity,
+        orderType: resolvedOrderType,
+        deliveryAddress: resolvedDeliveryAddress,
+        tradeDetails: resolvedTradeDetails,
+        cartItems: authoritativeCartLines,
         clientName: rawLead.clientName.trim(),
         clientPhone: rawLead.clientPhone.trim(),
         clientEmail: rawLead.clientEmail ? rawLead.clientEmail.trim().toLowerCase() : '',
-        itemTitle: rawLead.itemTitle ? rawLead.itemTitle.trim().slice(0, 200) : 'Interesse no Anúncio',
-        clientMessage: rawLead.clientMessage ? rawLead.clientMessage.trim().slice(0, 2000) : '',
+        clientMessage: resolvedClientMessage,
         status: 'novo',
         createdAt: nowIso,
         updatedAt: nowIso,

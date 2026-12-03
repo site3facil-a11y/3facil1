@@ -27,7 +27,9 @@ import {
   ShoppingBag,
   Smartphone,
   ZoomIn,
-  ImageOff
+  ImageOff,
+  Plus,
+  Minus
 } from 'lucide-react';
 import { StoreItem, StoreProfile } from '../../types/store';
 import { formatCurrency, formatNumber, generateWhatsAppLink, normalizeImageUrl } from '../../utils/formatters';
@@ -43,6 +45,9 @@ interface ItemDetailModalProps {
   onClose: () => void;
   onOpenProposal: (item: StoreItem) => void;
   onOpenWhatsAppLead?: (item: StoreItem) => void;
+  cartQuantity?: number;
+  onAddToCart?: (item: StoreItem, quantity: number) => void;
+  onOpenCart?: () => void;
 }
 
 export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
@@ -52,6 +57,9 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   onClose,
   onOpenProposal,
   onOpenWhatsAppLead,
+  cartQuantity = 0,
+  onAddToCart,
+  onOpenCart,
 }) => {
   const { theme } = useStoreContext();
   const isDark = theme === 'dark';
@@ -61,10 +69,14 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   const [isZoomOpen, setIsZoomOpen] = useState(false);
   const [isStoryModalOpen, setIsStoryModalOpen] = useState(false);
   const [failedImagesMap, setFailedImagesMap] = useState<Record<string, boolean>>({});
+  const [detailQty, setDetailQty] = useState(1);
+  const [addedFeedback, setAddedFeedback] = useState(false);
 
   useEffect(() => {
     setFailedImagesMap({});
     setActiveImageIndex(0);
+    setDetailQty(1);
+    setAddedFeedback(false);
   }, [item?.id, isOpen]);
 
   // Swipe touch support for mobile
@@ -536,31 +548,100 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             <strong className={isDark ? 'text-slate-200' : 'text-slate-800'}>{store.name}</strong>
           </div>
 
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
-            {store.enableEmailProposal && (
-              <button
-                onClick={() => {
-                  onClose();
-                  onOpenProposal(item);
-                }}
-                className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 py-3 px-5 rounded-xl text-xs font-semibold border transition ${
-                  isDark 
-                    ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700' 
-                    : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300 shadow-sm'
-                }`}
-              >
-                {(item.itemType === 'produto' || item.itemType === 'servico') ? (
-                  <>
-                    <ShoppingBag className="h-4 w-4 text-emerald-500" />
-                    <span>Comprar</span>
-                  </>
-                ) : (
-                  <>
-                    <Mail className="h-4 w-4 text-blue-500" />
-                    <span>Enviar Proposta Formal</span>
-                  </>
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+            {store.type === 'produto' && item.itemType === 'produto' && onAddToCart ? (
+              <>
+                <div
+                  className={`flex items-center rounded-xl border p-1 ${
+                    isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-300'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setDetailQty((q) => Math.max(1, q - 1))}
+                    aria-label="Diminuir quantidade"
+                    className={`w-8 h-8 flex items-center justify-center rounded-lg transition ${
+                      isDark ? 'hover:bg-slate-700 text-slate-200' : 'hover:bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="w-8 text-center text-xs font-bold tabular-nums">{detailQty}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDetailQty((q) => Math.min(999, q + 1))}
+                    aria-label="Aumentar quantidade"
+                    className={`w-8 h-8 flex items-center justify-center rounded-lg transition ${
+                      isDark ? 'hover:bg-slate-700 text-slate-200' : 'hover:bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={item.status === 'esgotado' || item.inStock === false}
+                  onClick={() => {
+                    onAddToCart(item, detailQty);
+                    setAddedFeedback(true);
+                    setTimeout(() => setAddedFeedback(false), 1800);
+                  }}
+                  className="flex-1 sm:flex-none flex items-center justify-center space-x-2 py-3 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold shadow-md transition active:scale-95 whitespace-nowrap"
+                >
+                  {addedFeedback ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
+                  <span>
+                    {item.status === 'esgotado' || item.inStock === false
+                      ? 'Esgotado'
+                      : addedFeedback
+                      ? 'Adicionado!'
+                      : 'Adicionar ao Carrinho'}
+                  </span>
+                </button>
+
+                {cartQuantity > 0 && onOpenCart && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenCart();
+                    }}
+                    className={`py-3 px-4 rounded-xl text-xs font-semibold border transition whitespace-nowrap ${
+                      isDark
+                        ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700'
+                        : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300'
+                    }`}
+                  >
+                    Ver Carrinho ({cartQuantity})
+                  </button>
                 )}
-              </button>
+              </>
+            ) : (
+              store.enableEmailProposal && (
+                <button
+                  onClick={() => {
+                    onClose();
+                    onOpenProposal(item);
+                  }}
+                  className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 py-3 px-5 rounded-xl text-xs font-semibold border transition ${
+                    isDark 
+                      ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700' 
+                      : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300 shadow-sm'
+                  }`}
+                >
+                  {(item.itemType === 'produto' || item.itemType === 'servico') ? (
+                    <>
+                      <ShoppingBag className="h-4 w-4 text-emerald-500" />
+                      <span>Comprar</span>
+                    </>
+                  ) : (
+                    <>
+                      <Mail className="h-4 w-4 text-blue-500" />
+                      <span>Enviar Proposta Formal</span>
+                    </>
+                  )}
+                </button>
+              )
             )}
 
             {store.enableWhatsApp && store.whatsapp && (
@@ -568,10 +649,16 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenWhatsAppLead(item)}
-                  className="flex-1 sm:flex-none flex items-center justify-center space-x-2 py-3 px-6 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-md hover:shadow-emerald-600/30 transition active:scale-95"
+                  className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 py-3 px-5 rounded-xl text-xs font-bold transition active:scale-95 whitespace-nowrap ${
+                    store.type === 'produto' && item.itemType === 'produto' && onAddToCart
+                      ? isDark
+                        ? 'bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700'
+                        : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200'
+                      : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md hover:shadow-emerald-600/30'
+                  }`}
                 >
                   <MessageCircle className="h-4 w-4" />
-                  <span>Chamar no WhatsApp</span>
+                  <span>{store.type === 'produto' && item.itemType === 'produto' ? 'Dúvida no WhatsApp' : 'Chamar no WhatsApp'}</span>
                 </button>
               ) : (
                 <a

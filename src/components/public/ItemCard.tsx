@@ -19,7 +19,10 @@ import {
   Shield,
   ShoppingBag,
   Eye,
-  Building2
+  Building2,
+  Plus,
+  Minus,
+  Check
 } from 'lucide-react';
 import { StoreItem, StoreProfile } from '../../types/store';
 import { formatCurrency, formatNumber, generateWhatsAppLink, normalizeImageUrl } from '../../utils/formatters';
@@ -32,6 +35,10 @@ interface ItemCardProps {
   onClickDetails: (item: StoreItem) => void;
   onOpenProposal: (item: StoreItem) => void;
   onOpenWhatsAppLead?: (item: StoreItem) => void;
+  cartQuantity?: number;
+  isRecentlyAdded?: boolean;
+  onAddToCart?: (item: StoreItem) => void;
+  onUpdateCartQuantity?: (itemId: string, quantity: number) => void;
 }
 
 export const ItemCard: React.FC<ItemCardProps> = ({
@@ -40,10 +47,23 @@ export const ItemCard: React.FC<ItemCardProps> = ({
   onClickDetails,
   onOpenProposal,
   onOpenWhatsAppLead,
+  cartQuantity = 0,
+  isRecentlyAdded = false,
+  onAddToCart,
+  onUpdateCartQuantity,
 }) => {
   const { theme } = useStoreContext();
   const isDark = theme === 'dark';
   const [imgError, setImgError] = useState(false);
+
+  const isCartProduct =
+    store.type === 'produto' &&
+    item.itemType === 'produto' &&
+    Boolean(onAddToCart);
+
+  const isProductOutOfStock =
+    item.itemType === 'produto' &&
+    (item.status === 'esgotado' || item.inStock === false);
 
   const rawImage = item.images && item.images.length > 0 && item.images[0]?.trim()
     ? item.images[0].trim()
@@ -306,36 +326,102 @@ export const ItemCard: React.FC<ItemCardProps> = ({
 
           {/* Botões de Ação Direta */}
           <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={() => onClickDetails(item)}
-              className={`py-2 px-2.5 rounded-xl text-xs font-semibold transition text-center border flex items-center justify-center gap-1.5 ${
-                isDark 
-                  ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border-slate-700' 
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200'
-              }`}
-            >
-              {item.itemType === 'imovel' ? (
-                <>
-                  <Eye className="h-3.5 w-3.5 text-blue-500" />
-                  <span>Ver Imóvel</span>
-                </>
-              ) : item.itemType === 'veiculo' ? (
-                <>
-                  <Eye className="h-3.5 w-3.5 text-blue-500" />
-                  <span>Ver Veículo</span>
-                </>
-              ) : item.itemType === 'servico' ? (
-                <>
-                  <Eye className="h-3.5 w-3.5 text-purple-500" />
-                  <span>Ver Serviço</span>
-                </>
+            {isCartProduct ? (
+              isProductOutOfStock ? (
+                <button
+                  type="button"
+                  disabled
+                  className={`py-2 px-2.5 rounded-xl text-xs font-semibold border text-center opacity-60 cursor-not-allowed ${
+                    isDark
+                      ? 'bg-slate-800 text-slate-400 border-slate-700'
+                      : 'bg-slate-100 text-slate-500 border-slate-200'
+                  }`}
+                >
+                  Esgotado
+                </button>
+              ) : cartQuantity > 0 && onUpdateCartQuantity ? (
+                <div
+                  className={`flex items-center justify-between rounded-xl border px-1 py-0.5 ${
+                    isDark
+                      ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300'
+                      : 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onUpdateCartQuantity(item.id, cartQuantity - 1)}
+                    aria-label={`Diminuir ${item.title} no carrinho`}
+                    className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-emerald-500/20 transition"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="text-xs font-bold tabular-nums px-1">{cartQuantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateCartQuantity(item.id, cartQuantity + 1)}
+                    aria-label={`Aumentar ${item.title} no carrinho`}
+                    className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-emerald-500/20 transition"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               ) : (
-                <>
-                  <ShoppingBag className="h-3.5 w-3.5 text-emerald-500" />
-                  <span>Comprar</span>
-                </>
-              )}
-            </button>
+                <button
+                  type="button"
+                  onClick={() => onAddToCart && onAddToCart(item)}
+                  className={`py-2 px-2.5 rounded-xl text-xs font-semibold transition text-center border flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                    isRecentlyAdded
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : isDark
+                      ? 'bg-slate-800 hover:bg-emerald-600 text-slate-100 hover:text-white border-slate-700 hover:border-emerald-500'
+                      : 'bg-slate-900 hover:bg-emerald-600 text-white border-slate-900 hover:border-emerald-600'
+                  }`}
+                >
+                  {isRecentlyAdded ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      <span>Adicionado</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingBag className="h-3.5 w-3.5" />
+                      <span>Adicionar</span>
+                    </>
+                  )}
+                </button>
+              )
+            ) : (
+              <button
+                onClick={() => onClickDetails(item)}
+                className={`py-2 px-2.5 rounded-xl text-xs font-semibold transition text-center border flex items-center justify-center gap-1.5 ${
+                  isDark 
+                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border-slate-700' 
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200'
+                }`}
+              >
+                {item.itemType === 'imovel' ? (
+                  <>
+                    <Eye className="h-3.5 w-3.5 text-blue-500" />
+                    <span>Ver Imóvel</span>
+                  </>
+                ) : item.itemType === 'veiculo' ? (
+                  <>
+                    <Eye className="h-3.5 w-3.5 text-blue-500" />
+                    <span>Ver Veículo</span>
+                  </>
+                ) : item.itemType === 'servico' ? (
+                  <>
+                    <Eye className="h-3.5 w-3.5 text-purple-500" />
+                    <span>Ver Serviço</span>
+                  </>
+                ) : (
+                  <>
+                    <ShoppingBag className="h-3.5 w-3.5 text-emerald-500" />
+                    <span>Comprar</span>
+                  </>
+                )}
+              </button>
+            )}
 
             {store.whatsapp ? (
               onOpenWhatsAppLead ? (
@@ -360,10 +446,15 @@ export const ItemCard: React.FC<ItemCardProps> = ({
               )
             ) : (
               <button
-                onClick={() => onOpenProposal(item)}
+                onClick={() => (isCartProduct ? onClickDetails(item) : onOpenProposal(item))}
                 className="flex items-center justify-center space-x-1 py-2 px-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm transition active:scale-95"
               >
-                {(item.itemType === 'produto' || item.itemType === 'servico') ? (
+                {isCartProduct ? (
+                  <>
+                    <Eye className="h-3.5 w-3.5" />
+                    <span>Detalhes</span>
+                  </>
+                ) : (item.itemType === 'produto' || item.itemType === 'servico') ? (
                   <>
                     <ShoppingBag className="h-3.5 w-3.5" />
                     <span>Comprar</span>

@@ -37,10 +37,12 @@ import {
   Lock,
   FileText
 } from 'lucide-react';
-import { generateGeneralWhatsAppLink, generateWhatsAppLeadLink } from '../../utils/formatters';
+import { generateGeneralWhatsAppLink, generateWhatsAppLeadLink, formatCurrency } from '../../utils/formatters';
 import { WhatsAppLeadModal } from './WhatsAppLeadModal';
 import { StoreQRCodeModal } from '../modals/StoreQRCodeModal';
 import { TermsAndPrivacyModal } from '../modals/TermsAndPrivacyModal';
+import { CartDrawer } from './CartDrawer';
+import { useStoreCart } from '../../hooks/useStoreCart';
 
 interface PublicStoreViewProps {
   onOpenAdmin: () => void;
@@ -49,7 +51,7 @@ interface PublicStoreViewProps {
 export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   onOpenAdmin,
 }) => {
-  const { activeStore, currentStoreItems, theme, submitProposal } = useStoreContext();
+  const { activeStore, currentStoreItems, theme, submitProposal, submitCartOrder } = useStoreContext();
   const isDark = theme === 'dark';
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -60,6 +62,10 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   const [isQRCodeOpen, setIsQRCodeOpen] = useState(false);
   const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState<'terms' | 'privacy'>('terms');
+  const [isCartOpen, setIsCartOpen] = useState(false);
+
+  const cart = useStoreCart(activeStore?.id, activeStore?.type, currentStoreItems);
+  const isProductStore = activeStore?.type === 'produto';
 
   const handleOpenItemDetails = (item: StoreItem) => {
     setSelectedItemForDetails(item);
@@ -248,6 +254,8 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
         totalItemsCount={currentStoreItems.length}
         onOpenWhatsAppLead={() => handleOpenWhatsAppModal(null)}
         onOpenQRCode={() => setIsQRCodeOpen(true)}
+        cartItemsCount={isProductStore ? cart.totalItemsCount : 0}
+        onOpenCart={isProductStore ? () => setIsCartOpen(true) : undefined}
       />
 
       {/* 2. Filtros Dinâmicos */}
@@ -308,6 +316,10 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                 onClickDetails={handleOpenItemDetails}
                 onOpenProposal={(it) => setSelectedItemForProposal(it)}
                 onOpenWhatsAppLead={(it) => handleOpenWhatsAppModal(it)}
+                cartQuantity={isProductStore ? cart.getItemQuantity(item.id) : 0}
+                isRecentlyAdded={isProductStore && cart.lastAddedItemId === item.id}
+                onAddToCart={isProductStore ? (it) => cart.addToCart(it, 1) : undefined}
+                onUpdateCartQuantity={isProductStore ? cart.updateQuantity : undefined}
               />
             ))}
           </div>
@@ -407,12 +419,39 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
         </div>
       </div>
 
+      {/* Barra Flutuante de Carrinho (exclusiva para Lojas de Produtos quando houver itens) */}
+      {isProductStore && cart.totalItemsCount > 0 && (
+        <div className="fixed bottom-4 left-4 right-20 sm:left-auto sm:right-44 z-40">
+          <button
+            type="button"
+            onClick={() => setIsCartOpen(true)}
+            className="w-full sm:w-auto h-12 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white shadow-2xl border border-slate-700/80 dark:border-emerald-400/40 flex items-center justify-between gap-4 transition active:scale-[0.98]"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="relative">
+                <ShoppingBag className="h-4 w-4 text-emerald-400 dark:text-white" />
+              </div>
+              <span className="text-xs font-bold whitespace-nowrap tabular-nums">
+                {cart.totalItemsCount} {cart.totalItemsCount === 1 ? 'item' : 'itens'}
+              </span>
+              <span className="text-slate-400 dark:text-emerald-100">•</span>
+              <span className="text-xs sm:text-sm font-bold tabular-nums text-emerald-400 dark:text-white">
+                {formatCurrency(cart.subtotal)}
+              </span>
+            </div>
+            <span className="text-xs font-bold bg-emerald-600 dark:bg-slate-950/30 px-2.5 py-1 rounded-lg whitespace-nowrap">
+              Ver Carrinho
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Floating WhatsApp Button */}
       {activeStore.whatsapp && (
         <button
           type="button"
           onClick={() => handleOpenWhatsAppModal(null)}
-          className="fixed bottom-5 right-5 z-40 flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-3 rounded-full shadow-2xl hover:scale-105 transition-all duration-300 font-semibold text-xs border border-emerald-400/30 group"
+          className="fixed bottom-4 right-4 z-40 h-12 flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 rounded-full shadow-2xl hover:scale-105 transition-all duration-300 font-semibold text-xs border border-emerald-400/30 group"
         >
           <MessageCircle className="h-5 w-5 fill-white" />
           <span className="hidden sm:inline">WhatsApp Loja</span>
@@ -433,6 +472,13 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           handleCloseItemDetails();
           handleOpenWhatsAppModal(item);
         }}
+        cartQuantity={
+          isProductStore && selectedItemForDetails
+            ? cart.getItemQuantity(selectedItemForDetails.id)
+            : 0
+        }
+        onAddToCart={isProductStore ? (it, qty) => cart.addToCart(it, qty) : undefined}
+        onOpenCart={isProductStore ? () => setIsCartOpen(true) : undefined}
       />
 
       <EmailProposalModal
@@ -441,6 +487,23 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
         isOpen={!!selectedItemForProposal}
         onClose={() => setSelectedItemForProposal(null)}
       />
+
+      {isProductStore && (
+        <CartDrawer
+          isOpen={isCartOpen}
+          onClose={() => setIsCartOpen(false)}
+          store={activeStore}
+          isDark={isDark}
+          items={cart.items}
+          totalItemsCount={cart.totalItemsCount}
+          subtotal={cart.subtotal}
+          onUpdateQuantity={cart.updateQuantity}
+          onUpdateItemNotes={cart.updateItemNotes}
+          onRemoveItem={cart.removeFromCart}
+          onClearCart={cart.clearCart}
+          onSubmitOrder={submitCartOrder}
+        />
+      )}
 
       <WhatsAppLeadModal
         isOpen={isWhatsAppLeadOpen}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ProposalLead, StoreProfile } from '../../types/store';
-import { formatCurrency } from '../../utils/formatters';
+import { formatCurrency, formatPaymentMethodLabel } from '../../utils/formatters';
 import { 
   MessageCircle, 
   Trash2, 
@@ -489,13 +489,24 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                             isDark ? 'bg-slate-900/70 border-slate-800' : 'bg-slate-50 border-slate-200'
                           }`}>
                             <div className="flex items-start justify-between gap-2">
-                              <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                              <span className={`font-semibold text-slate-800 dark:text-slate-200 ${
+                                lead.itemType === 'produto' ? 'line-clamp-3 leading-snug' : 'truncate'
+                              }`}>
                                 {lead.itemTitle}
                               </span>
                             </div>
-                            <div className="mt-1 flex items-center justify-between">
-                              <span className="text-[10px] text-slate-400 uppercase font-medium">Valor:</span>
-                              <strong className="text-xs font-bold text-slate-900 dark:text-emerald-400">
+                            {lead.itemType === 'produto' && lead.clientMessage && (
+                              <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 whitespace-pre-line line-clamp-4 leading-relaxed">
+                                {lead.clientMessage}
+                              </p>
+                            )}
+                            <div className="mt-1.5 flex items-center justify-between">
+                              <span className="text-[10px] text-slate-400 uppercase font-medium">
+                                {lead.paymentMethod && lead.paymentMethod !== 'outro'
+                                  ? formatPaymentMethodLabel(lead.paymentMethod)
+                                  : 'Valor:'}
+                              </span>
+                              <strong className="text-xs font-bold tabular-nums text-slate-900 dark:text-emerald-400">
                                 {lead.proposalValue ? formatCurrency(lead.proposalValue) : formatCurrency(lead.itemPrice)}
                               </strong>
                             </div>
@@ -510,9 +521,13 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                           )}
 
                           {lead.orderType && (
-                            <div className="flex items-center gap-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 p-1.5 rounded-lg border border-emerald-500/20">
-                              <MapPin className="h-3 w-3" />
-                              <span>{lead.orderType === 'entrega' ? 'Entrega em domicílio' : 'Retirada no Balcão'}</span>
+                            <div className="flex items-start gap-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 p-1.5 rounded-lg border border-emerald-500/20">
+                              <MapPin className="h-3 w-3 shrink-0 mt-0.5" />
+                              <span className="line-clamp-2">
+                                {lead.orderType === 'entrega'
+                                  ? `Entrega${lead.deliveryAddress ? `: ${lead.deliveryAddress}` : ' em domicílio'}`
+                                  : 'Retirada no Balcão'}
+                              </span>
                             </div>
                           )}
 

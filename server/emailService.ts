@@ -1182,13 +1182,21 @@ export async function sendNewLeadEmail(
     return { success: false, message: 'A loja não tem e-mail cadastrado para receber notificações.' };
   }
 
+  const escapeHtml = (str?: string | null): string =>
+    String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
   const siteUrl = (appUrl || getTrustedAppUrl()).replace(/\/+$/, '');
   const adminUrl = `${siteUrl}/?admin=true&store=${store.id}`;
 
   const itemTypeLabels: Record<string, string> = {
     veiculo: 'Veículo',
     imovel: 'Imóvel',
-    produto: 'Produto',
+    produto: 'Produto / Pedido',
     servico: 'Serviço',
   };
   const tipoLabel = itemTypeLabels[lead.itemType] || 'Item';
@@ -1198,19 +1206,29 @@ export async function sendNewLeadEmail(
     ? `https://wa.me/55${cleanClientPhone}?text=${encodeURIComponent(`Olá ${lead.clientName}, vi seu interesse no anúncio "${lead.itemTitle}" na ${store.name}. Como posso ajudar?`)}`
     : '';
 
+  const safeStoreName = escapeHtml(store.name);
+  const safeItemTitle = escapeHtml(lead.itemTitle);
+  const safeClientName = escapeHtml(lead.clientName);
+  const safeClientPhone = escapeHtml(lead.clientPhone || 'Não informado');
+  const safeClientEmail = escapeHtml(lead.clientEmail || 'Não informado');
+  const safeTradeDetails = escapeHtml(lead.tradeDetails);
+  const safeDeliveryAddress = escapeHtml(lead.deliveryAddress);
+  const safeClientMessageHtml = escapeHtml(lead.clientMessage).replace(/\n/g, '<br />');
+
   const htmlContent = `
     <div style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #0b1120; color: #e2e8f0; padding: 24px; border-radius: 16px; max-width: 560px; margin: 0 auto; border: 1px solid #334155;">
-      <h2 style="color: #34d399; margin-top: 0; font-size: 22px;">💬 Novo Lead Recebido!</h2>
-      <p style="font-size: 14px; line-height: 1.5;">Um novo cliente demonstrou interesse em um anúncio da sua vitrine na <strong>${store.name}</strong>:</p>
+      <h2 style="color: #34d399; margin-top: 0; font-size: 22px;">💬 Novo Lead / Pedido Recebido!</h2>
+      <p style="font-size: 14px; line-height: 1.5;">Um novo cliente enviou uma solicitação na vitrine de <strong>${safeStoreName}</strong>:</p>
 
       <div style="background-color: #0f172a; border-radius: 12px; padding: 18px 20px; margin: 20px 0; border: 1px solid #334155;">
-        <p style="margin: 6px 0;"><strong style="color: #94a3b8;">${tipoLabel}:</strong> <span style="color: #f8fafc; font-weight: 600;">${lead.itemTitle}</span></p>
-        <p style="margin: 6px 0;"><strong style="color: #94a3b8;">Cliente:</strong> <span style="color: #f8fafc;">${lead.clientName}</span></p>
-        <p style="margin: 6px 0;"><strong style="color: #94a3b8;">WhatsApp / Tel:</strong> <a href="tel:${lead.clientPhone}" style="color: #60a5fa; text-decoration: none;">${lead.clientPhone || 'Não informado'}</a></p>
-        <p style="margin: 6px 0;"><strong style="color: #94a3b8;">E-mail:</strong> ${lead.clientEmail || 'Não informado'}</p>
-        ${lead.proposalValue ? `<p style="margin: 6px 0;"><strong style="color: #94a3b8;">Valor Proposta:</strong> <span style="color: #34d399; font-weight: bold;">R$ ${Number(lead.proposalValue).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span></p>` : ''}
-        ${lead.tradeDetails ? `<p style="margin: 6px 0;"><strong style="color: #94a3b8;">Detalhes:</strong> <span style="color: #cbd5e1;">${lead.tradeDetails}</span></p>` : ''}
-        ${lead.clientMessage ? `<p style="margin: 6px 0;"><strong style="color: #94a3b8;">Mensagem:</strong> <span style="color: #e2e8f0;">${lead.clientMessage}</span></p>` : ''}
+        <p style="margin: 6px 0;"><strong style="color: #94a3b8;">${tipoLabel}:</strong> <span style="color: #f8fafc; font-weight: 600;">${safeItemTitle}</span></p>
+        <p style="margin: 6px 0;"><strong style="color: #94a3b8;">Cliente:</strong> <span style="color: #f8fafc;">${safeClientName}</span></p>
+        <p style="margin: 6px 0;"><strong style="color: #94a3b8;">WhatsApp / Tel:</strong> <a href="tel:${cleanClientPhone}" style="color: #60a5fa; text-decoration: none;">${safeClientPhone}</a></p>
+        <p style="margin: 6px 0;"><strong style="color: #94a3b8;">E-mail:</strong> ${safeClientEmail}</p>
+        ${lead.proposalValue ? `<p style="margin: 6px 0;"><strong style="color: #94a3b8;">Valor Total:</strong> <span style="color: #34d399; font-weight: bold;">R$ ${Number(lead.proposalValue).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span></p>` : ''}
+        ${safeDeliveryAddress ? `<p style="margin: 6px 0;"><strong style="color: #94a3b8;">Endereço de Entrega:</strong> <span style="color: #e2e8f0;">${safeDeliveryAddress}</span></p>` : ''}
+        ${safeTradeDetails ? `<p style="margin: 6px 0;"><strong style="color: #94a3b8;">Detalhes:</strong> <span style="color: #cbd5e1;">${safeTradeDetails}</span></p>` : ''}
+        ${safeClientMessageHtml ? `<div style="margin: 10px 0 6px 0;"><strong style="color: #94a3b8; display: block; margin-bottom: 4px;">Resumo / Mensagem:</strong><div style="color: #e2e8f0; background-color: #1e293b; padding: 10px 12px; border-radius: 8px; line-height: 1.5;">${safeClientMessageHtml}</div></div>` : ''}
       </div>
 
       <div style="margin: 24px 0; text-align: center;">
@@ -1232,7 +1250,7 @@ export async function sendNewLeadEmail(
     to: recipientEmail,
     replyTo: lead.clientEmail || undefined,
     subject: `💬 Novo lead na sua loja "${store.name}": ${lead.itemTitle}`,
-    text: `Novo lead recebido!\n\n${tipoLabel}: ${lead.itemTitle}\nCliente: ${lead.clientName}\nTelefone: ${lead.clientPhone || 'Não informado'}\nE-mail: ${lead.clientEmail || 'Não informado'}\n${lead.clientMessage ? `Mensagem: ${lead.clientMessage}\n` : ''}\nAcesse seu painel: ${adminUrl}`,
+    text: `Novo lead recebido!\n\n${tipoLabel}: ${lead.itemTitle}\nCliente: ${lead.clientName}\nTelefone: ${lead.clientPhone || 'Não informado'}\nE-mail: ${lead.clientEmail || 'Não informado'}\n${lead.clientMessage ? `Mensagem:\n${lead.clientMessage}\n` : ''}\nAcesse seu painel: ${adminUrl}`,
     html: htmlContent,
   }, 'new_lead');
 }

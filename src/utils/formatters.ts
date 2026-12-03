@@ -439,3 +439,124 @@ export const generateGeneralWhatsAppLink = (
   const message = `Olá, *${store.name}*!\n\nAcesse sua vitrine virtual e gostaria de tirar algumas dúvidas sobre seus produtos/serviços/locações. Poderia me atender?`;
   return `https://wa.me/${finalPhone}?text=${encodeURIComponent(message)}`;
 };
+
+export interface CartOrderWhatsAppData {
+  orderId?: string;
+  items: Array<{
+    title: string;
+    quantity: number;
+    unitPrice: number;
+    notes?: string;
+  }>;
+  totalAmount: number;
+  clientName: string;
+  clientPhone: string;
+  clientEmail?: string;
+  orderType: 'entrega' | 'retirada';
+  deliveryAddress?: string;
+  paymentMethod: ProposalLead['paymentMethod'];
+  changeFor?: string | number;
+  customerNotes?: string;
+}
+
+const CART_PAYMENT_LABELS: Record<string, string> = {
+  pix: 'PIX',
+  cartao_entrega: 'Cartão na Entrega / Retirada',
+  dinheiro_entrega: 'Dinheiro na Entrega / Retirada',
+  cartao_credito: 'Cartão de Crédito Online',
+  a_vista: 'Transferência Bancária / À Vista',
+  outro: 'A Combinar',
+};
+
+export const formatPaymentMethodLabel = (method?: string): string => {
+  if (!method) return 'A Combinar';
+  return CART_PAYMENT_LABELS[method] || method;
+};
+
+export const formatCartOrderCrmMessage = (order: CartOrderWhatsAppData): string => {
+  const itemsLines = order.items.map((it) => {
+    const lineTotal = formatCurrency(it.unitPrice * it.quantity);
+    const notePart = it.notes?.trim() ? ` (Obs: ${it.notes.trim()})` : '';
+    return `- ${it.quantity}x ${it.title} (${formatCurrency(it.unitPrice)}/un.) = ${lineTotal}${notePart}`;
+  });
+
+  const deliveryText =
+    order.orderType === 'retirada'
+      ? 'Retirada na loja'
+      : `Entrega: ${order.deliveryAddress?.trim() || 'A combinar'}`;
+
+  const paymentText = formatPaymentMethodLabel(order.paymentMethod);
+  const changeText =
+    order.paymentMethod === 'dinheiro_entrega' && order.changeFor
+      ? ` (Troco para ${order.changeFor})`
+      : '';
+
+  const parts = [
+    'ITENS DO PEDIDO:',
+    ...itemsLines,
+    `Total: ${formatCurrency(order.totalAmount)}`,
+    `Recebimento: ${deliveryText}`,
+    `Pagamento: ${paymentText}${changeText}`,
+  ];
+
+  if (order.customerNotes?.trim()) {
+    parts.push(`Observações do cliente: ${order.customerNotes.trim()}`);
+  }
+
+  return parts.join('\n').slice(0, 2000);
+};
+
+export const formatCartOrderWhatsAppMessage = (
+  store: StoreProfile,
+  order: CartOrderWhatsAppData
+): string => {
+  const orderRef = order.orderId ? ` #${order.orderId.replace(/^lead-/i, '').slice(0, 6).toUpperCase()}` : '';
+  const itemsText = order.items
+    .map((it) => {
+      const lineSubtotal = formatCurrency(it.unitPrice * it.quantity);
+      const base = `• ${it.quantity}x *${it.title}* — ${lineSubtotal} (${formatCurrency(it.unitPrice)}/un.)`;
+      return it.notes?.trim() ? `${base}\n  _Obs:_ ${it.notes.trim()}` : base;
+    })
+    .join('\n');
+
+  const deliveryLabel =
+    order.orderType === 'retirada'
+      ? '🏬 Retirada no local / balcão'
+      : '🚚 Entrega no endereço';
+
+  const paymentLabel = formatPaymentMethodLabel(order.paymentMethod);
+
+  let msg = `🛒 *NOVO PEDIDO${orderRef} — ${store.name}*\n\n`;
+  msg += `*Cliente:* ${order.clientName.trim()}\n`;
+  msg += `*WhatsApp:* ${order.clientPhone.trim()}\n`;
+  if (order.clientEmail?.trim() && !order.clientEmail.endsWith('@cliente.3facil.com')) {
+    msg += `*E-mail:* ${order.clientEmail.trim()}\n`;
+  }
+  msg += `\n*Itens do Pedido:*\n${itemsText}\n\n`;
+  msg += `*Total do Pedido:* *${formatCurrency(order.totalAmount)}*\n\n`;
+  msg += `*Modalidade:* ${deliveryLabel}\n`;
+  if (order.orderType === 'entrega' && order.deliveryAddress?.trim()) {
+    msg += `*Endereço:* ${order.deliveryAddress.trim()}\n`;
+  }
+  msg += `*Forma de Pagamento:* ${paymentLabel}\n`;
+  if (order.paymentMethod === 'dinheiro_entrega' && order.changeFor) {
+    msg += `*Troco para:* ${order.changeFor}\n`;
+  }
+  if (order.customerNotes?.trim()) {
+    msg += `\n*Observações:* ${order.customerNotes.trim()}`;
+  }
+
+  return msg;
+};
+
+export const generateCartWhatsAppLink = (
+  store: StoreProfile,
+  order: CartOrderWhatsAppData
+): string => {
+  const cleanPhone = (store.whatsapp || store.phone || '').replace(/\D/g, '');
+  if (cleanPhone.length < 10) return '';
+  const finalPhone = cleanPhone.startsWith('55') && cleanPhone.length >= 12 ? cleanPhone : `55${cleanPhone}`;
+  const message = formatCartOrderWhatsAppMessage(store, order);
+  return `https://wa.me/${finalPhone}?text=${encodeURIComponent(message)}`;
+};
+

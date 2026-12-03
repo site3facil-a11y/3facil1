@@ -253,6 +253,12 @@ export const createItemSchema = z.object({
 // 4. SCHEMAS DE LEADS / PROPOSTAS
 // ==========================================
 
+export const cartOrderItemSchema = z.object({
+  itemId: z.string().trim().min(1, { message: 'itemId é obrigatório.' }).max(100),
+  quantity: z.number().int().positive({ message: 'Quantidade deve ser positiva.' }).max(999),
+  notes: z.string().trim().max(300).optional()
+}).strict();
+
 export const createLeadSchema = z.object({
   id: z.string().trim().max(100).optional(),
   storeId: z.string().trim().min(1, { message: 'Identificação da loja é obrigatória.' }).max(100),
@@ -284,8 +290,9 @@ export const createLeadSchema = z.object({
   tradeDetails: z.string().trim().max(2000).optional(),
   orderType: z.enum(['entrega', 'retirada']).optional(),
   deliveryAddress: z.string().trim().max(300).optional().nullable(),
-  quantity: z.number().int().positive().optional().default(1),
-  changeFor: z.union([z.number().nonnegative().finite(), z.string().trim().max(50)]).optional().nullable()
+  quantity: z.number().int().positive().max(999).optional().default(1),
+  changeFor: z.union([z.number().nonnegative().finite(), z.string().trim().max(50)]).optional().nullable(),
+  cartItems: z.array(cartOrderItemSchema).min(1).max(50).optional()
 }).passthrough();
 
 export const CRM_STATUS_VALUES = [
