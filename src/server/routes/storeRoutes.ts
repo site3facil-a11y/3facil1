@@ -198,6 +198,16 @@ router.put(
         updates.state = normalizeStateUF(updates.state);
       }
 
+      for (const mediaKey of ['logoUrl', 'bannerUrl'] as const) {
+        const val = updates[mediaKey];
+        if (typeof val === 'string' && val.trim()) {
+          const trimmed = val.trim();
+          if (/^(javascript|vbscript):/i.test(trimmed)) {
+            throw AppError.badRequest('URL de imagem inválida.');
+          }
+        }
+      }
+
       const merged: StoreProfile = { ...existing, ...updates };
 
       // 3. PostgreSQL é a fonte da verdade

@@ -354,6 +354,70 @@ export const apiService = {
     }
   },
 
+  async updateStorePartial(
+    storeId: string,
+    updates: Partial<Pick<StoreProfile, 'bannerUrl' | 'logoUrl' | 'name' | 'slogan' | 'description' | 'themeColor'>>
+  ): Promise<{ success: boolean; store?: StoreProfile; error?: string }> {
+    try {
+      const res = await apiFetch(`/api/stores/${encodeURIComponent(storeId)}`, {
+        method: 'PUT',
+        body: JSON.stringify(updates)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        return {
+          success: false,
+          error: data?.error?.message || data?.error || `Erro ao atualizar loja (HTTP ${res.status}).`
+        };
+      }
+      return { success: true, store: data.store };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Erro de conexão ao atualizar a loja.'
+      };
+    }
+  },
+
+  async uploadStoreImage(
+    file: File,
+    storeId: string
+  ): Promise<{ success: boolean; url?: string; thumbnailUrl?: string; error?: string }> {
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+      formData.append('storeId', storeId);
+
+      const res = await apiFetch('/api/uploads', {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.url) {
+        if (res.status === 413) {
+          return { success: false, error: 'A imagem excede o limite máximo permitido de 5MB.' };
+        }
+        if (res.status === 401 || res.status === 403) {
+          return { success: false, error: 'Sessão expirada ou sem permissão para enviar imagens.' };
+        }
+        return {
+          success: false,
+          error: data?.error?.message || data?.error || 'Não foi possível enviar a imagem.'
+        };
+      }
+      return {
+        success: true,
+        url: data.url,
+        thumbnailUrl: data.thumbnailUrl
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Erro de conexão durante o envio da imagem.'
+      };
+    }
+  },
+
   // Deletar Loja
   async deleteStore(storeId: string): Promise<boolean> {
     try {

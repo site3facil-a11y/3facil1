@@ -12,10 +12,12 @@ import {
   Car,
   ShoppingBag,
   Briefcase,
-  QrCode
+  QrCode,
+  Pencil
 } from 'lucide-react';
 import { useStoreContext } from '../../context/StoreContext';
 import { sanitizeImageUrl } from '../../utils/formatters';
+import { StoreImageEditModal, BrandingEditTarget } from './StoreImageEditModal';
 
 interface StoreHeroProps {
   searchTerm: string;
@@ -64,31 +66,39 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
   cartItemsCount = 0,
   onOpenCart,
 }) => {
-  const { activeStore, theme } = useStoreContext();
+  const { activeStore, theme, currentUser, updateStoreBranding } = useStoreContext();
   const isDark = theme === 'dark';
 
-  if (!activeStore) return null;
+  const defaultBanner = getDefaultBanner(activeStore?.type);
+  const defaultLogo = getDefaultLogo(activeStore?.type);
 
-  const defaultBanner = getDefaultBanner(activeStore.type);
-  const defaultLogo = getDefaultLogo(activeStore.type);
-
+  const [editingTarget, setEditingTarget] = useState<BrandingEditTarget | null>(null);
   const [currentLogoSrc, setCurrentLogoSrc] = useState<string>(() => {
-    return activeStore.logoUrl ? sanitizeImageUrl(activeStore.logoUrl, activeStore.type) : defaultLogo;
+    return activeStore?.logoUrl ? sanitizeImageUrl(activeStore.logoUrl, activeStore.type) : defaultLogo;
   });
   const [currentBannerSrc, setCurrentBannerSrc] = useState<string>(() => {
-    return activeStore.bannerUrl ? sanitizeImageUrl(activeStore.bannerUrl, activeStore.type) : defaultBanner;
+    return activeStore?.bannerUrl ? sanitizeImageUrl(activeStore.bannerUrl, activeStore.type) : defaultBanner;
   });
   const [bannerFailed, setBannerFailed] = useState(false);
   const [logoAllFailed, setLogoAllFailed] = useState(false);
 
   useEffect(() => {
+    if (!activeStore) return;
     const rawLogo = activeStore.logoUrl ? sanitizeImageUrl(activeStore.logoUrl, activeStore.type) : defaultLogo;
     const rawBanner = activeStore.bannerUrl ? sanitizeImageUrl(activeStore.bannerUrl, activeStore.type) : defaultBanner;
     setCurrentLogoSrc(rawLogo || defaultLogo);
     setCurrentBannerSrc(rawBanner || defaultBanner);
     setBannerFailed(false);
     setLogoAllFailed(false);
-  }, [activeStore.id, activeStore.logoUrl, activeStore.bannerUrl, activeStore.type, defaultLogo, defaultBanner]);
+  }, [activeStore?.id, activeStore?.logoUrl, activeStore?.bannerUrl, activeStore?.type, defaultLogo, defaultBanner]);
+
+  if (!activeStore) return null;
+
+  const canEditBranding = Boolean(
+    currentUser &&
+      (currentUser.role === 'superadmin' ||
+        (currentUser.role === 'lojista' && currentUser.storeId === activeStore.id))
+  );
 
   const cleanPhone = activeStore.whatsapp ? activeStore.whatsapp.replace(/\D/g, '') : '';
   const waUrl = cleanPhone ? `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(`Olá, estou no catálogo da ${activeStore.name} e gostaria de atendimento.`)}` : '#';
@@ -128,6 +138,20 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
             ? 'bg-gradient-to-t from-slate-900 via-slate-950/60 to-transparent' 
             : 'bg-gradient-to-t from-white via-white/30 to-transparent'
         }`} />
+
+        {canEditBranding && (
+          <button
+            type="button"
+            onClick={() => setEditingTarget('banner')}
+            aria-label="Alterar fundo do banner"
+            title="Alterar fundo do banner"
+            data-testid="edit-banner-pencil"
+            className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-slate-950/75 hover:bg-blue-600 text-white border border-white/20 shadow-lg backdrop-blur-md text-xs font-semibold transition active:scale-95"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Alterar banner</span>
+          </button>
+        )}
       </div>
 
       {/* Conteúdo Principal do Topo da Loja */}
@@ -138,32 +162,49 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
           
           {/* Logo e Informações da Marca */}
           <div className="flex items-end space-x-4">
-            <div className={`w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 p-1 shadow-md overflow-hidden shrink-0 ${
-              isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-white shadow-lg'
-            }`}>
-              {!logoAllFailed && currentLogoSrc ? (
-                <img
-                  src={currentLogoSrc}
-                  alt={activeStore.name}
-                  className="w-full h-full object-cover rounded-xl"
-                  referrerPolicy="no-referrer"
-                  onError={() => {
-                    // Se falhar, tenta o defaultLogo da categoria ou avatar com iniciais
-                    if (currentLogoSrc !== defaultLogo) {
-                      setCurrentLogoSrc(defaultLogo);
-                      return;
-                    }
-                    setLogoAllFailed(true);
-                  }}
-                />
-              ) : (
-                <div 
-                  className="w-full h-full flex flex-col items-center justify-center font-bold text-lg sm:text-xl rounded-xl text-white shadow-inner"
-                  style={{ backgroundColor: storeThemeColor }}
+            <div className="relative shrink-0">
+              <div className={`w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border-2 p-1 shadow-md overflow-hidden ${
+                isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-white shadow-lg'
+              }`}>
+                {!logoAllFailed && currentLogoSrc ? (
+                  <img
+                    src={currentLogoSrc}
+                    alt={activeStore.name}
+                    className="w-full h-full object-cover rounded-xl"
+                    referrerPolicy="no-referrer"
+                    onError={() => {
+                      // Se falhar, tenta o defaultLogo da categoria ou avatar com iniciais
+                      if (currentLogoSrc !== defaultLogo) {
+                        setCurrentLogoSrc(defaultLogo);
+                        return;
+                      }
+                      setLogoAllFailed(true);
+                    }}
+                  />
+                ) : (
+                  <div 
+                    className="w-full h-full flex flex-col items-center justify-center font-bold text-lg sm:text-xl rounded-xl text-white shadow-inner"
+                    style={{ backgroundColor: storeThemeColor }}
+                  >
+                    <span>{activeStore.name.slice(0, 2).toUpperCase()}</span>
+                    <span className="text-[9px] font-normal opacity-80 uppercase tracking-wider">3Fácil</span>
+                  </div>
+                )}
+              </div>
+
+              {canEditBranding && (
+                <button
+                  type="button"
+                  onClick={() => setEditingTarget('logo')}
+                  aria-label="Alterar imagem da logo"
+                  title="Alterar imagem da logo"
+                  data-testid="edit-logo-pencil"
+                  className={`absolute -bottom-1.5 -right-1.5 z-20 w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-500 text-white border-2 shadow-lg flex items-center justify-center transition active:scale-95 ${
+                    isDark ? 'border-slate-900' : 'border-white'
+                  }`}
                 >
-                  <span>{activeStore.name.slice(0, 2).toUpperCase()}</span>
-                  <span className="text-[9px] font-normal opacity-80 uppercase tracking-wider">3Fácil</span>
-                </div>
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
               )}
             </div>
 
@@ -313,6 +354,22 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
 
       </div>
 
+      {canEditBranding && (
+        <StoreImageEditModal
+          isOpen={editingTarget !== null}
+          target={editingTarget}
+          store={activeStore}
+          currentImageUrl={editingTarget === 'banner' ? currentBannerSrc : currentLogoSrc}
+          isDark={isDark}
+          onClose={() => setEditingTarget(null)}
+          onSaveUrl={(nextUrl) =>
+            updateStoreBranding(
+              activeStore.id,
+              editingTarget === 'banner' ? { bannerUrl: nextUrl } : { logoUrl: nextUrl }
+            )
+          }
+        />
+      )}
     </div>
   );
 };

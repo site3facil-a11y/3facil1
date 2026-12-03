@@ -64,6 +64,10 @@ interface StoreContextType {
   }>;
   upsertStoreInState: (store: StoreProfile) => void;
   updateStore: (store: StoreProfile) => void;
+  updateStoreBranding: (
+    storeId: string,
+    branding: { bannerUrl?: string; logoUrl?: string }
+  ) => Promise<{ success: boolean; store?: StoreProfile; error?: string }>;
   deleteStore: (storeId: string) => void;
   updateStoreSubscription: (storeId: string, updatedStore: StoreProfile) => void;
   markPaymentReceived: (storeId: string) => void;
@@ -402,6 +406,33 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     apiService.updateStore(store);
   };
 
+  const updateStoreBranding: StoreContextType['updateStoreBranding'] = async (storeId, branding) => {
+    const res = await apiService.updateStorePartial(storeId, branding);
+    if (!res.success) {
+      return { success: false, error: res.error || 'Não foi possível atualizar a imagem da loja.' };
+    }
+
+    let updatedStore: StoreProfile | undefined = res.store;
+    setStores((prev) => {
+      const next = prev.map((s) => {
+        if (s.id !== storeId) return s;
+        const merged = res.store
+          ? { ...s, ...res.store, ...branding }
+          : { ...s, ...branding };
+        updatedStore = merged;
+        return merged;
+      });
+      try {
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(LOCAL_STORAGE_STORES, JSON.stringify(next));
+        }
+      } catch {}
+      return next;
+    });
+
+    return { success: true, store: updatedStore };
+  };
+
   const deleteStore = (storeId: string) => {
     const remaining = stores.filter((s) => s.id !== storeId);
     setStores(remaining);
@@ -713,6 +744,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         createStore,
         upsertStoreInState,
         updateStore,
+        updateStoreBranding,
         deleteStore,
         updateStoreSubscription,
         markPaymentReceived,
