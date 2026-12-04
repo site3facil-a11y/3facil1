@@ -79,9 +79,7 @@ const MainApp: React.FC = () => {
   };
 
   const viewModeRef = useRef<AppViewMode>(viewMode);
-  useEffect(() => {
-    viewModeRef.current = viewMode;
-  }, [viewMode]);
+  viewModeRef.current = viewMode;
 
   const resolvedInitialUrlRef = useRef(false);
 
@@ -208,6 +206,7 @@ const MainApp: React.FC = () => {
   const handleSelectStoreAndGoToAdmin = (storeId: string) => {
     selectStore(storeId);
     if (currentUser) {
+      resolvedInitialUrlRef.current = true;
       setViewMode('admin');
     } else {
       setIsLoginModalOpen(true);
@@ -225,6 +224,7 @@ const MainApp: React.FC = () => {
 
   const handleGoToMasterAdmin = () => {
     if (currentUser?.role === 'superadmin') {
+      resolvedInitialUrlRef.current = true;
       setViewMode('master');
     } else {
       setIsLoginModalOpen(true);
@@ -239,6 +239,9 @@ const MainApp: React.FC = () => {
     if (mode === 'admin' && !currentUser) {
       setIsLoginModalOpen(true);
       return;
+    }
+    if (mode === 'admin' || mode === 'master') {
+      resolvedInitialUrlRef.current = true;
     }
     setViewMode(mode);
   };

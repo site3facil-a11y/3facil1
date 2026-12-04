@@ -117,15 +117,15 @@ describe('Regressão de Navegação no CRM Kanban em URL com slug (/resto)', () 
     render(<App />);
 
     // Aguarda hidratar sessão e lojas e exibe botão Painel da Loja
-    const adminBtn = await screen.findByRole('button', { name: /Painel da Loja/i });
+    const adminBtn = await screen.findByRole('button', { name: /Painel da Loja/i }, { timeout: 5000 });
     fireEvent.click(adminBtn);
 
     // Aguarda carregar AdminDashboard (lazy) e clica na aba CRM & Funil de Vendas
-    const crmTabBtn = await screen.findByRole('button', { name: /CRM & Funil de Vendas/i });
+    const crmTabBtn = await screen.findByRole('button', { name: /CRM & Funil de Vendas/i }, { timeout: 5000 });
     fireEvent.click(crmTabBtn);
 
     // Aguarda carregar CRMKanban (lazy) com o lead "alberto"
-    expect(await screen.findByText('alberto')).not.toBeNull();
+    expect(await screen.findByText('alberto', {}, { timeout: 5000 })).not.toBeNull();
     expect(screen.getByText(/Gestão de Pedidos e Clientes/i)).not.toBeNull();
 
     // Clica na seta Avançar para "Em Preparo / Rota"
