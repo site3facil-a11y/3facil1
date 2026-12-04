@@ -142,18 +142,13 @@ chmod -R 755 database_storage uploads_imoveis uploads 2>/dev/null || true
 echo -e "${GREEN}✓ Variáveis de ambiente e pastas validadas com sucesso.${NC}"
 
 # ------------------------------------------------------------------------------
-# 4. COMPILAÇÃO DA IMAGEM DOCKER
+# 4. DOWNLOAD DA IMAGEM DOCKER (GHCR)
 # ------------------------------------------------------------------------------
 echo ""
-echo -e "${BLUE}▶ [4/6] Construindo imagem Docker da aplicação...${NC}"
+echo -e "${BLUE}▶ [4/6] Baixando imagem Docker atualizada da aplicação...${NC}"
 
-BUILD_ARGS=""
-if [ "$NO_CACHE" = true ]; then
-  BUILD_ARGS="--no-cache"
-fi
-
-$DOCKER_COMPOSE build $BUILD_ARGS
-echo -e "${GREEN}✓ Imagem Docker compilada com sucesso!${NC}"
+$DOCKER_COMPOSE pull
+echo -e "${GREEN}✓ Imagem Docker atualizada com sucesso!${NC}"
 
 # ------------------------------------------------------------------------------
 # 5. SUBINDO OS CONTAINERS

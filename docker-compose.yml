@@ -1,12 +1,6 @@
 services:
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        GIT_COMMIT: ${GIT_COMMIT:-unknown}
-        GIT_REPO: ${GIT_REPO:-site3facil-a11y/3facil1}
-        BUILD_DATE: ${BUILD_DATE:-unknown}
+    image: ghcr.io/site3facil-a11y/3facil1:latest
     container_name: 3facil_app
     restart: unless-stopped
     ports:

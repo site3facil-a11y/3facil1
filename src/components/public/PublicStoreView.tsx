@@ -1,36 +1,31 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { 
-  StoreHero 
+import React, { useState, useMemo, useEffect, lazy, Suspense } from 'react';
+import {
+  StoreHero
 } from './StoreHero';
-import { 
-  StoreFilters, 
-  FilterState 
+import {
+  StoreFilters,
+  FilterState
 } from './StoreFilters';
-import { 
-  ItemCard 
+import {
+  ItemCard
 } from './ItemCard';
-import { 
-  ItemDetailModal 
-} from './ItemDetailModal';
-import { 
-  EmailProposalModal 
-} from './EmailProposalModal';
-import { 
-  StoreProfile, 
-  StoreItem 
+import {
+  StoreProfile,
+  StoreItem
 } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
-import { 
-  MessageCircle, 
-  PackageSearch, 
-  Sparkles, 
-  PhoneCall, 
-  Mail, 
-  HelpCircle, 
-  Car, 
-  Home, 
-  ShoppingBag, 
-  Briefcase, 
+import { ModalSkeleton } from '../common/SuspenseFallbacks';
+import {
+  MessageCircle,
+  PackageSearch,
+  Sparkles,
+  PhoneCall,
+  Mail,
+  HelpCircle,
+  Car,
+  Home,
+  ShoppingBag,
+  Briefcase,
   KeyRound,
   QrCode,
   ShieldCheck,
@@ -38,11 +33,26 @@ import {
   FileText
 } from 'lucide-react';
 import { generateGeneralWhatsAppLink, generateWhatsAppLeadLink, formatCurrency } from '../../utils/formatters';
-import { WhatsAppLeadModal } from './WhatsAppLeadModal';
-import { StoreQRCodeModal } from '../modals/StoreQRCodeModal';
-import { TermsAndPrivacyModal } from '../modals/TermsAndPrivacyModal';
-import { CartDrawer } from './CartDrawer';
 import { useStoreCart } from '../../hooks/useStoreCart';
+
+const ItemDetailModal = lazy(() =>
+  import('./ItemDetailModal').then((m) => ({ default: m.ItemDetailModal }))
+);
+const EmailProposalModal = lazy(() =>
+  import('./EmailProposalModal').then((m) => ({ default: m.EmailProposalModal }))
+);
+const WhatsAppLeadModal = lazy(() =>
+  import('./WhatsAppLeadModal').then((m) => ({ default: m.WhatsAppLeadModal }))
+);
+const StoreQRCodeModal = lazy(() =>
+  import('../modals/StoreQRCodeModal').then((m) => ({ default: m.StoreQRCodeModal }))
+);
+const TermsAndPrivacyModal = lazy(() =>
+  import('../modals/TermsAndPrivacyModal').then((m) => ({ default: m.TermsAndPrivacyModal }))
+);
+const CartDrawer = lazy(() =>
+  import('./CartDrawer').then((m) => ({ default: m.CartDrawer }))
+);
 
 interface PublicStoreViewProps {
   onOpenAdmin: () => void;
@@ -458,75 +468,97 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
         </button>
       )}
 
-      {/* Modais */}
-      <ItemDetailModal
-        item={selectedItemForDetails}
-        store={activeStore}
-        isOpen={!!selectedItemForDetails}
-        onClose={handleCloseItemDetails}
-        onOpenProposal={(item) => {
-          handleCloseItemDetails();
-          setSelectedItemForProposal(item);
-        }}
-        onOpenWhatsAppLead={(item) => {
-          handleCloseItemDetails();
-          handleOpenWhatsAppModal(item);
-        }}
-        cartQuantity={
-          isProductStore && selectedItemForDetails
-            ? cart.getItemQuantity(selectedItemForDetails.id)
-            : 0
-        }
-        onAddToCart={isProductStore ? (it, qty) => cart.addToCart(it, qty) : undefined}
-        onOpenCart={isProductStore ? () => setIsCartOpen(true) : undefined}
-      />
-
-      <EmailProposalModal
-        item={selectedItemForProposal}
-        store={activeStore}
-        isOpen={!!selectedItemForProposal}
-        onClose={() => setSelectedItemForProposal(null)}
-      />
-
-      {isProductStore && (
-        <CartDrawer
-          isOpen={isCartOpen}
-          onClose={() => setIsCartOpen(false)}
-          store={activeStore}
-          isDark={isDark}
-          items={cart.items}
-          totalItemsCount={cart.totalItemsCount}
-          subtotal={cart.subtotal}
-          onUpdateQuantity={cart.updateQuantity}
-          onUpdateItemNotes={cart.updateItemNotes}
-          onRemoveItem={cart.removeFromCart}
-          onClearCart={cart.clearCart}
-          onSubmitOrder={submitCartOrder}
-        />
+      {/* Modais (carregados sob demanda ao clicar) */}
+      {selectedItemForDetails && (
+        <Suspense fallback={<ModalSkeleton isDark={isDark} label="Carregando detalhes..." />}>
+          <ItemDetailModal
+            item={selectedItemForDetails}
+            store={activeStore}
+            isOpen={!!selectedItemForDetails}
+            onClose={handleCloseItemDetails}
+            onOpenProposal={(item) => {
+              handleCloseItemDetails();
+              setSelectedItemForProposal(item);
+            }}
+            onOpenWhatsAppLead={(item) => {
+              handleCloseItemDetails();
+              handleOpenWhatsAppModal(item);
+            }}
+            cartQuantity={
+              isProductStore && selectedItemForDetails
+                ? cart.getItemQuantity(selectedItemForDetails.id)
+                : 0
+            }
+            onAddToCart={isProductStore ? (it, qty) => cart.addToCart(it, qty) : undefined}
+            onOpenCart={isProductStore ? () => setIsCartOpen(true) : undefined}
+          />
+        </Suspense>
       )}
 
-      <WhatsAppLeadModal
-        isOpen={isWhatsAppLeadOpen}
-        onClose={() => {
-          setIsWhatsAppLeadOpen(false);
-          setWhatsAppLeadItem(null);
-        }}
-        item={whatsAppLeadItem}
-        store={activeStore}
-        onConfirmLead={handleConfirmWhatsAppLead}
-      />
+      {selectedItemForProposal && (
+        <Suspense fallback={<ModalSkeleton isDark={isDark} label="Carregando formulário..." />}>
+          <EmailProposalModal
+            item={selectedItemForProposal}
+            store={activeStore}
+            isOpen={!!selectedItemForProposal}
+            onClose={() => setSelectedItemForProposal(null)}
+          />
+        </Suspense>
+      )}
 
-      <StoreQRCodeModal
-        isOpen={isQRCodeOpen}
-        onClose={() => setIsQRCodeOpen(false)}
-        store={activeStore}
-      />
+      {isProductStore && isCartOpen && (
+        <Suspense fallback={<ModalSkeleton isDark={isDark} label="Abrindo carrinho..." />}>
+          <CartDrawer
+            isOpen={isCartOpen}
+            onClose={() => setIsCartOpen(false)}
+            store={activeStore}
+            isDark={isDark}
+            items={cart.items}
+            totalItemsCount={cart.totalItemsCount}
+            subtotal={cart.subtotal}
+            onUpdateQuantity={cart.updateQuantity}
+            onUpdateItemNotes={cart.updateItemNotes}
+            onRemoveItem={cart.removeFromCart}
+            onClearCart={cart.clearCart}
+            onSubmitOrder={submitCartOrder}
+          />
+        </Suspense>
+      )}
 
-      <TermsAndPrivacyModal
-        isOpen={isLegalModalOpen}
-        onClose={() => setIsLegalModalOpen(false)}
-        defaultTab={legalModalTab}
-      />
+      {isWhatsAppLeadOpen && (
+        <Suspense fallback={<ModalSkeleton isDark={isDark} />}>
+          <WhatsAppLeadModal
+            isOpen={isWhatsAppLeadOpen}
+            onClose={() => {
+              setIsWhatsAppLeadOpen(false);
+              setWhatsAppLeadItem(null);
+            }}
+            item={whatsAppLeadItem}
+            store={activeStore}
+            onConfirmLead={handleConfirmWhatsAppLead}
+          />
+        </Suspense>
+      )}
+
+      {isQRCodeOpen && (
+        <Suspense fallback={<ModalSkeleton isDark={isDark} />}>
+          <StoreQRCodeModal
+            isOpen={isQRCodeOpen}
+            onClose={() => setIsQRCodeOpen(false)}
+            store={activeStore}
+          />
+        </Suspense>
+      )}
+
+      {isLegalModalOpen && (
+        <Suspense fallback={<ModalSkeleton isDark={isDark} />}>
+          <TermsAndPrivacyModal
+            isOpen={isLegalModalOpen}
+            onClose={() => setIsLegalModalOpen(false)}
+            defaultTab={legalModalTab}
+          />
+        </Suspense>
+      )}
 
     </div>
   );

@@ -2,7 +2,7 @@ name: Deploy 3fácil.com
 
 on:
   workflow_run:
-    workflows: ["CI Pipeline"]
+    workflows: ["Docker Build & Push (GHCR)"]
     types:
       - completed
     branches:
@@ -27,7 +27,4 @@ jobs:
           command_timeout: 40m
           script: |
             cd ~/3facil
-            git fetch origin main
-            git reset --hard ${{ github.event.workflow_run.head_sha }}
-            chmod +x deploy-docker.sh 2>/dev/null || true
-            flock -n /tmp/3facil-deploy.lock ./deploy-docker.sh
+            flock -n /tmp/3facil-deploy.lock sh -c 'docker compose pull && docker compose up -d'

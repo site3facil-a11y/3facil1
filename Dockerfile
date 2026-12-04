@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # =========================================================================
 # 3facil SaaS - Dockerfile para Produção (Multi-Stage Node.js)
 # =========================================================================
@@ -5,11 +6,11 @@ FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-# 1. Copia arquivos de pacotes e instala todas as dependências de compilação
+# 1. Copia manifests e instala dependências com cache BuildKit e npm ci determinístico
 COPY package*.json ./
-RUN npm install
+RUN --mount=type=cache,target=/root/.npm npm ci
 
-# 2. Copia todo o código fonte e compila frontend (Vite) + backend (esbuild bundle)
+# 2. Copia código fonte e compila frontend (Vite) + backend (esbuild bundle)
 COPY . .
 RUN npm run build
 
@@ -20,7 +21,7 @@ FROM node:22-alpine AS runner
 
 WORKDIR /app
 
-# Identificação da versão/commit publicado (recebido do host no momento do build)
+# Identificação da versão/commit publicado (recebido no momento do build)
 ARG GIT_COMMIT=unknown
 ARG GIT_REPO=site3facil-a11y/3facil1
 ARG BUILD_DATE=unknown
@@ -29,9 +30,9 @@ ARG BUILD_DATE=unknown
 ENV NODE_ENV=production
 ENV PORT=3000
 
-# 1. Copia manifests e instala apenas dependências de runtime
+# 1. Copia manifests e instala apenas dependências de runtime com npm ci --omit=dev
 COPY package*.json ./
-RUN npm install --omit=dev && npm cache clean --force
+RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev
 
 # 2. Copia os arquivos compilados e estrutura de persistência
 COPY --from=builder /app/dist ./dist
@@ -47,4 +48,3 @@ EXPOSE 3000
 
 # Execução do servidor compilado CommonJS
 CMD ["node", "dist/server.cjs"]
-

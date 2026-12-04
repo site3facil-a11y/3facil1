@@ -1,21 +1,21 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  X, 
-  MessageCircle, 
-  Mail, 
-  Share2, 
-  MapPin, 
-  Sparkles, 
-  CheckCircle2, 
-  Calendar, 
-  Gauge, 
-  Fuel, 
-  ShieldCheck, 
-  Maximize2, 
-  Bed, 
-  Bath, 
-  Car as CarIcon, 
-  ChevronLeft, 
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import {
+  X,
+  MessageCircle,
+  Mail,
+  Share2,
+  MapPin,
+  Sparkles,
+  CheckCircle2,
+  Calendar,
+  Gauge,
+  Fuel,
+  ShieldCheck,
+  Maximize2,
+  Bed,
+  Bath,
+  Car as CarIcon,
+  ChevronLeft,
   ChevronRight,
   Clock,
   Tag,
@@ -34,9 +34,12 @@ import {
 import { StoreItem, StoreProfile } from '../../types/store';
 import { formatCurrency, formatNumber, generateWhatsAppLink, normalizeImageUrl } from '../../utils/formatters';
 import { useStoreContext } from '../../context/StoreContext';
-import { StoryCardGeneratorModal } from '../modals/StoryCardGeneratorModal';
-
 import { SafeImage } from '../common/SafeImage';
+import { ModalSkeleton } from '../common/SuspenseFallbacks';
+
+const StoryCardGeneratorModal = lazy(() =>
+  import('../modals/StoryCardGeneratorModal').then((m) => ({ default: m.StoryCardGeneratorModal }))
+);
 
 interface ItemDetailModalProps {
   item: StoreItem | null;
@@ -734,12 +737,16 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
     )}
 
     {/* Gerador de Card para Status do WhatsApp / Stories */}
-    <StoryCardGeneratorModal
-      isOpen={isStoryModalOpen}
-      onClose={() => setIsStoryModalOpen(false)}
-      item={item}
-      store={store}
-    />
+    {isStoryModalOpen && (
+      <Suspense fallback={<ModalSkeleton isDark={isDark} label="Carregando gerador de card..." />}>
+        <StoryCardGeneratorModal
+          isOpen={isStoryModalOpen}
+          onClose={() => setIsStoryModalOpen(false)}
+          item={item}
+          store={store}
+        />
+      </Suspense>
+    )}
     </>
   );
 };

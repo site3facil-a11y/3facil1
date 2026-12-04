@@ -1,27 +1,27 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Package, 
-  DollarSign, 
-  Users, 
-  Sparkles, 
-  Plus, 
-  Search, 
-  Edit, 
-  Trash2, 
-  ExternalLink, 
-  MessageCircle, 
-  Mail, 
-  Eye, 
-  CheckCircle2, 
-  Clock, 
-  Archive, 
-  Download, 
-  Upload, 
-  RefreshCw, 
-  Settings, 
-  Car, 
-  Home, 
-  ShoppingBag, 
+import React, { useState, useEffect, lazy, Suspense } from 'react';
+import {
+  Package,
+  DollarSign,
+  Users,
+  Sparkles,
+  Plus,
+  Search,
+  Edit,
+  Trash2,
+  ExternalLink,
+  MessageCircle,
+  Mail,
+  Eye,
+  CheckCircle2,
+  Clock,
+  Archive,
+  Download,
+  Upload,
+  RefreshCw,
+  Settings,
+  Car,
+  Home,
+  ShoppingBag,
   Briefcase,
   Layers,
   ArrowUpRight,
@@ -46,9 +46,15 @@ import {
 import { StoreItem, StoreProfile, ProposalLead } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
 import { SafeImage } from '../common/SafeImage';
+import { PanelSkeleton, ModalSkeleton } from '../common/SuspenseFallbacks';
 import { formatCurrency, formatNumber, generateProposalWhatsAppLink } from '../../utils/formatters';
-import { CRMKanban } from './CRMKanban';
-import { InstagramPostModal } from './InstagramPostModal';
+
+const CRMKanban = lazy(() =>
+  import('./CRMKanban').then((m) => ({ default: m.CRMKanban }))
+);
+const InstagramPostModal = lazy(() =>
+  import('./InstagramPostModal').then((m) => ({ default: m.InstagramPostModal }))
+);
 
 interface AdminDashboardProps {
   onOpenNewItemModal: () => void;
@@ -618,14 +624,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* ABA 2: PROPOSTAS, PEDIDOS & CRM KANBAN */}
       {activeTab === 'leads' && (
-        <CRMKanban
-          leads={currentStoreLeads}
-          activeStore={activeStore}
-          onUpdateLeadStatus={updateLeadStatus}
-          onUpdateLeadSchedule={updateLeadSchedule}
-          onDeleteLead={deleteLead}
-          isDark={isDark}
-        />
+        <Suspense fallback={<PanelSkeleton isDark={isDark} />}>
+          <CRMKanban
+            leads={currentStoreLeads}
+            activeStore={activeStore}
+            onUpdateLeadStatus={updateLeadStatus}
+            onUpdateLeadSchedule={updateLeadSchedule}
+            onDeleteLead={deleteLead}
+            isDark={isDark}
+          />
+        </Suspense>
       )}
 
       {/* ABA 3: CONFIGURAÇÕES DA LOJA, SENHA & PERFIL */}
@@ -1180,13 +1188,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* Modal do Gerador de Posts e Stories para Instagram */}
       {instagramModalItem && (
-        <InstagramPostModal
-          item={instagramModalItem}
-          store={activeStore}
-          isOpen={!!instagramModalItem}
-          onClose={() => setInstagramModalItem(null)}
-          isDark={isDark}
-        />
+        <Suspense fallback={<ModalSkeleton isDark={isDark} label="Carregando estúdio de post..." />}>
+          <InstagramPostModal
+            item={instagramModalItem}
+            store={activeStore}
+            isOpen={!!instagramModalItem}
+            onClose={() => setInstagramModalItem(null)}
+            isDark={isDark}
+          />
+        </Suspense>
       )}
 
     </div>

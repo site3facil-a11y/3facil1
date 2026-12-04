@@ -1,12 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  Phone, 
-  Mail, 
-  MapPin, 
-  Instagram, 
-  ShieldCheck, 
-  Sparkles, 
-  Search, 
+import React, { useState, useEffect, lazy, Suspense } from 'react';
+import {
+  Phone,
+  Mail,
+  MapPin,
+  Instagram,
+  ShieldCheck,
+  Sparkles,
+  Search,
   MessageCircle,
   Building2,
   Car,
@@ -17,7 +17,12 @@ import {
 } from 'lucide-react';
 import { useStoreContext } from '../../context/StoreContext';
 import { sanitizeImageUrl } from '../../utils/formatters';
-import { StoreImageEditModal, BrandingEditTarget } from './StoreImageEditModal';
+import type { BrandingEditTarget } from './StoreImageEditModal';
+import { ModalSkeleton } from '../common/SuspenseFallbacks';
+
+const StoreImageEditModal = lazy(() =>
+  import('./StoreImageEditModal').then((m) => ({ default: m.StoreImageEditModal }))
+);
 
 interface StoreHeroProps {
   searchTerm: string;
@@ -354,21 +359,23 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
 
       </div>
 
-      {canEditBranding && (
-        <StoreImageEditModal
-          isOpen={editingTarget !== null}
-          target={editingTarget}
-          store={activeStore}
-          currentImageUrl={editingTarget === 'banner' ? currentBannerSrc : currentLogoSrc}
-          isDark={isDark}
-          onClose={() => setEditingTarget(null)}
-          onSaveUrl={(nextUrl) =>
-            updateStoreBranding(
-              activeStore.id,
-              editingTarget === 'banner' ? { bannerUrl: nextUrl } : { logoUrl: nextUrl }
-            )
-          }
-        />
+      {canEditBranding && editingTarget !== null && (
+        <Suspense fallback={<ModalSkeleton isDark={isDark} label="Carregando editor..." />}>
+          <StoreImageEditModal
+            isOpen={editingTarget !== null}
+            target={editingTarget}
+            store={activeStore}
+            currentImageUrl={editingTarget === 'banner' ? currentBannerSrc : currentLogoSrc}
+            isDark={isDark}
+            onClose={() => setEditingTarget(null)}
+            onSaveUrl={(nextUrl) =>
+              updateStoreBranding(
+                activeStore.id,
+                editingTarget === 'banner' ? { bannerUrl: nextUrl } : { logoUrl: nextUrl }
+              )
+            }
+          />
+        </Suspense>
       )}
     </div>
   );

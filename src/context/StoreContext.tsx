@@ -10,12 +10,9 @@ import {
 } from '../types/store';
 import { apiService, HealthResponse } from '../services/apiService';
 import {
-  INITIAL_STORES,
-  INITIAL_ITEMS,
-  INITIAL_LEADS,
   DEFAULT_PLATFORM_SETTINGS,
   DEFAULT_SAAS_PLANS,
-} from '../data/demoStores';
+} from '../data/platformDefaults';
 import { generateUUID } from '../utils/uuid';
 import { parseAppUrl, normalizeClientStoreType } from '../utils/urlRouting';
 
@@ -162,15 +159,9 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
 
-  const [stores, setStores] = useState<StoreProfile[]>(() => {
-    const cached = loadCached(LOCAL_STORAGE_STORES, INITIAL_STORES);
-    // Garante que todas as lojas do INITIAL_STORES (ex: LuizTavares) existam no array
-    const existingSlugs = new Set(cached.map((s: StoreProfile) => s.slug?.toLowerCase()));
-    const missing = INITIAL_STORES.filter((s) => !existingSlugs.has(s.slug?.toLowerCase()));
-    return missing.length > 0 ? [...cached, ...missing] : cached;
-  });
-  const [items, setItems] = useState<StoreItem[]>(() => loadCached(LOCAL_STORAGE_ITEMS, INITIAL_ITEMS));
-  const [leads, setLeads] = useState<ProposalLead[]>(() => loadCached(LOCAL_STORAGE_LEADS, INITIAL_LEADS));
+  const [stores, setStores] = useState<StoreProfile[]>(() => loadCached(LOCAL_STORAGE_STORES, [] as StoreProfile[]));
+  const [items, setItems] = useState<StoreItem[]>(() => loadCached(LOCAL_STORAGE_ITEMS, [] as StoreItem[]));
+  const [leads, setLeads] = useState<ProposalLead[]>(() => loadCached(LOCAL_STORAGE_LEADS, [] as ProposalLead[]));
   const [platformSettings, setPlatformSettings] = useState<SaaSPlatformSettings>(() =>
     loadCached(LOCAL_STORAGE_SETTINGS, DEFAULT_PLATFORM_SETTINGS)
   );
@@ -181,7 +172,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   );
 
   const [activeStoreId, setActiveStoreId] = useState<string | null>(() => {
-    const initialList = loadCached(LOCAL_STORAGE_STORES, INITIAL_STORES);
+    const initialList = loadCached(LOCAL_STORAGE_STORES, [] as StoreProfile[]);
     return getInitialActiveStoreId(initialList);
   });
 
@@ -697,12 +688,14 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   };
 
   const resetToDefaults = () => {
-    setStores(INITIAL_STORES);
-    setItems(INITIAL_ITEMS);
-    setLeads(INITIAL_LEADS);
     setPlatformSettings(DEFAULT_PLATFORM_SETTINGS);
     setDeletedItemIds([]);
-    apiService.resetToDefaults();
+    void apiService.resetToDefaults().then((ok) => {
+      if (ok) {
+        return syncSessionAndStoreFromBackend();
+      }
+      return undefined;
+    });
   };
 
   const getDatabaseStats = (): DbStats => {

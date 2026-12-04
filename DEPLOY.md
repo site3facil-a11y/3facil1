@@ -25,27 +25,41 @@ Antes de iniciar a aplicação em produção, certifique-se de configurar as seg
 
 ---
 
-## 🐳 Método 1: Deploy com Docker e Docker Compose (Recomendado)
+## 🐳 Método 1: Deploy com Docker e Docker Compose (Recomendado — Imagem Pré-compilada GHCR)
 
-O script `deploy-docker.sh` automatiza o ciclo completo de build e deploy:
-- Valida a presença do Docker e Docker Compose.
-- Valida o arquivo `.env` e gera chaves seguras se não existirem.
-- Monta volumes persistentes para uploads e dados locais.
-- Constrói e sobe os containers com healthcheck automático.
+O deploy em produção utiliza a imagem pré-compilada publicada pelo GitHub Actions em `ghcr.io/site3facil-a11y/3facil1:latest` (após a aprovação do CI), evitando compilar Node/Vite dentro da VPS.
 
 ```bash
+cd ~/3facil
+
+# Atualizar o container com a imagem mais recente do GHCR
+docker compose pull && docker compose up -d
+```
+
+### 🔐 Configuração de Acesso ao GHCR (`ghcr.io/site3facil-a11y/3facil1`)
+
+Para que o servidor consiga executar `docker compose pull` sem erro de permissão (`unauthorized` / `denied`), escolha **uma** das duas opções abaixo:
+
+#### Opção A: Tornar o pacote público no GitHub (mais simples)
+1. Acesse o repositório no GitHub (`site3facil-a11y/3facil1`) e clique em **Packages** (barra lateral direita) ou vá em `https://github.com/orgs/site3facil-a11y/packages` / `https://github.com/site3facil-a11y?tab=packages`.
+2. Abra o pacote **`3facil1`** → **Package settings**.
+3. Na seção **Danger Zone**, clique em **Change visibility** → selecione **Public** e confirme.
+4. Com o pacote público, nenhuma credencial é necessária na VPS para rodar `docker compose pull`.
+
+#### Opção B: Manter o pacote privado e autenticar na VPS (`docker login`)
+1. No GitHub, acesse **Settings → Developer settings → Personal access tokens → Tokens (classic)** e gere um token com a permissão **`read:packages`**.
+2. Conecte via SSH na VPS e autentique o Docker no registry **uma única vez**:
+   ```bash
+   echo "SEU_TOKEN_GHCR" | docker login ghcr.io -u SEU_USUARIO_GITHUB --password-stdin
+   ```
+3. As credenciais ficarão salvas em `~/.docker/config.json` para que os próximos deploys automáticos via GitHub Actions (`docker compose pull && docker compose up -d`) funcionem sem intervenção manual.
+
+### 🛠️ Script Local Auxiliar (`deploy-docker.sh`)
+Para criar `.env`, validar `JWT_SECRET` e subir pastas iniciais manualmente na primeira instalação:
+```bash
 cd /var/www/3facil
-
-# 1. Dar permissão de execução
 chmod +x deploy-docker.sh
-
-# 2. Executar o deploy automatizado
 ./deploy-docker.sh
-
-# Opções extras:
-# ./deploy-docker.sh --pull       (Puxa as novidades do Git antes de compilar)
-# ./deploy-docker.sh --no-cache   (Força o rebuild completo do Docker sem cache)
-# ./deploy-docker.sh --logs       (Mostra os logs do container após o deploy)
 ```
 
 ---

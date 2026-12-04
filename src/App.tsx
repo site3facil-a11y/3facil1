@@ -1,21 +1,45 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { StoreProvider, useStoreContext } from './context/StoreContext';
 import { StoreHeader, AppViewMode } from './components/layout/StoreHeader';
-import { LandingPageView } from './components/landing/LandingPageView';
-import { PublicStoreView } from './components/public/PublicStoreView';
-import { StoreNotFoundView } from './components/public/StoreNotFoundView';
-import { AdminDashboard } from './components/admin/AdminDashboard';
-import { MasterPlatformManager } from './components/admin/MasterPlatformManager';
-import { ItemFormModal } from './components/admin/ItemFormModal';
-import { StoreCreatorModal } from './components/admin/StoreCreatorModal';
-import { StoreSettingsModal } from './components/admin/StoreSettingsModal';
-import { LoginModal } from './components/auth/LoginModal';
-import { ResetPasswordModal } from './components/auth/ResetPasswordModal';
-import { TermsAndPrivacyModal } from './components/modals/TermsAndPrivacyModal';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { PanelSkeleton, PageViewSkeleton, ModalSkeleton } from './components/common/SuspenseFallbacks';
 import { StoreItem, StoreType } from './types/store';
 import { Cloud, Server, Boxes, Database, Award, FileCheck2 } from 'lucide-react';
 import { parseAppUrl } from './utils/urlRouting';
+
+const LandingPageView = lazy(() =>
+  import('./components/landing/LandingPageView').then((m) => ({ default: m.LandingPageView }))
+);
+const PublicStoreView = lazy(() =>
+  import('./components/public/PublicStoreView').then((m) => ({ default: m.PublicStoreView }))
+);
+const StoreNotFoundView = lazy(() =>
+  import('./components/public/StoreNotFoundView').then((m) => ({ default: m.StoreNotFoundView }))
+);
+const AdminDashboard = lazy(() =>
+  import('./components/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+const MasterPlatformManager = lazy(() =>
+  import('./components/admin/MasterPlatformManager').then((m) => ({ default: m.MasterPlatformManager }))
+);
+const ItemFormModal = lazy(() =>
+  import('./components/admin/ItemFormModal').then((m) => ({ default: m.ItemFormModal }))
+);
+const StoreCreatorModal = lazy(() =>
+  import('./components/admin/StoreCreatorModal').then((m) => ({ default: m.StoreCreatorModal }))
+);
+const StoreSettingsModal = lazy(() =>
+  import('./components/admin/StoreSettingsModal').then((m) => ({ default: m.StoreSettingsModal }))
+);
+const LoginModal = lazy(() =>
+  import('./components/auth/LoginModal').then((m) => ({ default: m.LoginModal }))
+);
+const ResetPasswordModal = lazy(() =>
+  import('./components/auth/ResetPasswordModal').then((m) => ({ default: m.ResetPasswordModal }))
+);
+const TermsAndPrivacyModal = lazy(() =>
+  import('./components/modals/TermsAndPrivacyModal').then((m) => ({ default: m.TermsAndPrivacyModal }))
+);
 
 const MainApp: React.FC = () => {
   const { activeStore, stores, selectStore, theme, currentUser, logout, isHydrating } = useStoreContext();
@@ -217,14 +241,16 @@ const MainApp: React.FC = () => {
     }`}>
 
       {resetToken && (
-        <ResetPasswordModal
-          token={resetToken}
-          onDone={() => {
-            setResetToken(null);
-            window.history.replaceState(null, '', '/');
-            setIsLoginModalOpen(true);
-          }}
-        />
+        <Suspense fallback={<ModalSkeleton isDark={isDark} label="Carregando redefinição de senha..." />}>
+          <ResetPasswordModal
+            token={resetToken}
+            onDone={() => {
+              setResetToken(null);
+              window.history.replaceState(null, '', '/');
+              setIsLoginModalOpen(true);
+            }}
+          />
+        </Suspense>
       )}
       
       {/* Barra de Cabeçalho com Visualização Condicional por Perfil */}
@@ -239,32 +265,38 @@ const MainApp: React.FC = () => {
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-6">
         <ErrorBoundary>
           {viewMode === 'landing' && (
-            <LandingPageView
-              onOpenRegister={() => openNewStoreModal()}
-              onOpenRegisterWithType={(storeType) => openNewStoreModal(storeType)}
-              onOpenLogin={() => setIsLoginModalOpen(true)}
-              onSelectStoreAndGoToPublic={handleSelectStoreAndGoToPublic}
-              onSelectStoreAndGoToAdmin={handleSelectStoreAndGoToAdmin}
-              onGoToMasterAdmin={handleGoToMasterAdmin}
-            />
+            <Suspense fallback={<PageViewSkeleton isDark={isDark} label="Carregando plataforma..." />}>
+              <LandingPageView
+                onOpenRegister={() => openNewStoreModal()}
+                onOpenRegisterWithType={(storeType) => openNewStoreModal(storeType)}
+                onOpenLogin={() => setIsLoginModalOpen(true)}
+                onSelectStoreAndGoToPublic={handleSelectStoreAndGoToPublic}
+                onSelectStoreAndGoToAdmin={handleSelectStoreAndGoToAdmin}
+                onGoToMasterAdmin={handleGoToMasterAdmin}
+              />
+            </Suspense>
           )}
 
           {viewMode === 'master' && currentUser?.role === 'superadmin' && (
-            <MasterPlatformManager
-              onSelectStoreAndGoToAdmin={handleSelectStoreAndGoToAdmin}
-              onSelectStoreAndGoToPublic={handleSelectStoreAndGoToPublic}
-              onOpenNewStoreModal={() => openNewStoreModal()}
-            />
+            <Suspense fallback={<PanelSkeleton isDark={isDark} />}>
+              <MasterPlatformManager
+                onSelectStoreAndGoToAdmin={handleSelectStoreAndGoToAdmin}
+                onSelectStoreAndGoToPublic={handleSelectStoreAndGoToPublic}
+                onOpenNewStoreModal={() => openNewStoreModal()}
+              />
+            </Suspense>
           )}
 
           {viewMode === 'admin' && currentUser && (
-            <AdminDashboard
-              onOpenNewItemModal={handleOpenNewItem}
-              onEditItem={handleEditItem}
-              onOpenSettingsModal={() => setIsSettingsModalOpen(true)}
-              onOpenNewStoreModal={() => openNewStoreModal()}
-              onViewPublicStore={() => setViewMode('public')}
-            />
+            <Suspense fallback={<PanelSkeleton isDark={isDark} />}>
+              <AdminDashboard
+                onOpenNewItemModal={handleOpenNewItem}
+                onEditItem={handleEditItem}
+                onOpenSettingsModal={() => setIsSettingsModalOpen(true)}
+                onOpenNewStoreModal={() => openNewStoreModal()}
+                onViewPublicStore={() => setViewMode('public')}
+              />
+            </Suspense>
           )}
 
           {(viewMode === 'admin' || viewMode === 'master') && !currentUser && (
@@ -298,31 +330,35 @@ const MainApp: React.FC = () => {
 
           {viewMode === 'public' && (
             activeStore ? (
-              <PublicStoreView
-                onOpenAdmin={() => {
-                  if (currentUser) {
-                    setViewMode('admin');
-                  } else {
-                    setIsLoginModalOpen(true);
-                  }
-                }}
-              />
+              <Suspense fallback={<PageViewSkeleton isDark={isDark} label="Carregando vitrine..." />}>
+                <PublicStoreView
+                  onOpenAdmin={() => {
+                    if (currentUser) {
+                      setViewMode('admin');
+                    } else {
+                      setIsLoginModalOpen(true);
+                    }
+                  }}
+                />
+              </Suspense>
             ) : isHydrating ? (
               <div className="py-24 flex flex-col items-center justify-center gap-3 text-slate-400">
                 <div className="h-8 w-8 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" />
                 <span className="text-sm font-medium">Carregando vitrine...</span>
               </div>
             ) : (
-              <StoreNotFoundView
-                requestedSlug={requestedSlug}
-                onGoToHome={() => {
-                  setViewMode('landing');
-                  window.history.pushState(null, '', '/');
-                }}
-                onSelectStore={(id) => {
-                  handleSelectStoreAndGoToPublic(id);
-                }}
-              />
+              <Suspense fallback={<PageViewSkeleton isDark={isDark} />}>
+                <StoreNotFoundView
+                  requestedSlug={requestedSlug}
+                  onGoToHome={() => {
+                    setViewMode('landing');
+                    window.history.pushState(null, '', '/');
+                  }}
+                  onSelectStore={(id) => {
+                    handleSelectStoreAndGoToPublic(id);
+                  }}
+                />
+              </Suspense>
             )
           )}
         </ErrorBoundary>
@@ -432,49 +468,65 @@ const MainApp: React.FC = () => {
         </div>
       </footer>
 
-      {/* Modais Administrativos e de Autenticação */}
-      {activeStore && (
-        <ItemFormModal
-          isOpen={isItemModalOpen}
-          onClose={() => setIsItemModalOpen(false)}
-          itemToEdit={itemToEdit}
-          store={activeStore}
-        />
+      {/* Modais Administrativos e de Autenticação (carregados sob demanda ao abrir) */}
+      {isItemModalOpen && activeStore && (
+        <Suspense fallback={<ModalSkeleton isDark={isDark} label="Carregando formulário..." />}>
+          <ItemFormModal
+            isOpen={isItemModalOpen}
+            onClose={() => setIsItemModalOpen(false)}
+            itemToEdit={itemToEdit}
+            store={activeStore}
+          />
+        </Suspense>
       )}
 
-      <StoreCreatorModal
-        isOpen={isNewStoreModalOpen}
-        initialType={initialNewStoreType}
-        onClose={() => setIsNewStoreModalOpen(false)}
-      />
-
-      {activeStore && (
-        <StoreSettingsModal
-          isOpen={isSettingsModalOpen}
-          onClose={() => setIsSettingsModalOpen(false)}
-          store={activeStore}
-        />
+      {isNewStoreModalOpen && (
+        <Suspense fallback={<ModalSkeleton isDark={isDark} label="Carregando cadastro de loja..." />}>
+          <StoreCreatorModal
+            isOpen={isNewStoreModalOpen}
+            initialType={initialNewStoreType}
+            onClose={() => setIsNewStoreModalOpen(false)}
+          />
+        </Suspense>
       )}
 
-      <LoginModal
-        isOpen={isLoginModalOpen}
-        onClose={() => setIsLoginModalOpen(false)}
-        onSelectStoreAndGoToAdmin={(storeId) => {
-          selectStore(storeId);
-          setViewMode('admin');
-        }}
-        onGoToMasterAdmin={() => setViewMode('master')}
-        onOpenRegister={() => {
-          setIsLoginModalOpen(false);
-          openNewStoreModal();
-        }}
-      />
+      {isSettingsModalOpen && activeStore && (
+        <Suspense fallback={<ModalSkeleton isDark={isDark} label="Carregando configurações..." />}>
+          <StoreSettingsModal
+            isOpen={isSettingsModalOpen}
+            onClose={() => setIsSettingsModalOpen(false)}
+            store={activeStore}
+          />
+        </Suspense>
+      )}
 
-      <TermsAndPrivacyModal
-        isOpen={isLegalModalOpen}
-        onClose={() => setIsLegalModalOpen(false)}
-        defaultTab={legalModalTab}
-      />
+      {isLoginModalOpen && (
+        <Suspense fallback={<ModalSkeleton isDark={isDark} label="Carregando login..." />}>
+          <LoginModal
+            isOpen={isLoginModalOpen}
+            onClose={() => setIsLoginModalOpen(false)}
+            onSelectStoreAndGoToAdmin={(storeId) => {
+              selectStore(storeId);
+              setViewMode('admin');
+            }}
+            onGoToMasterAdmin={() => setViewMode('master')}
+            onOpenRegister={() => {
+              setIsLoginModalOpen(false);
+              openNewStoreModal();
+            }}
+          />
+        </Suspense>
+      )}
+
+      {isLegalModalOpen && (
+        <Suspense fallback={<ModalSkeleton isDark={isDark} />}>
+          <TermsAndPrivacyModal
+            isOpen={isLegalModalOpen}
+            onClose={() => setIsLegalModalOpen(false)}
+            defaultTab={legalModalTab}
+          />
+        </Suspense>
+      )}
 
     </div>
   );

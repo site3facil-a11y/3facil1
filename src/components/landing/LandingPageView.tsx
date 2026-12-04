@@ -24,8 +24,6 @@ import {
 } from 'lucide-react';
 import { useStoreContext } from '../../context/StoreContext';
 import { StoreType } from '../../types/store';
-import { INITIAL_STORES } from '../../data/demoStores';
-import { formatCurrency } from '../../utils/formatters';
 import { TechStackAndGovernance } from './TechStackAndGovernance';
 
 interface LandingPageViewProps {
@@ -48,27 +46,19 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   const { stores, items, theme } = useStoreContext();
   const isDark = theme === 'dark';
 
-  // Lojas de demonstração oficiais de cada um dos 4 segmentos
-  const demoVeiculo = stores.find((s) => s.id === 'store-veiculos') 
-    || stores.find((s) => s.type === 'veiculo') 
-    || INITIAL_STORES.find((s) => s.id === 'store-veiculos') 
-    || INITIAL_STORES.find((s) => s.type === 'veiculo')!;
+  // Lojas de demonstração oficiais de cada um dos 4 segmentos (carregadas via /api/public/bootstrap)
+  const demoVeiculo = stores.find((s) => s.id === 'store-veiculos')
+    || stores.find((s) => s.type === 'veiculo');
 
-  const demoImovel = stores.find((s) => s.id === 'store-imoveis') 
-    || stores.find((s) => s.id === 'c4d1fabe-9fd4-55ab-a98a-1919deaf773d') 
-    || stores.find((s) => s.type === 'imovel') 
-    || INITIAL_STORES.find((s) => s.id === 'store-imoveis') 
-    || INITIAL_STORES.find((s) => s.type === 'imovel')!;
+  const demoImovel = stores.find((s) => s.id === 'store-imoveis')
+    || stores.find((s) => s.id === 'c4d1fabe-9fd4-55ab-a98a-1919deaf773d')
+    || stores.find((s) => s.type === 'imovel');
 
-  const demoProduto = stores.find((s) => s.id === 'store-produtos') 
-    || stores.find((s) => s.type === 'produto') 
-    || INITIAL_STORES.find((s) => s.id === 'store-produtos') 
-    || INITIAL_STORES.find((s) => s.type === 'produto')!;
+  const demoProduto = stores.find((s) => s.id === 'store-produtos')
+    || stores.find((s) => s.type === 'produto');
 
-  const demoServico = stores.find((s) => s.id === 'store-servicos') 
-    || stores.find((s) => s.type === 'servico') 
-    || INITIAL_STORES.find((s) => s.id === 'store-servicos') 
-    || INITIAL_STORES.find((s) => s.type === 'servico')!;
+  const demoServico = stores.find((s) => s.id === 'store-servicos')
+    || stores.find((s) => s.type === 'servico');
 
   const getStoreItemsCount = (storeId: string) => {
     return items.filter((i) => i.storeId === storeId).length;

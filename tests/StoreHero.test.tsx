@@ -179,7 +179,7 @@ describe('StoreHero - Lápis de Edição de Banner e Logo em todas as lojas', ()
     render(<StoreHero searchTerm="" onSearchChange={vi.fn()} totalItemsCount={4} />);
 
     fireEvent.click(screen.getByTestId('edit-banner-pencil'));
-    expect(screen.getByRole('dialog', { name: /Alterar Fundo do Banner/i })).not.toBeNull();
+    expect(await screen.findByRole('dialog', { name: /Alterar Fundo do Banner/i })).not.toBeNull();
 
     const fileInput = screen.getByTestId('store-image-file-input') as HTMLInputElement;
     const validFile = new File(['binary-img'], 'novo-banner.png', { type: 'image/png' });
@@ -216,7 +216,7 @@ describe('StoreHero - Lápis de Edição de Banner e Logo em todas as lojas', ()
     render(<StoreHero searchTerm="" onSearchChange={vi.fn()} totalItemsCount={2} />);
 
     fireEvent.click(screen.getByTestId('edit-logo-pencil'));
-    expect(screen.getByRole('dialog', { name: /Alterar Imagem da Logo/i })).not.toBeNull();
+    expect(await screen.findByRole('dialog', { name: /Alterar Imagem da Logo/i })).not.toBeNull();
 
     // 1. Bloqueia arquivo não-imagem
     const fileInput = screen.getByTestId('store-image-file-input') as HTMLInputElement;
@@ -263,8 +263,9 @@ describe('StoreHero - Lápis de Edição de Banner e Logo em todas as lojas', ()
 
     fireEvent.click(screen.getByTestId('edit-logo-pencil'));
 
+    const restoreBtn = await screen.findByRole('button', { name: /Restaurar imagem padrão/i });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Restaurar imagem padrão/i }));
+      fireEvent.click(restoreBtn);
     });
 
     await waitFor(() => {
