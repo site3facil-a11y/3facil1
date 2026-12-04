@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { StoreProvider, useStoreContext } from './context/StoreContext';
 import { StoreHeader, AppViewMode } from './components/layout/StoreHeader';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
@@ -78,9 +78,17 @@ const MainApp: React.FC = () => {
     setIsNewStoreModalOpen(true);
   };
 
-  // Resolve qual loja abrir com base no slug ou ?loja / ?store da URL
+  const viewModeRef = useRef<AppViewMode>(viewMode);
   useEffect(() => {
-    if (typeof window === 'undefined' || stores.length === 0) return;
+    viewModeRef.current = viewMode;
+  }, [viewMode]);
+
+  const resolvedInitialUrlRef = useRef(false);
+
+  // Resolve qual loja abrir na carga inicial com base no slug ou ?loja / ?store da URL
+  useEffect(() => {
+    if (typeof window === 'undefined' || stores.length === 0 || resolvedInitialUrlRef.current) return;
+    resolvedInitialUrlRef.current = true;
     const parsed = parseAppUrl();
 
     if (parsed.queryStoreId) {
@@ -88,10 +96,12 @@ const MainApp: React.FC = () => {
       if (matchedById) {
         selectStore(matchedById.id);
       }
-      if (parsed.isAdminRoute) {
-        setViewMode('admin');
-      } else if (!parsed.isMasterRoute) {
-        setViewMode('public');
+      if (viewModeRef.current !== 'admin' && viewModeRef.current !== 'master') {
+        if (parsed.isAdminRoute) {
+          setViewMode('admin');
+        } else if (!parsed.isMasterRoute) {
+          setViewMode('public');
+        }
       }
       return;
     }
@@ -101,7 +111,9 @@ const MainApp: React.FC = () => {
       if (matchedStore) {
         selectStore(matchedStore.id);
       }
-      setViewMode('public');
+      if (viewModeRef.current !== 'admin' && viewModeRef.current !== 'master') {
+        setViewMode('public');
+      }
     }
   }, [stores, selectStore]);
 

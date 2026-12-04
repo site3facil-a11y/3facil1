@@ -21,7 +21,7 @@
     "test:modal": "vitest run tests/StoreCreatorModal.test.tsx",
     "test:models": "vitest run tests/specializedModels.test.ts",
     "test:app": "vitest run tests/lojistaAppApi.test.ts",
-    "test:crm": "vitest run tests/CRMKanban.test.tsx",
+    "test:crm": "vitest run tests/CRMKanban.test.tsx tests/crmNavigationRegression.test.tsx",
     "test:cart": "vitest run tests/cartOrder.test.ts tests/CartDrawer.test.tsx",
     "test:hero": "vitest run tests/StoreHero.test.tsx tests/storeBranding.test.ts",
     "test:service": "vitest run tests/serviceScheduling.test.ts tests/ServiceSchedulingUI.test.tsx",

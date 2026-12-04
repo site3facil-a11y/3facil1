@@ -482,6 +482,7 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
             isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-100 border-slate-200'
           }`}>
             <button
+              type="button"
               onClick={() => setViewMode('kanban')}
               className={`flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
                 viewMode === 'kanban'
@@ -494,6 +495,7 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
               <span>Funil</span>
             </button>
             <button
+              type="button"
               onClick={() => setViewMode('list')}
               className={`flex items-center space-x-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
                 viewMode === 'list'
@@ -824,6 +826,7 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                             {/* Voltar Etapa */}
                             {colIdx > 0 && (
                               <button
+                                type="button"
                                 onClick={() => handleMoveStep(lead, 'prev')}
                                 className={`p-1.5 rounded-xl border transition ${
                                   isDark ? 'bg-slate-900 hover:bg-slate-800 text-slate-400 border-slate-800' : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border-slate-200'
@@ -837,6 +840,7 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                             {/* Avançar Etapa */}
                             {colIdx < columns.length - 1 ? (
                               <button
+                                type="button"
                                 onClick={() => handleMoveStep(lead, 'next')}
                                 className={`p-1.5 rounded-xl border transition ${
                                   isDark ? 'bg-slate-900 hover:bg-blue-600 hover:text-white text-slate-300 border-slate-800' : 'bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-700 border-slate-200'
@@ -853,6 +857,7 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
 
                             {/* Excluir Lead */}
                             <button
+                              type="button"
                               onClick={() => {
                                 if (confirm(`Excluir o lead de "${lead.clientName}"?`)) {
                                   onDeleteLead(lead.id);
@@ -999,6 +1004,7 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                     </a>
 
                     <button
+                      type="button"
                       onClick={() => {
                         if (confirm('Excluir este lead?')) {
                           onDeleteLead(lead.id);

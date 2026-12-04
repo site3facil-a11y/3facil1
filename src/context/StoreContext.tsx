@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, ReactNode } from 'react';
 import {
   StoreProfile,
   StoreItem,
@@ -323,25 +323,25 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // ---------------------------------------------------------------------
   // Navegação / Sessão
   // ---------------------------------------------------------------------
-  const selectStore = (storeId: string) => setActiveStoreId(storeId);
-  const toggleTheme = () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  const selectStore = useCallback((storeId: string) => setActiveStoreId(storeId), []);
+  const toggleTheme = useCallback(() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark')), []);
 
-  const loginAsSuperAdmin = (name: string, email: string) => {
+  const loginAsSuperAdmin = useCallback((name: string, email: string) => {
     setCurrentUser({ id: 'superadmin', name, email, role: 'superadmin' });
-  };
+  }, []);
 
-  const loginAsStoreOwner = (storeId: string, name: string, email: string) => {
+  const loginAsStoreOwner = useCallback((storeId: string, name: string, email: string) => {
     const store = stores.find((s) => s.id === storeId);
     setCurrentUser({ id: storeId, name, email, role: 'lojista', storeId, storeName: store?.name });
     if (storeId) {
       setActiveStoreId(storeId);
     }
-  };
+  }, [stores]);
 
-  const logout = () => {
+  const logout = useCallback(() => {
     apiService.logout();
     setCurrentUser(null);
-  };
+  }, []);
 
   const refreshDatabaseStatus = async () => {
     await syncSessionAndStoreFromBackend();
@@ -612,10 +612,10 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     };
   };
 
-  const updateLeadStatus = (leadId: string, status: ProposalLead['status']) => {
+  const updateLeadStatus = useCallback((leadId: string, status: ProposalLead['status']) => {
     setLeads((prev) => prev.map((l) => (l.id === leadId ? { ...l, status } : l)));
     apiService.updateLeadStatus(leadId, status);
-  };
+  }, []);
 
   const updateLeadSchedule: StoreContextType['updateLeadSchedule'] = async (leadId, payload) => {
     const res = await apiService.updateLeadSchedule(leadId, payload);
@@ -652,10 +652,10 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     };
   };
 
-  const deleteLead = (leadId: string) => {
+  const deleteLead = useCallback((leadId: string) => {
     setLeads((prev) => prev.filter((l) => l.id !== leadId));
     apiService.deleteLead(leadId);
-  };
+  }, []);
 
   // ---------------------------------------------------------------------
   // Configurações da Plataforma
