@@ -105,16 +105,18 @@ describe('Regressão de Navegação no CRM Kanban em URL com slug (/resto)', () 
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
+    sessionStorage.clear();
     window.history.replaceState(null, '', '/resto');
   });
 
   afterEach(() => {
     cleanup();
+    sessionStorage.clear();
     window.history.replaceState(null, '', '/');
   });
 
-  it('mantém o lojista no CRM Kanban ao clicar em Avançar e Recuar etapa mesmo com slug na URL', async () => {
-    render(<App />);
+  it('mantém o lojista no CRM Kanban ao clicar em Avançar e Recuar etapa e preserva a aba CRM na URL', async () => {
+    const { unmount } = render(<App />);
 
     // Aguarda hidratar sessão e lojas e exibe botão Painel da Loja
     const adminBtn = await screen.findByRole('button', { name: /Painel da Loja/i }, { timeout: 5000 });
@@ -127,10 +129,11 @@ describe('Regressão de Navegação no CRM Kanban em URL com slug (/resto)', () 
     // Aguarda carregar CRMKanban (lazy) com o lead "alberto"
     expect(await screen.findByText('alberto', {}, { timeout: 5000 })).not.toBeNull();
     expect(screen.getByText(/Gestão de Pedidos e Clientes/i)).not.toBeNull();
+    expect(window.location.pathname + window.location.search).toBe('/resto?admin=true&tab=leads');
 
     // Clica na seta Avançar para "Em Preparo / Rota"
-    const advanceBtn = await screen.findByTitle('Avançar para: Em Preparo / Rota');
-    fireEvent.click(advanceBtn);
+    const advanceBtn1 = await screen.findByTitle('Avançar para: Em Preparo / Rota');
+    fireEvent.click(advanceBtn1);
 
     await waitFor(() => {
       expect(mockUpdateLeadStatus).toHaveBeenCalledWith('lead-alberto', 'em_contato');
@@ -139,20 +142,39 @@ describe('Regressão de Navegação no CRM Kanban em URL com slug (/resto)', () 
     // Deve permanecer no CRM Kanban (não pode sair para vitrine pública nem voltar à aba de anúncios)
     expect(screen.getByText(/Gestão de Pedidos e Clientes/i)).not.toBeNull();
     expect(screen.queryByText(/FILTROS DO CATÁLOGO/i)).toBeNull();
+    expect(screen.queryByPlaceholderText(/Buscar anúncio cadastrado/i)).toBeNull();
+    expect(window.location.pathname + window.location.search).toBe('/resto?admin=true&tab=leads');
+
+    // Avança mais uma etapa para "Concluído"
+    const advanceBtn2 = await screen.findByTitle('Avançar para: Concluído');
+    fireEvent.click(advanceBtn2);
+
+    await waitFor(() => {
+      expect(mockUpdateLeadStatus).toHaveBeenCalledWith('lead-alberto', 'fechado');
+    });
+    expect(screen.getByText(/Gestão de Pedidos e Clientes/i)).not.toBeNull();
+    expect(screen.queryByPlaceholderText(/Buscar anúncio cadastrado/i)).toBeNull();
 
     // Agora a seta Recuar etapa deve aparecer; clica nela para voltar à etapa anterior
     const backBtn = await screen.findByTitle('Recuar etapa');
     fireEvent.click(backBtn);
 
     await waitFor(() => {
-      expect(mockUpdateLeadStatus).toHaveBeenCalledWith('lead-alberto', 'novo');
+      expect(mockUpdateLeadStatus).toHaveBeenCalledWith('lead-alberto', 'em_contato');
     });
 
-    // Continua no CRM Kanban e exibe novamente a seta Avançar, mantendo URL e título de painel
+    // Continua no CRM Kanban mantendo URL /resto?admin=true&tab=leads e título de painel
     expect(screen.getByText(/Gestão de Pedidos e Clientes/i)).not.toBeNull();
-    expect(await screen.findByTitle('Avançar para: Em Preparo / Rota')).not.toBeNull();
+    expect(await screen.findByTitle('Avançar para: Concluído')).not.toBeNull();
     expect(screen.queryByText(/FILTROS DO CATÁLOGO/i)).toBeNull();
-    expect(window.location.pathname + window.location.search).toBe('/resto?admin=true');
+    expect(window.location.pathname + window.location.search).toBe('/resto?admin=true&tab=leads');
     expect(document.title).toContain('Painel: resto');
+
+    // Simula recarregamento / restauração da página estando na URL do CRM: deve abrir direto no CRM, não em anúncios
+    unmount();
+    render(<App />);
+    expect(await screen.findByText(/Gestão de Pedidos e Clientes/i, {}, { timeout: 5000 })).not.toBeNull();
+    expect(screen.queryByPlaceholderText(/Buscar anúncio cadastrado/i)).toBeNull();
+    expect(screen.queryByText(/FILTROS DO CATÁLOGO/i)).toBeNull();
   });
 });

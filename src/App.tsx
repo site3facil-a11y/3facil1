@@ -5,7 +5,21 @@ import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { PanelSkeleton, PageViewSkeleton, ModalSkeleton } from './components/common/SuspenseFallbacks';
 import { StoreItem, StoreType } from './types/store';
 import { Cloud, Server, Boxes, Database, Award, FileCheck2 } from 'lucide-react';
-import { parseAppUrl } from './utils/urlRouting';
+import { parseAppUrl, parseAdminTabParam, AdminPanelTab } from './utils/urlRouting';
+
+const ADMIN_TAB_STORAGE_KEY = '3facil_admin_tab_v1';
+
+const getInitialAdminTab = (): AdminPanelTab => {
+  if (typeof window === 'undefined') return 'items';
+  const fromUrl = parseAppUrl().adminTab;
+  if (fromUrl) return fromUrl;
+  try {
+    const saved = window.sessionStorage.getItem(ADMIN_TAB_STORAGE_KEY);
+    return parseAdminTabParam(saved) || 'items';
+  } catch {
+    return 'items';
+  }
+};
 
 const LandingPageView = lazy(() =>
   import('./components/landing/LandingPageView').then((m) => ({ default: m.LandingPageView }))
@@ -60,6 +74,17 @@ const MainApp: React.FC = () => {
     }
     return 'landing';
   });
+  const [adminTab, setAdminTab] = useState<AdminPanelTab>(getInitialAdminTab);
+
+  const handleAdminTabChange = (tab: AdminPanelTab) => {
+    resolvedInitialUrlRef.current = true;
+    setAdminTab(tab);
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.setItem(ADMIN_TAB_STORAGE_KEY, tab);
+      } catch {}
+    }
+  };
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [itemToEdit, setItemToEdit] = useState<StoreItem | null>(null);
   const [lastSavedItemNotice, setLastSavedItemNotice] = useState<{ item: StoreItem; isEdit: boolean } | null>(null);
@@ -127,6 +152,9 @@ const MainApp: React.FC = () => {
           const matched = stores.find((s) => s.id === parsed.queryStoreId);
           if (matched) selectStore(matched.id);
         }
+        if (parsed.adminTab) {
+          setAdminTab(parsed.adminTab);
+        }
         setViewMode('admin');
       } else if (parsed.requestedSlug) {
         const matched = stores.find((s) => s.slug?.toLowerCase() === parsed.requestedSlug);
@@ -181,10 +209,14 @@ const MainApp: React.FC = () => {
         }
       } else if (viewMode === 'admin' && activeStore?.slug) {
         document.title = `Painel: ${activeStore.name} | 3facil.com`;
-        if (parsed.requestedSlug && parsed.requestedSlug !== activeStore.slug.toLowerCase()) {
+        if (!resolvedInitialUrlRef.current && parsed.requestedSlug && parsed.requestedSlug !== activeStore.slug.toLowerCase()) {
           return;
         }
-        const targetAdminUrl = `/${activeStore.slug}?admin=true`;
+        const adminParams = new URLSearchParams({ admin: 'true' });
+        if (adminTab !== 'items') {
+          adminParams.set('tab', adminTab);
+        }
+        const targetAdminUrl = `/${activeStore.slug}?${adminParams.toString()}`;
         const currentFull = `${window.location.pathname}${window.location.search}`;
         if (currentFull !== targetAdminUrl) {
           window.history.replaceState(null, '', targetAdminUrl);
@@ -215,7 +247,7 @@ const MainApp: React.FC = () => {
         }
       }
     } catch (e) {}
-  }, [viewMode, activeStore, stores]);
+  }, [viewMode, adminTab, activeStore, stores]);
 
   const handleOpenNewItem = () => {
     setItemToEdit(null);
@@ -263,6 +295,9 @@ const MainApp: React.FC = () => {
     if (mode === 'admin' && !currentUser) {
       setIsLoginModalOpen(true);
       return;
+    }
+    if (mode === 'admin' && currentUser?.role === 'lojista' && currentUser.storeId) {
+      selectStore(currentUser.storeId);
     }
     if (mode === 'admin' || mode === 'master') {
       resolvedInitialUrlRef.current = true;
@@ -329,6 +364,8 @@ const MainApp: React.FC = () => {
           {viewMode === 'admin' && currentUser && (
             <Suspense fallback={<PanelSkeleton isDark={isDark} />}>
               <AdminDashboard
+                activeTab={adminTab}
+                onTabChange={handleAdminTabChange}
                 onOpenNewItemModal={handleOpenNewItem}
                 onEditItem={handleEditItem}
                 onOpenSettingsModal={() => setIsSettingsModalOpen(true)}
@@ -385,6 +422,10 @@ const MainApp: React.FC = () => {
                 <PublicStoreView
                   onOpenAdmin={() => {
                     if (currentUser) {
+                      if (currentUser.role === 'lojista' && currentUser.storeId) {
+                        selectStore(currentUser.storeId);
+                      }
+                      resolvedInitialUrlRef.current = true;
                       setViewMode('admin');
                     } else {
                       setIsLoginModalOpen(true);

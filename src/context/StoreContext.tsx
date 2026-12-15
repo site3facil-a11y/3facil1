@@ -341,6 +341,11 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const logout = useCallback(() => {
     apiService.logout();
     setCurrentUser(null);
+    if (typeof window !== 'undefined') {
+      try {
+        window.sessionStorage.removeItem('3facil_admin_tab_v1');
+      } catch {}
+    }
   }, []);
 
   const refreshDatabaseStatus = async () => {

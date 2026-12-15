@@ -33,7 +33,8 @@ export default defineConfig(async () => {
             if (
               id.includes('node_modules/react/') ||
               id.includes('node_modules/react-dom/') ||
-              id.includes('node_modules/scheduler/')
+              id.includes('node_modules/scheduler/') ||
+              id.includes('commonjsHelpers')
             ) {
               return 'vendor-react';
             }
@@ -42,7 +43,6 @@ export default defineConfig(async () => {
             }
             if (
               id.includes('vite/preload-helper') ||
-              id.includes('commonjsHelpers') ||
               id.includes('src/context/') ||
               id.includes('src/services/') ||
               id.includes('src/utils/') ||

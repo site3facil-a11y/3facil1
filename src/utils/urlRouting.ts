@@ -28,6 +28,8 @@ export function isReservedStoreSlug(slug: string): boolean {
   return RESERVED_ROUTE_SEGMENTS.has((slug || '').toLowerCase().trim());
 }
 
+export type AdminPanelTab = 'items' | 'leads' | 'settings' | 'backup';
+
 export interface ParsedAppUrl {
   pathSlug: string;
   queryStoreSlug: string;
@@ -35,7 +37,17 @@ export interface ParsedAppUrl {
   requestedSlug: string;
   isAdminRoute: boolean;
   isMasterRoute: boolean;
+  adminTab?: AdminPanelTab;
   resetToken: string | null;
+}
+
+export function parseAdminTabParam(raw?: string | null): AdminPanelTab | undefined {
+  const val = (raw || '').toLowerCase().trim();
+  if (val === 'leads' || val === 'crm') return 'leads';
+  if (val === 'settings' || val === 'config' || val === 'configuracoes') return 'settings';
+  if (val === 'backup') return 'backup';
+  if (val === 'items' || val === 'anuncios') return 'items';
+  return undefined;
 }
 
 export function parseAppUrl(
@@ -52,6 +64,7 @@ export function parseAppUrl(
   const queryStoreSlug = (params.get('loja') || '').toLowerCase().trim();
   const queryStoreId = (params.get('store') || '').trim();
   const isAdminParam = params.get('admin') === 'true';
+  const adminTab = parseAdminTabParam(params.get('tab') || params.get('aba'));
 
   const isPathAdmin = pathSlug === 'admin' || pathSlug === 'painel';
   const isMasterRoute = pathSlug === 'master';
@@ -73,6 +86,7 @@ export function parseAppUrl(
     requestedSlug,
     isAdminRoute,
     isMasterRoute,
+    adminTab,
     resetToken,
   };
 }

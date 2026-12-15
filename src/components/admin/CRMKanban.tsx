@@ -1049,6 +1049,7 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                                   <button
                                     type="button"
                                     onClick={(e) => {
+                                      e.preventDefault();
                                       e.stopPropagation();
                                       handleMoveStep(lead, 'prev');
                                     }}
@@ -1066,6 +1067,7 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                                   <button
                                     type="button"
                                     onClick={(e) => {
+                                      e.preventDefault();
                                       e.stopPropagation();
                                       handleMoveStep(lead, 'next');
                                     }}
@@ -1088,6 +1090,7 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                               <button
                                 type="button"
                                 onClick={(e) => {
+                                  e.preventDefault();
                                   e.stopPropagation();
                                   setDeleteConfirmLead(lead);
                                 }}

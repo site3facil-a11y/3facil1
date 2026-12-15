@@ -51,6 +51,8 @@ import { SafeImage } from '../common/SafeImage';
 import { PanelSkeleton, ModalSkeleton } from '../common/SuspenseFallbacks';
 import { formatCurrency, formatNumber, generateProposalWhatsAppLink } from '../../utils/formatters';
 
+import { AdminPanelTab } from '../../utils/urlRouting';
+
 const CRMKanban = lazy(() =>
   import('./CRMKanban').then((m) => ({ default: m.CRMKanban }))
 );
@@ -59,6 +61,8 @@ const InstagramPostModal = lazy(() =>
 );
 
 interface AdminDashboardProps {
+  activeTab?: AdminPanelTab;
+  onTabChange?: (tab: AdminPanelTab) => void;
   onOpenNewItemModal: () => void;
   onEditItem: (item: StoreItem) => void;
   onOpenSettingsModal: () => void;
@@ -70,6 +74,8 @@ interface AdminDashboardProps {
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
+  activeTab: controlledActiveTab,
+  onTabChange,
   onOpenNewItemModal,
   onEditItem,
   onOpenSettingsModal,
@@ -98,7 +104,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const isDark = theme === 'dark';
 
-  const [activeTab, setActiveTab] = useState<'items' | 'leads' | 'settings' | 'backup'>('items');
+  const [internalActiveTab, setInternalActiveTab] = useState<AdminPanelTab>('items');
+  const activeTab = controlledActiveTab ?? internalActiveTab;
+  const setActiveTab = (tab: AdminPanelTab) => {
+    setInternalActiveTab(tab);
+    onTabChange?.(tab);
+  };
   const [searchTerm, setSearchTerm] = useState('');
   const [leadStatusFilter, setLeadStatusFilter] = useState<string>('todos');
   const [importText, setImportText] = useState('');
@@ -268,6 +279,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
         <div className="flex items-center flex-wrap gap-2">
           <button
+            type="button"
             onClick={onViewPublicStore}
             className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-medium border transition ${
               isDark 
@@ -280,6 +292,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('settings')}
             className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-medium border transition ${
               activeTab === 'settings'
@@ -294,6 +307,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={onOpenNewItemModal}
             className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md transition"
           >
@@ -439,6 +453,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Navegação por Abas do Painel */}
       <div className={`flex items-center flex-wrap gap-2 border-b pb-2 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
         <button
+          type="button"
           onClick={() => setActiveTab('items')}
           className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-semibold transition ${
             activeTab === 'items'
@@ -451,6 +466,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('leads')}
           className={`relative flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-semibold transition ${
             activeTab === 'leads'
@@ -468,6 +484,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('settings')}
           className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-semibold transition ${
             activeTab === 'settings'
@@ -480,6 +497,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('backup')}
           className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-semibold transition ${
             activeTab === 'backup'

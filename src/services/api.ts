@@ -42,8 +42,8 @@ export const apiFetch = async (url: string, options: RequestInit = {}): Promise<
     credentials: 'include' // Envia cookies httpOnly + SameSite em conjunto com o header Authorization: Bearer
   });
 
-  if ((response.status === 401 || response.status === 403) && token && !url.includes('/api/auth/login')) {
-    // Token expirado ou sem permissão suficiente: limpa token e despacha evento para UI redirecionar ao login
+  if (response.status === 401 && token && !url.includes('/api/auth/login')) {
+    // Token expirado ou inválido: limpa token e despacha evento para UI redirecionar ao login
     removeAuthToken();
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('auth:expired', { detail: { status: response.status, url } }));
