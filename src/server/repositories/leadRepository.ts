@@ -161,10 +161,14 @@ export const leadRepository = {
       conditions.push(`status = $${params.length}`);
     }
     if (filters.q && filters.q.trim()) {
-      params.push(`%${filters.q.trim()}%`);
-      const idx = params.length;
+      const rawQ = filters.q.trim();
+      const normalizedCode = rawQ.replace(/^#/, '').replace(/^lead-/i, '').toUpperCase();
+      params.push(`%${rawQ}%`);
+      const textIdx = params.length;
+      params.push(`${normalizedCode}%`);
+      const codePrefixIdx = params.length;
       conditions.push(
-        `(client_name ILIKE $${idx} OR client_phone ILIKE $${idx} OR COALESCE(item_title, '') ILIKE $${idx} OR COALESCE(client_message, '') ILIKE $${idx})`
+        `(client_name ILIKE $${textIdx} OR client_phone ILIKE $${textIdx} OR COALESCE(client_email, '') ILIKE $${textIdx} OR COALESCE(item_title, '') ILIKE $${textIdx} OR COALESCE(client_message, '') ILIKE $${textIdx} OR id ILIKE $${textIdx} OR REPLACE(UPPER(id), 'LEAD-', '') LIKE $${codePrefixIdx})`
       );
     }
 

@@ -26,15 +26,38 @@ import {
 } from 'lucide-react';
 import { StoreItem, StoreProfile, StoreType } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
-import { sanitizeImageUrl, getDefaultImageForItem } from '../../utils/formatters';
+import { formatCurrency } from '../../utils/formatters';
 import { CurrencyInput } from '../common/CurrencyInput';
 import { SafeImage } from '../common/SafeImage';
+
+const DEFAULT_PRODUCT_CATEGORIES = [
+  'Geral',
+  'Alimentação & Marmitas',
+  'Bebidas',
+  'Moda & Acessórios',
+  'Eletrônicos',
+  'Casa & Decoração',
+  'Beleza & Perfumaria',
+  'Informática',
+];
+
+const DEFAULT_SERVICE_CATEGORIES = [
+  'Consultoria',
+  'Manutenção & Reparos',
+  'Beleza & Estética',
+  'Saúde & Bem-estar',
+  'Aulas & Treinamentos',
+  'Design & Marketing',
+  'Reformas & Construção',
+  'Geral',
+];
 
 interface ItemFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   itemToEdit: StoreItem | null;
   store: StoreProfile;
+  onItemSaved?: (item: StoreItem, isEdit: boolean) => void;
 }
 
 export const ItemFormModal: React.FC<ItemFormModalProps> = ({
@@ -42,8 +65,9 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   onClose,
   itemToEdit,
   store,
+  onItemSaved,
 }) => {
-  const { addItem, updateItem } = useStoreContext();
+  const { addItem, updateItem, currentStoreItems } = useStoreContext();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Campos Básicos Comuns
@@ -89,6 +113,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
   // 3. Produto
   const [categoryProduct, setCategoryProduct] = useState('Geral');
+  const [isCustomProductCategory, setIsCustomProductCategory] = useState(false);
   const [priceProduct, setPriceProduct] = useState<number>(0);
   const [promotionalPrice, setPromotionalPrice] = useState<number>(0);
   const [sku, setSku] = useState('');
@@ -100,12 +125,28 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
   // 4. Serviço
   const [categoryService, setCategoryService] = useState('Consultoria');
+  const [isCustomServiceCategory, setIsCustomServiceCategory] = useState(false);
   const [priceService, setPriceService] = useState<number>(0);
   const [priceType, setPriceType] = useState<'fixo' | 'a_partir_de' | 'sob_consulta'>('a_partir_de');
   const [estimatedDuration, setEstimatedDuration] = useState('5 a 10 dias úteis');
   const [includedText, setIncludedText] = useState('');
 
+  const existingCategories = React.useMemo(() => {
+    const items = Array.isArray(currentStoreItems) ? currentStoreItems : [];
+    const fromItems = items
+      .map((it) => ('category' in it && it.category ? it.category.trim() : ''))
+      .filter(Boolean);
+    const base = store.type === 'servico' ? DEFAULT_SERVICE_CATEGORIES : DEFAULT_PRODUCT_CATEGORIES;
+    return Array.from(new Set([...base, ...fromItems]));
+  }, [currentStoreItems, store.type]);
+
+  const existingCategoriesRef = useRef(existingCategories);
+  existingCategoriesRef.current = existingCategories;
+
   useEffect(() => {
+    if (!isOpen) return;
+    const knownCategories = existingCategoriesRef.current;
+
     if (itemToEdit) {
       setTitle(itemToEdit.title);
       setDescription(itemToEdit.description);
@@ -143,7 +184,9 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
         setCityProperty(itemToEdit.city || store.city || 'São Paulo');
         setAmenitiesText((itemToEdit.amenities || []).join('\n'));
       } else if (itemToEdit.itemType === 'produto') {
-        setCategoryProduct(itemToEdit.category);
+        const cat = itemToEdit.category || 'Geral';
+        setCategoryProduct(cat);
+        setIsCustomProductCategory(!DEFAULT_PRODUCT_CATEGORIES.includes(cat) && !knownCategories.includes(cat));
         setPriceProduct(itemToEdit.price);
         setPromotionalPrice(itemToEdit.promotionalPrice || 0);
         setSku(itemToEdit.sku || '');
@@ -153,7 +196,9 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
         setConditionProduct(itemToEdit.condition as any);
         setColorsText((itemToEdit.colors || []).join('\n'));
       } else if (itemToEdit.itemType === 'servico') {
-        setCategoryService(itemToEdit.category);
+        const cat = itemToEdit.category || 'Consultoria';
+        setCategoryService(cat);
+        setIsCustomServiceCategory(!DEFAULT_SERVICE_CATEGORIES.includes(cat) && !knownCategories.includes(cat));
         setPriceService(itemToEdit.price);
         setPriceType(itemToEdit.priceType);
         setEstimatedDuration(itemToEdit.estimatedDuration || '');
@@ -166,6 +211,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       setFeatured(false);
       setImagesList([]);
       setNewImageUrl('');
+      setIsCustomProductCategory(false);
+      setIsCustomServiceCategory(false);
+      setCategoryProduct('Geral');
+      setCategoryService('Consultoria');
       setPriceCar(0);
       setPriceProperty(0);
       setCondoFee(0);
@@ -177,13 +226,14 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       setTransactionType('venda');
       setPropertyType('apartamento');
       setPriceProduct(0);
+      setPromotionalPrice(0);
       setPriceService(0);
       setNeighborhood('');
       setAmenitiesText('');
       setAccessoriesText('');
       setIncludedText('');
     }
-  }, [itemToEdit, isOpen, store]);
+  }, [itemToEdit, isOpen, store.id, store.city]);
 
   if (!isOpen) return null;
 
@@ -296,6 +346,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     e.preventDefault();
 
     const finalImages = imagesList;
+    let savedItem: StoreItem | null = null;
 
     if (store.type === 'veiculo') {
       const vehiclePayload = {
@@ -323,9 +374,9 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       };
 
       if (itemToEdit) {
-        updateItem({ ...itemToEdit, ...vehiclePayload });
+        savedItem = updateItem({ ...itemToEdit, ...vehiclePayload });
       } else {
-        addItem(vehiclePayload);
+        savedItem = addItem(vehiclePayload);
       }
     } else if (store.type === 'imovel') {
       const propertyPayload = {
@@ -352,9 +403,9 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       };
 
       if (itemToEdit) {
-        updateItem({ ...itemToEdit, ...propertyPayload });
+        savedItem = updateItem({ ...itemToEdit, ...propertyPayload });
       } else {
-        addItem(propertyPayload);
+        savedItem = addItem(propertyPayload);
       }
     } else if (store.type === 'produto') {
       const productPayload = {
@@ -376,9 +427,9 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       };
 
       if (itemToEdit) {
-        updateItem({ ...itemToEdit, ...productPayload });
+        savedItem = updateItem({ ...itemToEdit, ...productPayload });
       } else {
-        addItem(productPayload);
+        savedItem = addItem(productPayload);
       }
     } else if (store.type === 'servico') {
       const servicePayload = {
@@ -396,10 +447,14 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       };
 
       if (itemToEdit) {
-        updateItem({ ...itemToEdit, ...servicePayload });
+        savedItem = updateItem({ ...itemToEdit, ...servicePayload });
       } else {
-        addItem(servicePayload);
+        savedItem = addItem(servicePayload);
       }
+    }
+
+    if (savedItem && onItemSaved) {
+      onItemSaved(savedItem, Boolean(itemToEdit));
     }
 
     onClose();
@@ -712,6 +767,13 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                 </button>
               </div>
 
+              <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/90 text-[11px] text-slate-400 leading-relaxed space-y-1">
+                <p className="font-semibold text-slate-200">Como escolher boas fotos:</p>
+                <p>
+                  Prefira fotos claras e de frente para o item (JPG, PNG ou WebP até 5MB). A imagem marcada como <strong className="text-blue-400">Capa (#1)</strong> aparece primeiro na vitrine. Se você ainda não tiver foto, o anúncio ficará com um aviso limpo de “Sem foto cadastrada”.
+                </p>
+              </div>
+
               {/* Alerta de Progresso */}
               {uploadProgress && (
                 <div className="flex items-center space-x-2 p-2.5 rounded-xl bg-blue-950/60 border border-blue-800/80 text-blue-300 text-xs animate-pulse">
@@ -821,9 +883,66 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   Adicionar Link
                 </button>
               </div>
+              {/* Pré-visualização de como o card aparece na vitrine pública */}
+              <div className="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Pré-visualização na Vitrine
+                  </span>
+                  <span className="text-[10px] text-slate-500">
+                    Atualiza em tempo real antes de salvar
+                  </span>
+                </div>
+                <div className="max-w-xs rounded-2xl overflow-hidden border border-slate-800 bg-slate-900 shadow-sm">
+                  <div className="relative aspect-[16/10] bg-slate-950 flex items-center justify-center overflow-hidden">
+                    {imagesList[0] ? (
+                      <SafeImage
+                        src={imagesList[0]}
+                        alt={title || 'Pré-visualização do anúncio'}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center gap-1.5 text-slate-500 px-3 text-center">
+                        <ImageIcon className="h-7 w-7 opacity-60" />
+                        <span className="text-[11px] font-semibold">Sem foto cadastrada</span>
+                      </div>
+                    )}
+                    {featured && (
+                      <span className="absolute top-2 left-2 bg-amber-500 text-slate-950 text-[10px] font-bold px-2 py-0.5 rounded-full shadow">
+                        ⭐ Destaque
+                      </span>
+                    )}
+                  </div>
+                  <div className="p-3 space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-blue-400">
+                      {store.type === 'produto'
+                        ? categoryProduct || 'Geral'
+                        : store.type === 'servico'
+                        ? categoryService || 'Serviço'
+                        : store.type === 'veiculo'
+                        ? `${brand || 'Marca'} ${model || ''}`.trim()
+                        : neighborhood || 'Imóvel'}
+                    </span>
+                    <p className="text-xs font-bold text-white truncate">
+                      {title.trim() || 'Título do anúncio aparecerá aqui'}
+                    </p>
+                    <p className="text-xs font-extrabold text-emerald-400">
+                      {store.type === 'servico' && priceType === 'sob_consulta'
+                        ? 'Sob Consulta'
+                        : store.type === 'produto'
+                        ? formatCurrency(promotionalPrice > 0 ? promotionalPrice : priceProduct)
+                        : store.type === 'servico'
+                        ? formatCurrency(priceService)
+                        : store.type === 'veiculo'
+                        ? formatCurrency(priceCar)
+                        : formatCurrency(priceProperty)}
+                    </p>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div className="flex items-center pt-1">
+            <div className="space-y-1.5 pt-1">
               <label className="flex items-center space-x-2 cursor-pointer">
                 <input
                   type="checkbox"
@@ -831,10 +950,13 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   onChange={(e) => setFeatured(e.target.checked)}
                   className="w-4 h-4 rounded bg-slate-950 border-slate-800 text-blue-600 focus:ring-0"
                 />
-                <span className="text-xs text-slate-300 font-medium">
-                  ⭐ Destacar este item na página inicial
+                <span className="text-xs text-slate-200 font-semibold">
+                  ⭐ Destacar este item na vitrine
                 </span>
               </label>
+              <p className="text-[11px] text-slate-400 pl-6 leading-relaxed">
+                Itens marcados como Destaque recebem um selo dourado no card e são filtrados quando o visitante clica em “Apenas Destaques” na vitrine.
+              </p>
             </div>
           </div>
 
@@ -955,14 +1077,53 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Categoria *</label>
-                  <input
-                    type="text"
-                    required
-                    value={categoryProduct}
-                    onChange={(e) => setCategoryProduct(e.target.value)}
-                    className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
-                  />
+                  <label htmlFor="product-category-select" className="block text-xs text-slate-300 mb-1">
+                    Categoria *
+                  </label>
+                  {!isCustomProductCategory ? (
+                    <select
+                      id="product-category-select"
+                      value={existingCategories.includes(categoryProduct) ? categoryProduct : '__custom__'}
+                      onChange={(e) => {
+                        if (e.target.value === '__custom__') {
+                          setIsCustomProductCategory(true);
+                          setCategoryProduct('');
+                        } else {
+                          setCategoryProduct(e.target.value);
+                        }
+                      }}
+                      className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
+                    >
+                      {existingCategories.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                      <option value="__custom__">+ Criar nova categoria...</option>
+                    </select>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <input
+                        id="product-category-custom"
+                        type="text"
+                        required
+                        placeholder="Digite a nova categoria (ex: Marmitas)"
+                        value={categoryProduct}
+                        onChange={(e) => setCategoryProduct(e.target.value)}
+                        className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-blue-500/60 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsCustomProductCategory(false);
+                          if (!categoryProduct.trim()) setCategoryProduct(existingCategories[0] || 'Geral');
+                        }}
+                        className="text-[11px] text-blue-400 hover:underline"
+                      >
+                        Escolher das sugestões
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div>
@@ -1000,14 +1161,53 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Categoria *</label>
-                  <input
-                    type="text"
-                    required
-                    value={categoryService}
-                    onChange={(e) => setCategoryService(e.target.value)}
-                    className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
-                  />
+                  <label htmlFor="service-category-select" className="block text-xs text-slate-300 mb-1">
+                    Categoria *
+                  </label>
+                  {!isCustomServiceCategory ? (
+                    <select
+                      id="service-category-select"
+                      value={existingCategories.includes(categoryService) ? categoryService : '__custom__'}
+                      onChange={(e) => {
+                        if (e.target.value === '__custom__') {
+                          setIsCustomServiceCategory(true);
+                          setCategoryService('');
+                        } else {
+                          setCategoryService(e.target.value);
+                        }
+                      }}
+                      className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
+                    >
+                      {existingCategories.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                      <option value="__custom__">+ Criar nova categoria...</option>
+                    </select>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <input
+                        id="service-category-custom"
+                        type="text"
+                        required
+                        placeholder="Digite a nova categoria (ex: Elétrica)"
+                        value={categoryService}
+                        onChange={(e) => setCategoryService(e.target.value)}
+                        className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-purple-500/60 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsCustomServiceCategory(false);
+                          if (!categoryService.trim()) setCategoryService(existingCategories[0] || 'Consultoria');
+                        }}
+                        className="text-[11px] text-purple-400 hover:underline"
+                      >
+                        Escolher das sugestões
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 <div>

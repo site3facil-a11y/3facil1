@@ -7,6 +7,7 @@ import { normalizeStoreType, normalizeStateUF } from '../validation/schemas.js';
 import { optionalAuthenticateToken } from '../../middlewares/auth.js';
 import { storeRepository } from '../repositories/storeRepository.js';
 import { sanitizeStoreSlug, isReservedStoreSlug } from '../../utils/urlRouting.js';
+import { formatOrderCode, formatPaymentMethodLabel, getOrderStageInfo } from '../../utils/formatters.js';
 
 const router = Router();
 
@@ -335,6 +336,183 @@ router.get('/check-slug/:slug', async (req: Request, res: Response) => {
     });
   } catch {
     res.status(500).json({ available: false, slug: '', reason: 'Erro ao verificar disponibilidade.' });
+  }
+});
+
+/**
+ * GET /api/public/track-order?code=2F371D&slug=resto
+ * Acompanhamento público seguro de pedido/solicitação pelo código curto (#XXXXXX) sem necessidade de login.
+ * Retorna APENAS status, etapa, resumo do item, modalidade e primeiro nome do cliente (ZERO telefone, e-mail ou endereço completo).
+ */
+router.get('/track-order', async (req: Request, res: Response) => {
+  try {
+    const rawCodeInput = typeof req.query.code === 'string' ? req.query.code.trim() : '';
+    const requestedSlug =
+      typeof req.query.slug === 'string' && req.query.slug.trim()
+        ? req.query.slug.trim().toLowerCase()
+        : undefined;
+
+    const cleanCode = rawCodeInput.replace(/^#/, '').replace(/^lead-/i, '').toUpperCase();
+    if (!/^[A-Z0-9-]{4,36}$/.test(cleanCode)) {
+      return res.status(400).json({
+        error: {
+          code: 'INVALID_ORDER_CODE',
+          message: 'Informe um código de pedido válido (ex: 2F371D).'
+        }
+      });
+    }
+
+    let matchedStore: any = null;
+    let matchedLead: any = null;
+    const dbAvailable = await isPostgresAvailable();
+
+    if (dbAvailable) {
+      let client: any = null;
+      try {
+        client = await pool.connect();
+
+        if (requestedSlug) {
+          const sRes = await client.query(
+            'SELECT * FROM usuarios.lojas WHERE LOWER(slug) = LOWER($1) LIMIT 1',
+            [requestedSlug]
+          );
+          if (sRes.rows.length > 0) {
+            matchedStore = mapPgStoreRow(sRes.rows[0]);
+          }
+        }
+
+        const safeQueryLead = async (sql: string, params: any[]) =>
+          client.query(sql, params).catch(() => ({ rows: [] as any[] }));
+
+        const prefixPattern = `${cleanCode}%`;
+        const storeFilter = matchedStore ? ' AND loja_id = $2' : '';
+        const queryParams = matchedStore ? [prefixPattern, matchedStore.id] : [prefixPattern];
+
+        const [lojaRes, servRes, autoRes, imovRes] = await Promise.all([
+          safeQueryLead(
+            `SELECT id, loja_id, item_title, COALESCE(NULLIF(item_type, ''), 'produto') as item_type, item_price, client_name, proposal_value, payment_method, order_type, quantity, status, updated_at, created_at FROM loja.pedidos WHERE REPLACE(UPPER(id), 'LEAD-', '') LIKE $1${storeFilter} ORDER BY created_at DESC LIMIT 1`,
+            queryParams
+          ),
+          safeQueryLead(
+            `SELECT id, loja_id, item_title, COALESCE(NULLIF(item_type, ''), 'servico') as item_type, item_price, client_name, proposal_value, payment_method, NULL::varchar as order_type, 1 as quantity, status, updated_at, created_at FROM servicos.orcamentos WHERE REPLACE(UPPER(id), 'LEAD-', '') LIKE $1${storeFilter} ORDER BY created_at DESC LIMIT 1`,
+            queryParams
+          ),
+          safeQueryLead(
+            `SELECT id, loja_id, item_title, COALESCE(NULLIF(item_type, ''), 'veiculo') as item_type, item_price, client_name, proposal_value, payment_method, NULL::varchar as order_type, 1 as quantity, status, updated_at, created_at FROM autos.propostas WHERE REPLACE(UPPER(id), 'LEAD-', '') LIKE $1${storeFilter} ORDER BY created_at DESC LIMIT 1`,
+            queryParams
+          ),
+          safeQueryLead(
+            `SELECT id, loja_id, item_title, COALESCE(NULLIF(item_type, ''), 'imovel') as item_type, item_price, client_name, proposal_value, payment_method, NULL::varchar as order_type, 1 as quantity, status, updated_at, created_at FROM imoveis.propostas WHERE REPLACE(UPPER(id), 'LEAD-', '') LIKE $1${storeFilter} ORDER BY created_at DESC LIMIT 1`,
+            queryParams
+          )
+        ]);
+
+        const candidate = lojaRes.rows[0] || servRes.rows[0] || autoRes.rows[0] || imovRes.rows[0];
+        if (candidate) {
+          matchedLead = {
+            id: candidate.id,
+            storeId: candidate.loja_id,
+            itemTitle: candidate.item_title,
+            itemType: candidate.item_type,
+            itemPrice: Number(candidate.item_price) || 0,
+            proposalValue: candidate.proposal_value !== null && candidate.proposal_value !== undefined ? Number(candidate.proposal_value) : undefined,
+            paymentMethod: candidate.payment_method,
+            orderType: candidate.order_type || undefined,
+            quantity: candidate.quantity ? Number(candidate.quantity) : 1,
+            clientName: candidate.client_name || '',
+            status: candidate.status || 'novo',
+            createdAt: safeIsoDate(candidate.created_at),
+            updatedAt: safeIsoDate(candidate.updated_at),
+          };
+
+          if (!matchedStore) {
+            const storeLookup = await client.query(
+              'SELECT * FROM usuarios.lojas WHERE id = $1 LIMIT 1',
+              [candidate.loja_id]
+            );
+            if (storeLookup.rows.length > 0) {
+              matchedStore = mapPgStoreRow(storeLookup.rows[0]);
+            }
+          }
+        }
+      } catch (err: any) {
+        console.warn('[PublicTrackOrder] Falha ao consultar PG:', err?.message);
+      } finally {
+        if (client) client.release();
+      }
+    }
+
+    if (!matchedLead) {
+      const diskStores = diskStorage.getStores();
+      const targetDiskStore = requestedSlug
+        ? diskStores.find((s) => s.slug?.toLowerCase() === requestedSlug)
+        : undefined;
+
+      if (!requestedSlug || targetDiskStore) {
+        const diskLead = diskStorage.getLeads().find((l) => {
+          if (targetDiskStore && l.storeId !== targetDiskStore.id) return false;
+          const rawId = (l.id || '').replace(/^lead-/i, '').toUpperCase();
+          return rawId.startsWith(cleanCode);
+        });
+
+        if (diskLead) {
+          matchedLead = diskLead;
+          matchedStore =
+            targetDiskStore || diskStores.find((s) => s.id === diskLead.storeId) || null;
+        }
+      }
+    }
+
+    if (!matchedLead || !matchedStore || matchedStore.isPublished === false) {
+      return res.status(404).json({
+        error: {
+          code: 'ORDER_NOT_FOUND',
+          message: 'Nenhum pedido encontrado com esse código nesta loja. Confira o código e tente novamente.'
+        }
+      });
+    }
+
+    const firstName = String(matchedLead.clientName || 'Cliente').trim().split(/\s+/)[0] || 'Cliente';
+    const stageInfo = getOrderStageInfo(matchedLead.status, matchedStore.type || matchedLead.itemType);
+    const totalAmount =
+      typeof matchedLead.proposalValue === 'number' && matchedLead.proposalValue > 0
+        ? matchedLead.proposalValue
+        : Number(matchedLead.itemPrice || 0);
+
+    return res.json({
+      success: true,
+      order: {
+        orderCode: formatOrderCode(matchedLead.id),
+        firstName,
+        storeId: matchedStore.id,
+        storeName: matchedStore.name,
+        storeSlug: matchedStore.slug,
+        storeType: matchedStore.type,
+        storeWhatsapp: matchedStore.whatsapp || '',
+        storePhone: matchedStore.phone || '',
+        itemTitle: matchedLead.itemTitle || 'Pedido na Loja',
+        quantity: matchedLead.quantity || 1,
+        totalAmount,
+        orderType: matchedLead.orderType,
+        paymentMethod: matchedLead.paymentMethod,
+        paymentLabel: formatPaymentMethodLabel(matchedLead.paymentMethod, matchedLead.orderType),
+        status: matchedLead.status || 'novo',
+        statusLabel: stageInfo.statusLabel,
+        stageIndex: stageInfo.stageIndex,
+        isCancelled: stageInfo.isCancelled,
+        stages: stageInfo.stages,
+        createdAt: matchedLead.createdAt,
+        updatedAt: matchedLead.updatedAt || matchedLead.createdAt,
+      }
+    });
+  } catch (err: any) {
+    console.error('[PublicTrackOrder] Erro inesperado:', err?.message || err);
+    return res.status(500).json({
+      error: {
+        code: 'ORDER_TRACKING_ERROR',
+        message: 'Não foi possível consultar o pedido agora.'
+      }
+    });
   }
 });
 

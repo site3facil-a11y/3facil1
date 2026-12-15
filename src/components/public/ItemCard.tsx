@@ -22,7 +22,8 @@ import {
   Building2,
   Plus,
   Minus,
-  Check
+  Check,
+  ImageOff
 } from 'lucide-react';
 import { StoreItem, StoreProfile } from '../../types/store';
 import { formatCurrency, formatNumber, generateWhatsAppLink, normalizeImageUrl } from '../../utils/formatters';
@@ -70,8 +71,23 @@ export const ItemCard: React.FC<ItemCardProps> = ({
     : '';
 
   const mainImage = rawImage ? normalizeImageUrl(rawImage) : '';
+  const hasValidImage = Boolean(mainImage) && !imgError;
 
   const waUrl = store.whatsapp ? generateWhatsAppLink(store.whatsapp, item, store) : '#';
+
+  const getNoPhotoIcon = () => {
+    switch (item.itemType) {
+      case 'veiculo':
+        return <CarIcon className="w-7 h-7" />;
+      case 'imovel':
+        return <Building2 className="w-7 h-7" />;
+      case 'servico':
+        return <Clock className="w-7 h-7" />;
+      case 'produto':
+      default:
+        return <ShoppingBag className="w-7 h-7" />;
+    }
+  };
 
   return (
     <div className={`group rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col flex-1 border ${
@@ -87,18 +103,39 @@ export const ItemCard: React.FC<ItemCardProps> = ({
           isDark ? 'bg-slate-950' : 'bg-slate-100'
         }`}
       >
-        <SafeImage
-          src={mainImage}
-          alt={item.title}
-          onError={() => setImgError(true)}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-        />
-        {!imgError && (
-          <div className={`absolute inset-0 ${
-            isDark 
-              ? 'bg-gradient-to-t from-slate-950/80 via-transparent to-transparent' 
-              : 'bg-gradient-to-t from-black/60 via-transparent to-transparent'
-          }`} />
+        {hasValidImage ? (
+          <>
+            <SafeImage
+              src={mainImage}
+              alt={item.title}
+              onError={() => setImgError(true)}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            />
+            <div className={`absolute inset-0 ${
+              isDark 
+                ? 'bg-gradient-to-t from-slate-950/80 via-transparent to-transparent' 
+                : 'bg-gradient-to-t from-black/60 via-transparent to-transparent'
+            }`} />
+          </>
+        ) : (
+          <div
+            className={`w-full h-full flex flex-col items-center justify-center p-4 text-center select-none ${
+              isDark
+                ? 'bg-gradient-to-br from-slate-900 via-slate-950 to-slate-900 text-slate-400'
+                : 'bg-gradient-to-br from-slate-50 via-slate-100 to-slate-200/70 text-slate-500'
+            }`}
+          >
+            <div
+              className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-2 border ${
+                isDark ? 'bg-slate-800/80 border-slate-700 text-slate-400' : 'bg-white border-slate-200 text-slate-400 shadow-xs'
+              }`}
+            >
+              {rawImage ? <ImageOff className="w-6 h-6" /> : getNoPhotoIcon()}
+            </div>
+            <span className={`text-xs font-semibold ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+              {rawImage ? 'Foto indisponível' : 'Sem foto cadastrada'}
+            </span>
+          </div>
         )}
 
         {/* Badges no Topo da Foto */}
@@ -124,15 +161,15 @@ export const ItemCard: React.FC<ItemCardProps> = ({
             )}
           </div>
 
-          {!imgError && item.images && item.images.length > 1 && (
+          {hasValidImage && item.images && item.images.length > 1 && (
             <span className="bg-slate-950/80 text-slate-200 text-[10px] font-medium px-2 py-0.5 rounded-md border border-slate-700/60 backdrop-blur-sm">
               +{item.images.length - 1} fotos
             </span>
           )}
         </div>
 
-        {/* Categoria / Localização Sobreposta */}
-        {!imgError && (
+        {/* Categoria / Localização Sobreposta (apenas quando há foto) */}
+        {hasValidImage && (
           <div className="absolute bottom-2.5 left-2.5 right-2.5 text-xs text-white truncate drop-shadow">
             {item.itemType === 'imovel' && (
               <span className="flex items-center gap-1 text-[11px] font-medium text-white">
@@ -164,6 +201,14 @@ export const ItemCard: React.FC<ItemCardProps> = ({
       <div className="p-4 flex-1 flex flex-col justify-between">
         
         <div>
+          {!hasValidImage && (
+            <div className={`mb-1 text-[11px] font-medium truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              {item.itemType === 'imovel' && `${item.neighborhood}, ${item.city}`}
+              {item.itemType === 'veiculo' && `${item.yearFab}/${item.yearModel} • ${item.brand}`}
+              {item.itemType === 'produto' && `${item.category || 'Geral'}${item.brand ? ` • ${item.brand}` : ''}`}
+              {item.itemType === 'servico' && `${item.category || 'Serviço'}`}
+            </div>
+          )}
           {/* Título */}
           <h3 
             onClick={() => onClickDetails(item)}

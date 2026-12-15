@@ -30,7 +30,8 @@ import {
   QrCode,
   ShieldCheck,
   Lock,
-  FileText
+  FileText,
+  PackageCheck
 } from 'lucide-react';
 import { generateGeneralWhatsAppLink, generateWhatsAppLeadLink, formatCurrency } from '../../utils/formatters';
 import { useStoreCart } from '../../hooks/useStoreCart';
@@ -53,6 +54,9 @@ const TermsAndPrivacyModal = lazy(() =>
 const CartDrawer = lazy(() =>
   import('./CartDrawer').then((m) => ({ default: m.CartDrawer }))
 );
+const OrderTrackingModal = lazy(() =>
+  import('./OrderTrackingModal').then((m) => ({ default: m.OrderTrackingModal }))
+);
 
 interface PublicStoreViewProps {
   onOpenAdmin: () => void;
@@ -73,6 +77,8 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState<'terms' | 'privacy'>('terms');
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isTrackingModalOpen, setIsTrackingModalOpen] = useState(false);
+  const [trackingInitialCode, setTrackingInitialCode] = useState('');
 
   const cart = useStoreCart(activeStore?.id, activeStore?.type, currentStoreItems);
   const isProductStore = activeStore?.type === 'produto';
@@ -88,6 +94,26 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     setSelectedItemForDetails(null);
     if (typeof window !== 'undefined') {
       window.history.replaceState(null, '', window.location.pathname);
+    }
+  };
+
+  const handleOpenTrackingModal = (code?: string) => {
+    const clean = code ? code.replace(/^#/, '').toUpperCase() : '';
+    setTrackingInitialCode(clean);
+    setIsTrackingModalOpen(true);
+    if (typeof window !== 'undefined' && clean) {
+      window.history.replaceState(null, '', `${window.location.pathname}?pedido=${encodeURIComponent(clean)}`);
+    }
+  };
+
+  const handleCloseTrackingModal = () => {
+    setIsTrackingModalOpen(false);
+    setTrackingInitialCode('');
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('pedido')) {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
     }
   };
 
@@ -134,7 +160,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     window.open(url, '_blank');
   };
 
-  // Abre automaticamente o item quando o link compartilhado contém ?item=ID
+  // Abre automaticamente o item (?item=ID) ou rastreamento (?pedido=CODE) quando o link compartilhado contém parâmetros
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
@@ -142,6 +168,11 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     if (itemId) {
       const found = currentStoreItems.find((i) => i.id === itemId);
       if (found) setSelectedItemForDetails(found);
+    }
+    const orderCode = params.get('pedido');
+    if (orderCode && orderCode.trim().length >= 4) {
+      setTrackingInitialCode(orderCode.trim().replace(/^#/, '').toUpperCase());
+      setIsTrackingModalOpen(true);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentStoreItems.length]);
@@ -255,7 +286,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   const generalWaUrl = activeStore.whatsapp ? generateGeneralWhatsAppLink(activeStore) : '#';
 
   return (
-    <div className="space-y-6 pb-28">
+    <div className="space-y-6 pb-40 sm:pb-36">
       
       {/* 1. Hero da Loja com Busca */}
       <StoreHero
@@ -264,6 +295,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
         totalItemsCount={currentStoreItems.length}
         onOpenWhatsAppLead={() => handleOpenWhatsAppModal(null)}
         onOpenQRCode={() => setIsQRCodeOpen(true)}
+        onOpenTrackOrder={() => handleOpenTrackingModal()}
         cartItemsCount={isProductStore ? cart.totalItemsCount : 0}
         onOpenCart={isProductStore ? () => setIsCartOpen(true) : undefined}
       />
@@ -365,15 +397,18 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
               <span>Chamar no WhatsApp</span>
             </button>
           )}
-          {activeStore.email && (
-            <a
-              href={`mailto:${activeStore.email}?subject=Dúvida sobre produtos/serviços - ${encodeURIComponent(activeStore.name)}`}
-              className="w-full sm:w-auto flex items-center justify-center space-x-2 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white px-4 py-3 rounded-xl font-medium text-xs border border-slate-700 transition"
-            >
-              <Mail className="h-4 w-4" />
-              <span>{activeStore.email}</span>
-            </a>
-          )}
+          <button
+            type="button"
+            onClick={() => handleOpenTrackingModal()}
+            className={`w-full sm:w-auto flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold text-xs border transition ${
+              isDark
+                ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+                : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200'
+            }`}
+          >
+            <PackageCheck className="h-4 w-4 text-blue-500" />
+            <span>Acompanhar Pedido</span>
+          </button>
         </div>
       </div>
 
@@ -521,6 +556,23 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
             onRemoveItem={cart.removeFromCart}
             onClearCart={cart.clearCart}
             onSubmitOrder={submitCartOrder}
+            onOpenTrackOrder={(code) => {
+              setIsCartOpen(false);
+              handleOpenTrackingModal(code);
+            }}
+          />
+        </Suspense>
+      )}
+
+      {isTrackingModalOpen && (
+        <Suspense fallback={<ModalSkeleton isDark={isDark} label="Consultando pedido..." />}>
+          <OrderTrackingModal
+            isOpen={isTrackingModalOpen}
+            onClose={handleCloseTrackingModal}
+            initialCode={trackingInitialCode}
+            storeSlug={activeStore.slug}
+            storeName={activeStore.name}
+            isDark={isDark}
           />
         </Suspense>
       )}

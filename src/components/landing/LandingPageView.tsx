@@ -43,7 +43,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   onSelectStoreAndGoToAdmin,
   onGoToMasterAdmin,
 }) => {
-  const { stores, items, theme } = useStoreContext();
+  const { stores, items, theme, currentUser } = useStoreContext();
   const isDark = theme === 'dark';
 
   // Lojas de demonstração oficiais de cada um dos 4 segmentos (carregadas via /api/public/bootstrap)
@@ -231,9 +231,20 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                       </div>
                       <div>
                         <h3 className="font-bold text-base sm:text-lg">{niche.title}</h3>
-                        <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${niche.badgeBg}`}>
-                          {niche.tag}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${niche.badgeBg}`}>
+                            {niche.tag}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                              isDark
+                                ? 'bg-amber-500/10 text-amber-300 border-amber-500/25'
+                                : 'bg-amber-50 text-amber-700 border-amber-200'
+                            }`}
+                          >
+                            Demonstração
+                          </span>
+                        </div>
                       </div>
                     </div>
 
@@ -284,16 +295,21 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
 
-                  {niche.store && (
-                    <button
-                      onClick={() => onSelectStoreAndGoToAdmin(niche.store.id)}
-                      className={`w-full sm:w-auto py-2.5 px-3 rounded-xl border text-xs font-medium transition ${
-                        isDark ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
-                      }`}
-                    >
-                      Gerenciar
-                    </button>
-                  )}
+                  {niche.store &&
+                    currentUser &&
+                    (currentUser.role === 'superadmin' ||
+                      (currentUser.role === 'lojista' && currentUser.storeId === niche.store.id)) && (
+                      <button
+                        onClick={() => onSelectStoreAndGoToAdmin(niche.store!.id)}
+                        className={`w-full sm:w-auto py-2.5 px-3 rounded-xl border text-xs font-medium transition ${
+                          isDark
+                            ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+                            : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        Gerenciar
+                      </button>
+                    )}
                 </div>
 
               </div>

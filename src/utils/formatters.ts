@@ -14,6 +14,97 @@ export const formatNumber = (value: number | undefined | null): string => {
   return new Intl.NumberFormat('pt-BR').format(value);
 };
 
+export const getRawOrderCode = (leadId?: string | null): string => {
+  if (!leadId || typeof leadId !== 'string') return '';
+  return leadId.trim().replace(/^#/, '').replace(/^lead-/i, '').slice(0, 6).toUpperCase();
+};
+
+export const formatOrderCode = (leadId?: string | null): string => {
+  const raw = getRawOrderCode(leadId);
+  return raw ? `#${raw}` : '';
+};
+
+export const formatPhoneBR = (rawPhone?: string | null): string => {
+  if (!rawPhone || typeof rawPhone !== 'string') return '';
+  const digits = rawPhone.replace(/\D/g, '');
+  if (!digits) return rawPhone.trim();
+  const local =
+    digits.startsWith('55') && (digits.length === 12 || digits.length === 13)
+      ? digits.slice(2)
+      : digits;
+
+  if (local.length === 11) {
+    return `(${local.slice(0, 2)}) ${local.slice(2, 7)}-${local.slice(7)}`;
+  }
+  if (local.length === 10) {
+    return `(${local.slice(0, 2)}) ${local.slice(2, 6)}-${local.slice(6)}`;
+  }
+  return rawPhone.trim();
+};
+
+export interface OrderStageStep {
+  key: 'novo' | 'em_contato' | 'fechado';
+  label: string;
+  description: string;
+}
+
+export const getOrderStageTimeline = (storeType?: string): OrderStageStep[] => {
+  if (storeType === 'produto') {
+    return [
+      { key: 'novo', label: 'Pedido Recebido', description: 'Recebemos seu pedido e estamos conferindo os itens.' },
+      { key: 'em_contato', label: 'Em Preparo / Rota', description: 'Seu pedido está sendo separado ou saiu para entrega.' },
+      { key: 'fechado', label: 'Concluído', description: 'Pedido entregue ou retirado com sucesso.' },
+    ];
+  }
+  if (storeType === 'servico') {
+    return [
+      { key: 'novo', label: 'Solicitação Recebida', description: 'Recebemos seu pedido de atendimento.' },
+      { key: 'em_contato', label: 'Agendamento / Em Análise', description: 'Estamos alinhando horário e detalhes com você.' },
+      { key: 'fechado', label: 'Concluído', description: 'Serviço finalizado.' },
+    ];
+  }
+  return [
+    { key: 'novo', label: 'Recebido', description: 'Sua solicitação foi registrada na loja.' },
+    { key: 'em_contato', label: 'Em Atendimento', description: 'A equipe está atendendo sua solicitação.' },
+    { key: 'fechado', label: 'Concluído', description: 'Atendimento finalizado.' },
+  ];
+};
+
+export const getOrderStageInfo = (status?: string, storeType?: string) => {
+  const stages = getOrderStageTimeline(storeType);
+  const s = (status || 'novo').toLowerCase();
+  if (s === 'cancelado' || s === 'perdido') {
+    return {
+      stageIndex: -1,
+      isCancelled: true,
+      statusLabel: s === 'cancelado' ? 'Cancelado' : 'Encerrado',
+      stages,
+    };
+  }
+  if (s === 'fechado' || s === 'atendido' || s === 'aprovado') {
+    return {
+      stageIndex: 2,
+      isCancelled: false,
+      statusLabel: stages[2].label,
+      stages,
+    };
+  }
+  if (s === 'em_contato' || s === 'em_atendimento' || s === 'proposta_enviada') {
+    return {
+      stageIndex: 1,
+      isCancelled: false,
+      statusLabel: stages[1].label,
+      stages,
+    };
+  }
+  return {
+    stageIndex: 0,
+    isCancelled: false,
+    statusLabel: stages[0].label,
+    stages,
+  };
+};
+
 // Faz o parsing de valores em reais digitados pelo usuário (ex: "1.500,00", "50000")
 export const parseCurrencyInput = (input: string | number): number => {
   if (typeof input === 'number') return isNaN(input) ? 0 : input;
@@ -480,8 +571,9 @@ const CART_PAYMENT_LABELS: Record<string, string> = {
   outro: 'A Combinar',
 };
 
-export const formatPaymentMethodLabel = (method?: string): string => {
-  if (!method) return 'A Combinar';
+export const formatPaymentMethodLabel = (method?: string, orderType?: 'entrega' | 'retirada'): string => {
+  if (!method) return orderType === 'retirada' ? 'A Combinar na Retirada' : 'A Combinar';
+  if (method === 'outro' && orderType === 'retirada') return 'A Combinar na Retirada';
   return CART_PAYMENT_LABELS[method] || method;
 };
 
@@ -497,7 +589,7 @@ export const formatCartOrderCrmMessage = (order: CartOrderWhatsAppData): string 
       ? 'Retirada na loja'
       : `Entrega: ${order.deliveryAddress?.trim() || 'A combinar'}`;
 
-  const paymentText = formatPaymentMethodLabel(order.paymentMethod);
+  const paymentText = formatPaymentMethodLabel(order.paymentMethod, order.orderType);
   const changeText =
     order.paymentMethod === 'dinheiro_entrega' && order.changeFor
       ? ` (Troco para ${order.changeFor})`
@@ -536,11 +628,11 @@ export const formatCartOrderWhatsAppMessage = (
       ? '🏬 Retirada no local / balcão'
       : '🚚 Entrega no endereço';
 
-  const paymentLabel = formatPaymentMethodLabel(order.paymentMethod);
+  const paymentLabel = formatPaymentMethodLabel(order.paymentMethod, order.orderType);
 
   let msg = `🛒 *NOVO PEDIDO${orderRef} — ${store.name}*\n\n`;
   msg += `*Cliente:* ${order.clientName.trim()}\n`;
-  msg += `*WhatsApp:* ${order.clientPhone.trim()}\n`;
+  msg += `*WhatsApp:* ${formatPhoneBR(order.clientPhone.trim())}\n`;
   if (order.clientEmail?.trim() && !order.clientEmail.endsWith('@cliente.3facil.com')) {
     msg += `*E-mail:* ${order.clientEmail.trim()}\n`;
   }

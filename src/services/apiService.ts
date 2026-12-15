@@ -1,4 +1,12 @@
-import { StoreProfile, StoreItem, ProposalLead, SaaSPlatformSettings, ServiceScheduleUpdatePayload } from '../types/store';
+import {
+  StoreProfile,
+  StoreItem,
+  ProposalLead,
+  SaaSPlatformSettings,
+  ServiceScheduleUpdatePayload,
+  LeadMessage,
+  MessageChannel
+} from '../types/store';
 import { apiFetch, setAuthToken, removeAuthToken, getAuthToken } from './api';
 
 export interface BootstrapResponse {
@@ -107,6 +115,30 @@ export interface AuthResponse {
   user?: AuthUser;
   error?: string;
   message?: string;
+}
+
+export interface PublicOrderTrackingData {
+  orderCode: string;
+  firstName: string;
+  storeId: string;
+  storeName: string;
+  storeSlug: string;
+  storeType: string;
+  storeWhatsapp: string;
+  storePhone: string;
+  itemTitle: string;
+  quantity: number;
+  totalAmount: number;
+  orderType?: 'entrega' | 'retirada';
+  paymentMethod?: string;
+  paymentLabel: string;
+  status: string;
+  statusLabel: string;
+  stageIndex: number;
+  isCancelled: boolean;
+  stages: Array<{ key: string; label: string; description: string }>;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export const apiService = {
@@ -301,6 +333,33 @@ export const apiService = {
       return await res.json();
     } catch {
       return { available: true, slug };
+    }
+  },
+
+  async trackPublicOrder(
+    code: string,
+    slug?: string
+  ): Promise<{ success: boolean; order?: PublicOrderTrackingData; error?: string }> {
+    try {
+      const params = new URLSearchParams({ code: code.trim() });
+      if (slug && slug.trim()) params.set('slug', slug.trim());
+      params.set('_t', String(Date.now()));
+      const res = await apiFetch(`/api/public/track-order?${params.toString()}`, {
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success || !data?.order) {
+        return {
+          success: false,
+          error: data?.error?.message || data?.error || 'Pedido não encontrado com este código.'
+        };
+      }
+      return { success: true, order: data.order };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Erro de conexão ao consultar o pedido.'
+      };
     }
   },
 
@@ -565,6 +624,91 @@ export const apiService = {
     } catch (err) {
       console.warn('[API Service] Erro ao deletar lead na API:', err);
       return false;
+    }
+  },
+
+  async getLeadDetails(
+    leadId: string
+  ): Promise<{ success: boolean; lead?: ProposalLead; messages?: LeadMessage[]; error?: string }> {
+    try {
+      const res = await apiFetch(`/api/leads/${encodeURIComponent(leadId)}?_t=${Date.now()}`, {
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        return {
+          success: false,
+          error: data?.error?.message || data?.error || `HTTP ${res.status}`
+        };
+      }
+      return {
+        success: true,
+        lead: data.lead,
+        messages: Array.isArray(data.messages) ? data.messages : []
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Erro ao carregar detalhes do pedido.'
+      };
+    }
+  },
+
+  async getLeadMessages(
+    leadId: string
+  ): Promise<{ success: boolean; messages: LeadMessage[]; error?: string }> {
+    try {
+      const res = await apiFetch(`/api/leads/${encodeURIComponent(leadId)}/messages?_t=${Date.now()}`, {
+        cache: 'no-store'
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        return { success: false, messages: [], error: data?.error?.message || `HTTP ${res.status}` };
+      }
+      return {
+        success: true,
+        messages: Array.isArray(data.messages) ? data.messages : []
+      };
+    } catch (err: any) {
+      return { success: false, messages: [], error: err?.message };
+    }
+  },
+
+  async postLeadMessage(
+    leadId: string,
+    payload: { content: string; channel?: MessageChannel; subject?: string }
+  ): Promise<{
+    success: boolean;
+    message?: LeadMessage;
+    emailStatus?: { sent: boolean; message?: string };
+    error?: string;
+  }> {
+    try {
+      const res = await apiFetch(`/api/leads/${encodeURIComponent(leadId)}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({
+          content: payload.content,
+          channel: payload.channel || 'nota_interna',
+          ...(payload.subject ? { subject: payload.subject } : {})
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        return {
+          success: false,
+          error: data?.error?.message || data?.error || `HTTP ${res.status}`
+        };
+      }
+      return {
+        success: true,
+        message: data.message,
+        emailStatus: data.emailStatus
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Erro de conexão ao registrar mensagem.'
+      };
     }
   },
 

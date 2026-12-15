@@ -2264,4 +2264,55 @@ describe('18. Criação de Lojas por Tipo (Serviço, Imóvel, Veículo, Produto)
       else delete process.env.FORCE_ADMIN_SYNC;
     }
   });
+
+  it('GET /api/leads?q=#2F371D encontra pedido pelo código e GET /api/public/track-order retorna status sem expor PII', async () => {
+    diskStorage.saveLead({
+      id: 'lead-2f371d99',
+      storeId: 'store-a',
+      itemId: 'item-a',
+      itemTitle: '2x Marmita Executiva',
+      itemType: 'produto',
+      itemPrice: 20,
+      proposalValue: 40,
+      quantity: 2,
+      orderType: 'entrega',
+      deliveryAddress: 'Rua Secreta do Cliente, 999',
+      paymentMethod: 'pix',
+      clientName: 'Alberto Costa',
+      clientPhone: '91988232345',
+      clientEmail: 'alberto@sigiloso.com',
+      clientMessage: 'Sem cebola',
+      status: 'em_contato',
+      createdAt: new Date().toISOString(),
+    });
+
+    // 1. Busca autenticada no CRM pelo código #2F371D
+    const searchRes = await request(app)
+      .get('/api/leads?q=%232F371D')
+      .set('Authorization', `Bearer ${lojistaAToken}`);
+
+    expect(searchRes.status).toBe(200);
+    const foundLeads = Array.isArray(searchRes.body) ? searchRes.body : searchRes.body.leads;
+    expect(foundLeads.some((l: any) => l.id === 'lead-2f371d99')).toBe(true);
+
+    // 2. Consulta pública sem login pelo código
+    const trackRes = await request(app).get('/api/public/track-order?code=2F371D&slug=loja-a');
+    expect(trackRes.status).toBe(200);
+    expect(trackRes.body.success).toBe(true);
+    expect(trackRes.body.order.orderCode).toBe('#2F371D');
+    expect(trackRes.body.order.firstName).toBe('Alberto');
+    expect(trackRes.body.order.stageIndex).toBe(1);
+
+    // Garante ausência de PII do comprador no retorno público
+    expect(trackRes.body.order.clientPhone).toBeUndefined();
+    expect(trackRes.body.order.clientEmail).toBeUndefined();
+    expect(trackRes.body.order.deliveryAddress).toBeUndefined();
+
+    // 3. Código inválido ou inexistente
+    const badRes = await request(app).get('/api/public/track-order?code=12');
+    expect(badRes.status).toBe(400);
+
+    const notFoundRes = await request(app).get('/api/public/track-order?code=ZZZZZZ');
+    expect(notFoundRes.status).toBe(404);
+  });
 });

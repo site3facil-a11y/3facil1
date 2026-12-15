@@ -148,9 +148,11 @@ describe('Regressão de Navegação no CRM Kanban em URL com slug (/resto)', () 
       expect(mockUpdateLeadStatus).toHaveBeenCalledWith('lead-alberto', 'novo');
     });
 
-    // Continua no CRM Kanban e exibe novamente a seta Avançar
+    // Continua no CRM Kanban e exibe novamente a seta Avançar, mantendo URL e título de painel
     expect(screen.getByText(/Gestão de Pedidos e Clientes/i)).not.toBeNull();
     expect(await screen.findByTitle('Avançar para: Em Preparo / Rota')).not.toBeNull();
     expect(screen.queryByText(/FILTROS DO CATÁLOGO/i)).toBeNull();
+    expect(window.location.pathname + window.location.search).toBe('/resto?admin=true');
+    expect(document.title).toContain('Painel: resto');
   });
 });

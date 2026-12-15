@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { CRMKanban } from '../src/components/admin/CRMKanban';
 import { ProposalLead, StoreProfile, StoreType } from '../src/types/store';
 
@@ -191,5 +191,110 @@ describe('CRMKanban - Resolução do Segmento via activeStore.type', () => {
       );
       expect(screen.getByText(/Novo horário salvo no CRM!/i)).not.toBeNull();
     });
+  });
+});
+
+describe('CRMKanban - Código do Pedido, Detalhes Completos, Rótulos e Métricas Filtradas', () => {
+  function makeProductLead(overrides: Partial<ProposalLead> = {}): ProposalLead {
+    return {
+      id: 'lead-2f371d99',
+      storeId: 'store-produto',
+      itemId: 'item-1',
+      itemTitle: '2x Frango com Macarrão',
+      itemType: 'produto',
+      itemPrice: 40,
+      proposalValue: 40,
+      clientName: 'Alberto Silva',
+      clientEmail: 'alberto@email.com',
+      clientPhone: '91988232345',
+      clientMessage: 'Observação completa: entregar sem cebola e com talheres descartáveis extras.',
+      paymentMethod: 'pix',
+      orderType: 'entrega',
+      deliveryAddress: 'Av. Nazaré, 1200, Nazaré - Belém/PA',
+      quantity: 2,
+      cartItems: [
+        { itemId: 'item-1', title: 'Frango com Macarrão', quantity: 2, unitPrice: 20, notes: 'Sem cebola' },
+      ],
+      status: 'novo',
+      createdAt: '2026-12-04T10:30:00.000Z',
+      ...overrides,
+    };
+  }
+
+  it('exibe código #2F371D, busca por código e separa métrica geral de Total filtrado', () => {
+    const lead1 = makeProductLead();
+    const lead2 = makeProductLead({
+      id: 'lead-aa112233',
+      clientName: 'Carla Mendes',
+      proposalValue: 80,
+      status: 'fechado',
+    });
+
+    render(
+      <CRMKanban
+        leads={[lead1, lead2]}
+        activeStore={makeStore('produto')}
+        onUpdateLeadStatus={vi.fn()}
+        onDeleteLead={vi.fn()}
+        isDark={false}
+      />
+    );
+
+    expect(screen.getByText('#2F371D')).not.toBeNull();
+    expect(screen.getByText('#AA1122')).not.toBeNull();
+    expect(screen.getAllByText('(91) 98823-2345').length).toBeGreaterThanOrEqual(1);
+
+    // Busca pelo código do pedido
+    const searchInput = screen.getByPlaceholderText(/Buscar por código/i);
+    fireEvent.change(searchInput, { target: { value: '#2F371D' } });
+
+    expect(screen.getByText('Alberto Silva')).not.toBeNull();
+    expect(screen.queryByText('Carla Mendes')).toBeNull();
+
+    // Métricas gerais continuam mostrando 2 pedidos; faixa separada mostra Total filtrado: 1 de 2
+    expect(screen.getByText('Total Geral no CRM')).not.toBeNull();
+    expect(screen.getByText(/Total filtrado: 1 de 2/i)).not.toBeNull();
+  });
+
+  it('abre modal de detalhes completo, exibe rótulos claros e usa confirmação in-app ao excluir', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    const onDeleteLead = vi.fn();
+    const lead = makeProductLead();
+
+    render(
+      <CRMKanban
+        leads={[lead]}
+        activeStore={makeStore('produto')}
+        onUpdateLeadStatus={vi.fn()}
+        onDeleteLead={onDeleteLead}
+        isDark={false}
+      />
+    );
+
+    expect(screen.getByRole('link', { name: /Atender WhatsApp/i })).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Avançar/i })).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Excluir/i })).not.toBeNull();
+
+    // Abre modal de detalhes completos
+    fireEvent.click(screen.getByRole('button', { name: /Detalhes/i }));
+
+    const detailDialog = await screen.findByRole('dialog', { name: /Detalhes do pedido #2F371D/i });
+    expect(detailDialog).not.toBeNull();
+    expect(within(detailDialog).getByText(/Av\. Nazaré, 1200/i)).not.toBeNull();
+    expect(within(detailDialog).getByText(/Observação completa: entregar sem cebola/i)).not.toBeNull();
+    expect(within(detailDialog).getByText(/alberto@email\.com/i)).not.toBeNull();
+
+    // Fecha modal de detalhes
+    fireEvent.click(screen.getByRole('button', { name: /Fechar detalhes do pedido/i }));
+
+    // Clica em Excluir e confirma via modal in-app (sem window.confirm)
+    fireEvent.click(screen.getByRole('button', { name: /Excluir/i }));
+    expect(confirmSpy).not.toHaveBeenCalled();
+
+    expect(screen.getByRole('dialog', { name: /Confirmar exclusão do registro/i })).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Confirmar Exclusão/i }));
+
+    expect(onDeleteLead).toHaveBeenCalledWith('lead-2f371d99');
+    confirmSpy.mockRestore();
   });
 });

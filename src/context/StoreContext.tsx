@@ -72,8 +72,8 @@ interface StoreContextType {
   toggleStorePublished: (storeId: string) => void;
 
   // Itens
-  addItem: (item: Omit<StoreItem, 'id' | 'storeId' | 'createdAt'>) => void;
-  updateItem: (item: StoreItem) => void;
+  addItem: (item: Omit<StoreItem, 'id' | 'storeId' | 'createdAt'>) => StoreItem | null;
+  updateItem: (item: StoreItem) => StoreItem;
   deleteItem: (itemId: string) => void;
   toggleItemFeatured: (itemId: string) => void;
   updateItemStatus: (itemId: string, status: string) => void;
@@ -479,7 +479,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // Itens
   // ---------------------------------------------------------------------
   const addItem: StoreContextType['addItem'] = (itemData) => {
-    if (!activeStoreId) return;
+    if (!activeStoreId) return null;
     const fullItem = {
       ...itemData,
       id: generateUUID(),
@@ -489,11 +489,13 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
     setItems((prev) => [fullItem, ...prev]);
     apiService.saveItem(fullItem);
+    return fullItem;
   };
 
-  const updateItem = (item: StoreItem) => {
+  const updateItem: StoreContextType['updateItem'] = (item) => {
     setItems((prev) => prev.map((i) => (i.id === item.id ? item : i)));
     apiService.saveItem(item);
+    return item;
   };
 
   const deleteItem = (itemId: string) => {

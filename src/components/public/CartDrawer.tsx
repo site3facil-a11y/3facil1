@@ -16,10 +16,13 @@ import {
   ArrowRight,
   Loader2,
   CreditCard,
+  PackageCheck,
 } from 'lucide-react';
 import { CartItem, ProposalLead, StoreProfile } from '../../types/store';
 import {
   formatCurrency,
+  formatOrderCode,
+  getRawOrderCode,
   formatCartOrderCrmMessage,
   formatCartOrderWhatsAppMessage,
   generateCartWhatsAppLink,
@@ -44,6 +47,7 @@ export interface CartDrawerProps {
       cartItems: Array<{ itemId: string; quantity: number; notes?: string }>;
     }
   ) => Promise<{ success: boolean; lead?: ProposalLead; error?: string }>;
+  onOpenTrackOrder?: (orderCode: string) => void;
 }
 
 type DrawerStep = 'cart' | 'checkout' | 'success';
@@ -71,6 +75,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onRemoveItem,
   onClearCart,
   onSubmitOrder,
+  onOpenTrackOrder,
 }) => {
   const [step, setStep] = useState<DrawerStep>('cart');
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
@@ -559,7 +564,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setOrderType('entrega')}
+                    onClick={() => {
+                      setOrderType('entrega');
+                      if (paymentMethod === 'outro') {
+                        setPaymentMethod('pix');
+                      }
+                    }}
                     className={`p-3 rounded-xl border text-left flex items-center gap-2.5 transition ${
                       orderType === 'entrega'
                         ? 'border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
@@ -577,7 +587,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => setOrderType('retirada')}
+                    onClick={() => {
+                      setOrderType('retirada');
+                      setPaymentMethod('outro');
+                    }}
                     className={`p-3 rounded-xl border text-left flex items-center gap-2.5 transition ${
                       orderType === 'retirada'
                         ? 'border-blue-500 bg-blue-500/10 text-blue-700 dark:text-blue-300'
@@ -666,8 +679,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               {/* Forma de Pagamento */}
               <div className="space-y-2.5">
                 <label htmlFor="cart-payment" className={labelClass}>
-                  Forma de Pagamento
+                  {orderType === 'retirada'
+                    ? 'Forma de Pagamento na Retirada (Opcional)'
+                    : 'Forma de Pagamento'}
                 </label>
+                {orderType === 'retirada' && (
+                  <p className={`text-[11px] -mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                    Na retirada no balcão, você pode escolher o pagamento na hora de buscar ou já informar abaixo.
+                  </p>
+                )}
                 <div className="relative">
                   <select
                     id="cart-payment"
@@ -675,6 +695,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     onChange={(e) => setPaymentMethod(e.target.value as ProposalLead['paymentMethod'])}
                     className={inputClass}
                   >
+                    {orderType === 'retirada' && (
+                      <option value="outro">A combinar / Pagar na retirada (Opcional)</option>
+                    )}
                     <option value="pix">PIX (Chave da Loja)</option>
                     <option value="cartao_entrega">Cartão na Entrega / Retirada</option>
                     <option value="dinheiro_entrega">Dinheiro na Entrega / Retirada</option>
@@ -725,11 +748,25 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               >
                 <CheckCircle2 className="h-11 w-11 text-emerald-500 mx-auto mb-2.5" />
                 <h3 className="text-base font-bold">
-                  Pedido #{confirmedOrder.lead.id.replace(/^lead-/i, '').slice(0, 6).toUpperCase()} Registrado!
+                  Pedido {formatOrderCode(confirmedOrder.lead.id)} Registrado!
                 </h3>
-                <p className={`text-xs mt-1 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-                  Seu pedido já foi salvo no painel da loja <strong>{store.name}</strong>. Envie o resumo no WhatsApp abaixo para agilizar o atendimento.
+                <p className={`text-xs mt-1.5 leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                  <strong>Seu pedido já foi registrado no site</strong> da loja <strong>{store.name}</strong> e aparece no painel do lojista — mesmo sem enviar no WhatsApp.
                 </p>
+                {onOpenTrackOrder && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenTrackOrder(getRawOrderCode(confirmedOrder.lead.id))}
+                    className={`mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold transition ${
+                      isDark
+                        ? 'bg-slate-900 border-slate-700 text-blue-400 hover:bg-slate-800'
+                        : 'bg-white border-emerald-200 text-blue-700 hover:bg-blue-50 shadow-xs'
+                    }`}
+                  >
+                    <PackageCheck className="h-3.5 w-3.5" />
+                    <span>Acompanhar pedido {formatOrderCode(confirmedOrder.lead.id)}</span>
+                  </button>
+                )}
               </div>
 
               {/* Recibo dos itens */}
@@ -778,18 +815,23 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 </div>
               </div>
 
-              {/* Ações WhatsApp e Copiar */}
+              {/* Ações WhatsApp (Opcional) e Copiar */}
               <div className="space-y-2.5">
                 {confirmedOrder.waUrl && (
-                  <a
-                    href={confirmedOrder.waUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-md transition whitespace-nowrap"
-                  >
-                    <MessageCircle className="h-4 w-4" />
-                    <span>Enviar Pedido no WhatsApp</span>
-                  </a>
+                  <div className="space-y-1">
+                    <p className={`text-[11px] text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                      Opcional: se preferir avisar ou combinar detalhes pelo chat:
+                    </p>
+                    <a
+                      href={confirmedOrder.waUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-md transition whitespace-nowrap"
+                    >
+                      <MessageCircle className="h-4 w-4" />
+                      <span>Enviar via WhatsApp</span>
+                    </a>
+                  </div>
                 )}
 
                 <button
@@ -878,7 +920,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               ) : (
                 <>
                   <CreditCard className="h-4 w-4" />
-                  <span>Confirmar e Gerar WhatsApp</span>
+                  <span>Confirmar pedido</span>
                 </>
               )}
             </button>

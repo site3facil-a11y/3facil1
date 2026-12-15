@@ -272,7 +272,7 @@ describe('Carrinho de Compras para Lojas de Produtos', () => {
       });
 
       await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: /Confirmar e Gerar WhatsApp/i }));
+        fireEvent.click(screen.getByRole('button', { name: /Confirmar pedido/i }));
       });
 
       await waitFor(() => {
@@ -287,9 +287,10 @@ describe('Carrinho de Compras para Lojas de Produtos', () => {
         );
         expect(onClearCart).toHaveBeenCalledTimes(1);
         expect(screen.getByText(/Pedido Confirmado/i)).not.toBeNull();
+        expect(screen.getByText(/já foi registrado no site/i)).not.toBeNull();
       });
 
-      const waLink = screen.getByRole('link', { name: /Enviar Pedido no WhatsApp/i }) as HTMLAnchorElement;
+      const waLink = screen.getByRole('link', { name: /Enviar via WhatsApp/i }) as HTMLAnchorElement;
       expect(waLink.getAttribute('href')).toContain('https://wa.me/5511999998888?text=');
       expect(waLink.getAttribute('target')).toBe('_blank');
       expect(screen.getByRole('button', { name: /Copiar Mensagem do Pedido/i })).not.toBeNull();
@@ -337,11 +338,20 @@ describe('Carrinho de Compras para Lojas de Produtos', () => {
       });
       fireEvent.click(screen.getByRole('button', { name: /Retirada/i }));
 
+      // Na retirada no balcão, o pagamento assume "A combinar na retirada (Opcional)" automaticamente
+      expect(screen.getByText(/Na retirada no balcão, você pode escolher o pagamento na hora de buscar ou já informar abaixo\./i)).not.toBeNull();
+
       await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: /Confirmar e Gerar WhatsApp/i }));
+        fireEvent.click(screen.getByRole('button', { name: /Confirmar pedido/i }));
       });
 
       await waitFor(() => {
+        expect(onSubmitOrder).toHaveBeenCalledWith(
+          expect.objectContaining({
+            orderType: 'retirada',
+            paymentMethod: 'outro',
+          })
+        );
         expect(screen.getByRole('alert').textContent).toContain('não está disponível');
       });
       expect(onClearCart).not.toHaveBeenCalled();

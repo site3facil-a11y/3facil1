@@ -41,7 +41,9 @@ import {
   Calendar,
   Wrench,
   Kanban,
-  Instagram
+  Instagram,
+  X,
+  AlertTriangle
 } from 'lucide-react';
 import { StoreItem, StoreProfile, ProposalLead } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
@@ -62,6 +64,9 @@ interface AdminDashboardProps {
   onOpenSettingsModal: () => void;
   onOpenNewStoreModal: () => void;
   onViewPublicStore: () => void;
+  lastSavedItemNotice?: { item: StoreItem; isEdit: boolean } | null;
+  onDismissSavedItemNotice?: () => void;
+  onViewSavedItemInStore?: (item: StoreItem) => void;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -70,6 +75,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onOpenSettingsModal,
   onOpenNewStoreModal,
   onViewPublicStore,
+  lastSavedItemNotice,
+  onDismissSavedItemNotice,
+  onViewSavedItemInStore,
 }) => {
   const { 
     activeStore, 
@@ -96,6 +104,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [importText, setImportText] = useState('');
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [instagramModalItem, setInstagramModalItem] = useState<StoreItem | null>(null);
+  const [itemToDelete, setItemToDelete] = useState<StoreItem | null>(null);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   // Estados para edição direta das configurações da loja
   const [storeName, setStoreName] = useState(activeStore?.name || '');
@@ -292,6 +302,69 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Confirmação Visível Pós-Publicação / Edição de Anúncio */}
+      {lastSavedItemNotice && (
+        <div
+          role="status"
+          className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-200 ${
+            isDark
+              ? 'bg-emerald-950/40 border-emerald-700/50 text-emerald-100'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-3">
+            <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-500 shrink-0">
+              <CheckCircle2 className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xs sm:text-sm font-bold">
+                Anúncio “{lastSavedItemNotice.item.title}” {lastSavedItemNotice.isEdit ? 'atualizado' : 'publicado'} com sucesso!
+              </p>
+              <p className={`text-[11px] ${isDark ? 'text-emerald-200/80' : 'text-emerald-800'}`}>
+                Ele já está salvo no catálogo da loja. Você pode conferir na vitrine pública ou editar os detalhes.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                onViewSavedItemInStore
+                  ? onViewSavedItemInStore(lastSavedItemNotice.item)
+                  : onViewPublicStore()
+              }
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>Ver na vitrine</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onEditItem(lastSavedItemNotice.item)}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition ${
+                isDark
+                  ? 'bg-slate-900 hover:bg-slate-800 border-emerald-700/50 text-emerald-200'
+                  : 'bg-white hover:bg-emerald-100/60 border-emerald-300 text-emerald-900'
+              }`}
+            >
+              <Edit className="h-3.5 w-3.5" />
+              <span>Editar anúncio</span>
+            </button>
+            {onDismissSavedItemNotice && (
+              <button
+                type="button"
+                onClick={onDismissSavedItemNotice}
+                aria-label="Fechar aviso de anúncio salvo"
+                className="p-1.5 rounded-lg opacity-70 hover:opacity-100 transition"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Cards de Métricas Principais */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -595,11 +668,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <Edit className="h-3.5 w-3.5" />
                             </button>
                             <button
-                              onClick={() => {
-                                if (confirm(`Deseja excluir "${item.title}"?`)) {
-                                  deleteItem(item.id);
-                                }
-                              }}
+                              onClick={() => setItemToDelete(item)}
                               className={`p-1.5 rounded-lg border transition ${
                                 isDark 
                                   ? 'bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border-slate-700' 
@@ -1170,11 +1239,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               Precisa resetar para os 4 modelos de demonstração originais?
             </span>
             <button
-              onClick={() => {
-                if (confirm('Tem certeza que deseja restaurar as lojas de demonstração padrão?')) {
-                  resetToDefaults();
-                }
-              }}
+              onClick={() => setConfirmResetOpen(true)}
               className={`flex items-center space-x-1.5 text-xs transition ${
                 isDark ? 'text-slate-400 hover:text-rose-400' : 'text-slate-600 hover:text-rose-600'
               }`}
@@ -1182,6 +1247,90 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <RefreshCw className="h-3.5 w-3.5" />
               <span>Restaurar Modelos Padrão</span>
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Confirmação de Exclusão de Anúncio */}
+      {itemToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+          <div className={`w-full max-w-sm rounded-3xl border p-5 shadow-2xl space-y-4 ${
+            isDark ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
+          }`}>
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-rose-500/15 text-rose-500 shrink-0">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold">Excluir anúncio?</h4>
+                <p className={`text-xs mt-1 leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                  Tem certeza que deseja excluir “{itemToDelete.title}”? Esta ação remove o anúncio da vitrine pública.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setItemToDelete(null)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold border ${
+                  isDark ? 'bg-slate-800 border-slate-700 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-700'
+                }`}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  deleteItem(itemToDelete.id);
+                  setItemToDelete(null);
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-sm transition"
+              >
+                Confirmar Exclusão
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Confirmação de Restauração de Padrões */}
+      {confirmResetOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+          <div className={`w-full max-w-sm rounded-3xl border p-5 shadow-2xl space-y-4 ${
+            isDark ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
+          }`}>
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl bg-amber-500/15 text-amber-500 shrink-0">
+                <RefreshCw className="h-5 w-5" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold">Restaurar lojas padrão?</h4>
+                <p className={`text-xs mt-1 leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                  Tem certeza que deseja restaurar as lojas de demonstração padrão?
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirmResetOpen(false)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold border ${
+                  isDark ? 'bg-slate-800 border-slate-700 text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-700'
+                }`}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  resetToDefaults();
+                  setConfirmResetOpen(false);
+                }}
+                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow-sm transition"
+              >
+                Restaurar Padrão
+              </button>
+            </div>
           </div>
         </div>
       )}

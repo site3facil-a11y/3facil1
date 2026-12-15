@@ -62,6 +62,7 @@ const MainApp: React.FC = () => {
   });
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [itemToEdit, setItemToEdit] = useState<StoreItem | null>(null);
+  const [lastSavedItemNotice, setLastSavedItemNotice] = useState<{ item: StoreItem; isEdit: boolean } | null>(null);
   const [isNewStoreModalOpen, setIsNewStoreModalOpen] = useState(false);
   const [initialNewStoreType, setInitialNewStoreType] = useState<StoreType>('veiculo');
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
@@ -168,25 +169,48 @@ const MainApp: React.FC = () => {
     }
   }, [viewMode, currentUser]);
 
-  // Atualizar a URL do navegador conforme a navegação sem recarregar ou causar redirecionamentos falsos
+  // Atualizar a URL e o título da aba do navegador de forma distinta para Home, Vitrine Pública, Painel da Loja e Master
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
       const parsed = parseAppUrl();
-      if (viewMode === 'public' && activeStore?.slug) {
-        const targetPath = `/${activeStore.slug}`;
-        const currentPath = window.location.pathname;
+      if (viewMode === 'master') {
+        document.title = 'Painel Master | 3facil.com';
+        if (window.location.pathname !== '/master') {
+          window.history.replaceState(null, '', '/master');
+        }
+      } else if (viewMode === 'admin' && activeStore?.slug) {
+        document.title = `Painel: ${activeStore.name} | 3facil.com`;
+        if (parsed.requestedSlug && parsed.requestedSlug !== activeStore.slug.toLowerCase()) {
+          return;
+        }
+        const targetAdminUrl = `/${activeStore.slug}?admin=true`;
+        const currentFull = `${window.location.pathname}${window.location.search}`;
+        if (currentFull !== targetAdminUrl) {
+          window.history.replaceState(null, '', targetAdminUrl);
+        }
+      } else if (viewMode === 'public' && activeStore?.slug) {
+        document.title = `${activeStore.name} | Vitrine Online — 3facil.com`;
 
         // Nunca sobrescreva uma URL de vitrine específica (ex: /minha-loja) com o slug de outra loja
         if (parsed.requestedSlug && parsed.requestedSlug !== activeStore.slug.toLowerCase()) {
           return;
         }
 
-        if (currentPath !== targetPath || parsed.queryStoreSlug) {
-          window.history.replaceState(null, '', targetPath);
+        const currentParams = new URLSearchParams(window.location.search);
+        const preserved = new URLSearchParams();
+        if (currentParams.get('item')) preserved.set('item', currentParams.get('item')!);
+        if (currentParams.get('pedido')) preserved.set('pedido', currentParams.get('pedido')!);
+        const qs = preserved.toString();
+        const targetPublicUrl = qs ? `/${activeStore.slug}?${qs}` : `/${activeStore.slug}`;
+        const currentFull = `${window.location.pathname}${window.location.search}`;
+
+        if (currentFull !== targetPublicUrl) {
+          window.history.replaceState(null, '', targetPublicUrl);
         }
       } else if (viewMode === 'landing') {
-        if ((window.location.pathname !== '/' && window.location.pathname !== '') || parsed.queryStoreSlug) {
+        document.title = '3facil.com — Vitrines e Catálogos Digitais';
+        if ((window.location.pathname !== '/' && window.location.pathname !== '') || parsed.queryStoreSlug || parsed.isAdminRoute) {
           window.history.replaceState(null, '', '/');
         }
       }
@@ -310,6 +334,18 @@ const MainApp: React.FC = () => {
                 onOpenSettingsModal={() => setIsSettingsModalOpen(true)}
                 onOpenNewStoreModal={() => openNewStoreModal()}
                 onViewPublicStore={() => setViewMode('public')}
+                lastSavedItemNotice={lastSavedItemNotice}
+                onDismissSavedItemNotice={() => setLastSavedItemNotice(null)}
+                onViewSavedItemInStore={(item) => {
+                  if (activeStore?.slug && typeof window !== 'undefined') {
+                    window.history.pushState(
+                      null,
+                      '',
+                      `/${activeStore.slug}?item=${encodeURIComponent(item.id)}`
+                    );
+                  }
+                  setViewMode('public');
+                }}
               />
             </Suspense>
           )}
@@ -491,6 +527,9 @@ const MainApp: React.FC = () => {
             onClose={() => setIsItemModalOpen(false)}
             itemToEdit={itemToEdit}
             store={activeStore}
+            onItemSaved={(savedItem, isEdit) => {
+              setLastSavedItemNotice({ item: savedItem, isEdit });
+            }}
           />
         </Suspense>
       )}

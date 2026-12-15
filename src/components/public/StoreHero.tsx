@@ -13,10 +13,11 @@ import {
   ShoppingBag,
   Briefcase,
   QrCode,
-  Pencil
+  Pencil,
+  PackageCheck
 } from 'lucide-react';
 import { useStoreContext } from '../../context/StoreContext';
-import { sanitizeImageUrl } from '../../utils/formatters';
+import { sanitizeImageUrl, formatPhoneBR } from '../../utils/formatters';
 import type { BrandingEditTarget } from './StoreImageEditModal';
 import { ModalSkeleton } from '../common/SuspenseFallbacks';
 
@@ -30,6 +31,7 @@ interface StoreHeroProps {
   totalItemsCount: number;
   onOpenWhatsAppLead?: () => void;
   onOpenQRCode?: () => void;
+  onOpenTrackOrder?: () => void;
   cartItemsCount?: number;
   onOpenCart?: () => void;
 }
@@ -68,6 +70,7 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
   totalItemsCount,
   onOpenWhatsAppLead,
   onOpenQRCode,
+  onOpenTrackOrder,
   cartItemsCount = 0,
   onOpenCart,
 }) => {
@@ -242,7 +245,7 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
                 {activeStore.phone && (
                   <span className="flex items-center gap-1">
                     <Phone className="h-3.5 w-3.5 text-emerald-500" />
-                    {activeStore.phone}
+                    {formatPhoneBR(activeStore.phone)}
                   </span>
                 )}
               </div>
@@ -250,7 +253,7 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
           </div>
 
           {/* Botões de Ação do Topo */}
-          <div className="flex items-center space-x-2.5 w-full sm:w-auto pt-2 sm:pt-0">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto pt-2 sm:pt-0">
             {activeStore.whatsapp && (
               onOpenWhatsAppLead ? (
                 <button
@@ -310,6 +313,22 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
                     {cartItemsCount}
                   </span>
                 )}
+              </button>
+            )}
+
+            {onOpenTrackOrder && (
+              <button
+                type="button"
+                onClick={onOpenTrackOrder}
+                className={`px-3 py-2.5 rounded-xl border transition flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap ${
+                  isDark
+                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-blue-400 border-slate-700'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-blue-700 border-slate-200'
+                }`}
+                title="Consultar andamento do seu pedido pelo código"
+              >
+                <PackageCheck className="h-4 w-4 text-blue-500" />
+                <span>Acompanhar Pedido</span>
               </button>
             )}
 

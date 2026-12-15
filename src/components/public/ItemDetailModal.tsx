@@ -259,12 +259,20 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               }`}
             >
               {allImagesFailed || isCurrentFailed ? (
-                <div className="w-full h-full flex flex-col items-center justify-center bg-slate-100 dark:bg-slate-900 text-slate-400 dark:text-slate-500 p-6 select-none">
-                  <ImageOff className="w-12 h-12 mb-2 opacity-50" />
-                  <span className="text-sm font-semibold tracking-wide">Foto indisponível</span>
+                <div
+                  className={`w-full h-full flex flex-col items-center justify-center p-6 select-none ${
+                    isDark ? 'bg-slate-900 text-slate-400' : 'bg-slate-100 text-slate-500'
+                  }`}
+                >
+                  <ImageOff className="w-12 h-12 mb-2 opacity-60" />
+                  <span className="text-sm font-semibold tracking-wide">
+                    {validImages.length === 0 ? 'Sem foto cadastrada' : 'Foto indisponível'}
+                  </span>
                   {allImagesFailed && (
-                    <span className="text-xs text-slate-400/80 mt-1 text-center max-w-xs">
-                      Este anúncio ainda não possui fotos cadastradas ou as imagens estão indisponíveis
+                    <span className="text-xs opacity-80 mt-1 text-center max-w-xs">
+                      {validImages.length === 0
+                        ? 'Este anúncio ainda não possui fotos cadastradas.'
+                        : 'Não foi possível carregar a foto deste anúncio no momento.'}
                     </span>
                   )}
                 </div>

@@ -395,13 +395,19 @@ router.get('/leads', authenticateToken, async (req: Request, res: Response, next
       if (status) diskLeads = diskLeads.filter((l) => l.status === status);
       if (q) {
         const needle = q.toLowerCase();
-        diskLeads = diskLeads.filter(
-          (l) =>
+        const codeNeedle = needle.replace(/^#/, '').replace(/^lead-/i, '');
+        diskLeads = diskLeads.filter((l) => {
+          const rawCode = (l.id || '').replace(/^lead-/i, '').toLowerCase();
+          return (
+            (l.id || '').toLowerCase().includes(needle) ||
+            (codeNeedle.length > 0 && rawCode.startsWith(codeNeedle)) ||
             (l.clientName || '').toLowerCase().includes(needle) ||
             (l.clientPhone || '').toLowerCase().includes(needle) ||
+            (l.clientEmail || '').toLowerCase().includes(needle) ||
             (l.itemTitle || '').toLowerCase().includes(needle) ||
             (l.clientMessage || '').toLowerCase().includes(needle)
-        );
+          );
+        });
       }
 
       diskLeads = attachDiskMessageSummary(diskLeads);
