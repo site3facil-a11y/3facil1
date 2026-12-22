@@ -466,7 +466,7 @@ const MainApp: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 flex flex-col gap-4">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
             <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-              <BrandLogo className="h-5 w-5 rounded-md shadow-xs" alt="3facil.com" />
+              <BrandLogo className="h-5 w-5" alt="3facil.com" />
               <span className={`font-bold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>3facil.com SaaS</span>
               <span>—</span>
               <span>Plataforma de Gestão de Lojas, Catálogos Digitais e Assinaturas (R$ 30,00/mês)</span>

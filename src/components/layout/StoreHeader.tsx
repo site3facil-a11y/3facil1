@@ -290,7 +290,7 @@ export const StoreHeader: React.FC<StoreHeaderProps> = ({
                 className="flex items-center space-x-2.5 text-left group"
               >
                 <BrandLogo
-                  className="h-9 w-9 rounded-xl shadow-md shadow-blue-500/25 group-hover:scale-105 transition-transform"
+                  className="h-9 w-9 drop-shadow-sm group-hover:scale-105 transition-transform"
                   alt="3facil.com"
                 />
                 <div>

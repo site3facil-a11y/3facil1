@@ -1,6 +1,7 @@
 import React from 'react';
 
-export const BRAND_LOGO_SRC = '/assets/aistudio/image_9f9bc45d.png';
+export const BRAND_LOGO_SRC =
+  '/assets/aistudio/icone-3facil-toldo-branco-original-512_37e3ccd7.png';
 
 interface BrandLogoProps {
   className?: string;
@@ -8,19 +9,15 @@ interface BrandLogoProps {
 }
 
 export const BrandLogo: React.FC<BrandLogoProps> = ({
-  className = 'h-9 w-9 rounded-xl',
+  className = 'h-9 w-9',
   alt = 'Logo 3facil.com',
 }) => {
   return (
-    <span
-      className={`relative inline-block overflow-hidden bg-[#3144e1] shrink-0 select-none ${className}`}
-    >
-      <img
-        src={BRAND_LOGO_SRC}
-        alt={alt}
-        draggable={false}
-        className="absolute max-w-none w-[159.46%] h-[154.5%] -left-[31.08%] -top-[24.32%] pointer-events-none"
-      />
-    </span>
+    <img
+      src={BRAND_LOGO_SRC}
+      alt={alt}
+      draggable={false}
+      className={`inline-block object-contain shrink-0 select-none ${className}`}
+    />
   );
 };
