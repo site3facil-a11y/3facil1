@@ -25,6 +25,7 @@ import {
 import { useStoreContext } from '../../context/StoreContext';
 import { StoreType } from '../../types/store';
 import { formatCurrency } from '../../utils/formatters';
+import { BrandLogo } from '../common/BrandLogo';
 
 export type AppViewMode = 'landing' | 'master' | 'admin' | 'public';
 
@@ -288,9 +289,10 @@ export const StoreHeader: React.FC<StoreHeaderProps> = ({
                 onClick={() => onChangeViewMode('landing')}
                 className="flex items-center space-x-2.5 text-left group"
               >
-                <div className="h-9 w-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
-                  <Store className="h-5 w-5" />
-                </div>
+                <BrandLogo
+                  className="h-9 w-9 rounded-xl shadow-md shadow-blue-500/25 group-hover:scale-105 transition-transform"
+                  alt="3facil.com"
+                />
                 <div>
                   <div className="flex items-center gap-1.5">
                     <span className={`font-black text-sm tracking-tight ${
