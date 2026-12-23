@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef, ReactNode } from 'react';
 import {
   StoreProfile,
   StoreItem,
@@ -180,30 +180,58 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const [isPostgresConnected, setIsPostgresConnected] = useState(false);
   const [postgresStats, setPostgresStats] = useState<HealthResponse['stats'] | null>(null);
 
-  const syncSessionAndStoreFromBackend = async () => {
-    let authedUserStoreId: string | null = null;
-    let authedUserRole: string | null = null;
+  const sessionValidationPromiseRef = useRef<Promise<{ role: string | null; storeId: string | null } | null> | null>(null);
+  const validatedSessionRef = useRef<{ role: string | null; storeId: string | null } | null>(null);
 
-    try {
-      const me = await apiService.getMe();
-      if (me.success && me.user) {
-        authedUserRole = me.user.role;
-        if (me.user.role === 'superadmin') {
-          setCurrentUser({ id: me.user.id, name: 'Administrador Master', email: me.user.email, role: 'superadmin' });
-        } else {
-          authedUserStoreId = me.user.storeId || null;
-          setCurrentUser({
-            id: me.user.id,
-            name: 'Lojista',
-            email: me.user.email,
-            role: 'lojista',
-            storeId: me.user.storeId || undefined
-          });
-        }
-      }
-    } catch {
-      // Ignora se não autenticado
+  const validateSessionOnce = async (): Promise<{ role: string | null; storeId: string | null }> => {
+    if (validatedSessionRef.current) {
+      return validatedSessionRef.current;
     }
+    if (sessionValidationPromiseRef.current) {
+      const pending = await sessionValidationPromiseRef.current;
+      return pending || { role: null, storeId: null };
+    }
+
+    const promise = (async () => {
+      try {
+        const me = await apiService.getMe();
+        if (me.success && me.user) {
+          const role = me.user.role || null;
+          const storeId = me.user.role === 'superadmin' ? null : (me.user.storeId || null);
+          if (me.user.role === 'superadmin') {
+            setCurrentUser({ id: me.user.id, name: 'Administrador Master', email: me.user.email, role: 'superadmin' });
+          } else {
+            setCurrentUser({
+              id: me.user.id,
+              name: 'Lojista',
+              email: me.user.email,
+              role: 'lojista',
+              storeId: me.user.storeId || undefined
+            });
+          }
+          const result = { role, storeId };
+          validatedSessionRef.current = result;
+          return result;
+        }
+      } catch {
+        // Ignora se não autenticado
+      } finally {
+        sessionValidationPromiseRef.current = null;
+      }
+      const empty = { role: null, storeId: null };
+      validatedSessionRef.current = empty;
+      return empty;
+    })();
+
+    sessionValidationPromiseRef.current = promise;
+    return promise;
+  };
+
+  const syncSessionAndStoreFromBackend = async (options?: { forceSessionCheck?: boolean }) => {
+    if (options?.forceSessionCheck) {
+      validatedSessionRef.current = null;
+    }
+    const { role: authedUserRole, storeId: authedUserStoreId } = await validateSessionOnce();
 
     const parsed = typeof window !== 'undefined' ? parseAppUrl() : null;
     let resolvedStoresFromBootstrap: StoreProfile[] | null = null;
@@ -327,11 +355,13 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   const toggleTheme = useCallback(() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark')), []);
 
   const loginAsSuperAdmin = useCallback((name: string, email: string) => {
+    validatedSessionRef.current = { role: 'superadmin', storeId: null };
     setCurrentUser({ id: 'superadmin', name, email, role: 'superadmin' });
   }, []);
 
   const loginAsStoreOwner = useCallback((storeId: string, name: string, email: string) => {
     const store = stores.find((s) => s.id === storeId);
+    validatedSessionRef.current = { role: 'lojista', storeId: storeId || null };
     setCurrentUser({ id: storeId, name, email, role: 'lojista', storeId, storeName: store?.name });
     if (storeId) {
       setActiveStoreId(storeId);
@@ -340,6 +370,8 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
 
   const logout = useCallback(() => {
     apiService.logout();
+    validatedSessionRef.current = null;
+    sessionValidationPromiseRef.current = null;
     setCurrentUser(null);
     if (typeof window !== 'undefined') {
       try {
@@ -349,7 +381,7 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   }, []);
 
   const refreshDatabaseStatus = async () => {
-    await syncSessionAndStoreFromBackend();
+    await syncSessionAndStoreFromBackend({ forceSessionCheck: false });
   };
 
   // ---------------------------------------------------------------------

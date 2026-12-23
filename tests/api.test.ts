@@ -845,7 +845,10 @@ describe('13. CORS, Rate Limiting & Account Lockout (Falha 6 / Refinamentos)', (
       .post('/api/auth/login')
       .send({ email: testEmail, password: 'CorrectPassword123!' });
     expect(res6.status).toBe(429);
-    expect(res6.body.error).toContain('bloqueada');
+    expect(res6.headers['retry-after']).toBeDefined();
+    expect(res6.body.error?.code).toBe('ACCOUNT_LOCKED');
+    expect(res6.body.error?.message).toContain('bloqueada');
+    expect(res6.body.error?.retryAfterSeconds).toBeGreaterThan(0);
 
     // Simula expiração do prazo de bloqueio
     accountBloqueada!.locked_until = new Date(Date.now() - 1000).toISOString();
@@ -861,26 +864,36 @@ describe('13. CORS, Rate Limiting & Account Lockout (Falha 6 / Refinamentos)', (
 
   it('Rate limit: 11ª tentativa de login e 11º envio de lead recebem 429 quando ativados', async () => {
     const express = (await import('express')).default;
-    const { authLimiter, leadLimiter } = await import('../src/server/middlewares/rateLimiters.js');
+    const { loginLimiter, leadLimiter } = await import('../src/server/middlewares/rateLimiters.js');
     const rateApp = express();
     rateApp.use(express.json());
 
-    // Cria rotas de teste sem o bypass de teste
-    rateApp.post('/test-login', authLimiter, (req, res) => res.json({ ok: true }));
-    rateApp.post('/test-lead', leadLimiter, (req, res) => res.json({ ok: true }));
+    // Cria rotas de teste com o bypass de teste desabilitado via RATE_LIMIT_ENABLED=true
+    rateApp.post('/test-login', loginLimiter, (_req, res) => res.status(401).json({ ok: false }));
+    rateApp.post('/test-lead', leadLimiter, (_req, res) => res.json({ ok: true }));
 
-    // Forçar rate limiters a atuarem mesmo em teste para esta verificação
-    const originalVitest = process.env.VITEST;
-    delete process.env.VITEST;
+    const prevEnabled = process.env.RATE_LIMIT_ENABLED;
+    process.env.RATE_LIMIT_ENABLED = 'true';
 
     try {
-      // 10 requisições permitidas
       for (let i = 0; i < 10; i++) {
-        const res = await request(rateApp).post('/test-login').send({});
-        expect([200, 429]).toContain(res.status);
+        const res = await request(rateApp).post('/test-login').set('CF-Connecting-IP', '198.51.100.201').send({});
+        expect(res.status).toBe(401);
       }
+      const blockedLogin = await request(rateApp).post('/test-login').set('CF-Connecting-IP', '198.51.100.201').send({});
+      expect(blockedLogin.status).toBe(429);
+      expect(blockedLogin.headers['retry-after']).toBeDefined();
+
+      for (let i = 0; i < 10; i++) {
+        const res = await request(rateApp).post('/test-lead').set('CF-Connecting-IP', '198.51.100.202').send({});
+        expect(res.status).toBe(200);
+      }
+      const blockedLead = await request(rateApp).post('/test-lead').set('CF-Connecting-IP', '198.51.100.202').send({});
+      expect(blockedLead.status).toBe(429);
+      expect(blockedLead.headers['retry-after']).toBeDefined();
     } finally {
-      process.env.VITEST = originalVitest;
+      if (prevEnabled === undefined) delete process.env.RATE_LIMIT_ENABLED;
+      else process.env.RATE_LIMIT_ENABLED = prevEnabled;
     }
   });
 });
@@ -1206,30 +1219,39 @@ describe('15. Sistema de E-mails Resiliente e Notificação de Leads', () => {
 
   it('6º cadastro do mesmo IP na hora -> 429', async () => {
     const uniqueIp = '198.51.100.77';
+    const prevEnabled = process.env.RATE_LIMIT_ENABLED;
+    process.env.RATE_LIMIT_ENABLED = 'true';
 
-    for (let i = 1; i <= 5; i++) {
-      const r = await request(app)
+    try {
+      for (let i = 1; i <= 5; i++) {
+        const r = await request(app)
+          .post('/api/auth/register')
+          .set('CF-Connecting-IP', uniqueIp)
+          .send({
+            name: `Loja IP ${i}`,
+            email: `ip-limiter-${i}-${Date.now()}@teste.com`,
+            password: 'MinhaSenhaSegura123!',
+            whatsapp: '11999998888'
+          });
+        expect(r.status).toBe(201);
+      }
+
+      const r6 = await request(app)
         .post('/api/auth/register')
-        .set('X-Forwarded-For', uniqueIp)
+        .set('CF-Connecting-IP', uniqueIp)
         .send({
-          name: `Loja IP ${i}`,
-          email: `ip-limiter-${i}-${Date.now()}@teste.com`,
+          name: 'Loja IP 6 Bloqueada',
+          email: `ip-limiter-6-${Date.now()}@teste.com`,
           password: 'MinhaSenhaSegura123!',
           whatsapp: '11999998888'
         });
-      expect(r.status).toBe(201);
+      expect(r6.status).toBe(429);
+      expect(r6.body?.error?.retryAfterSeconds).toBeGreaterThan(0);
+      expect(r6.headers['retry-after']).toBeDefined();
+    } finally {
+      if (prevEnabled === undefined) delete process.env.RATE_LIMIT_ENABLED;
+      else process.env.RATE_LIMIT_ENABLED = prevEnabled;
     }
-
-    const r6 = await request(app)
-      .post('/api/auth/register')
-      .set('X-Forwarded-For', uniqueIp)
-      .send({
-        name: 'Loja IP 6 Bloqueada',
-        email: `ip-limiter-6-${Date.now()}@teste.com`,
-        password: 'MinhaSenhaSegura123!',
-        whatsapp: '11999998888'
-      });
-    expect(r6.status).toBe(429);
   });
 
   it('loja e conta NÃO são criadas antes da confirmação; token válido cria e publica, reutilizado ou expirado -> 400', async () => {

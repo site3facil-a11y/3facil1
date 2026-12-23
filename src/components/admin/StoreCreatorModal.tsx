@@ -25,9 +25,16 @@ import { sanitizeStoreSlug, isReservedStoreSlug } from '../../utils/urlRouting';
 
 export interface ApiErrorPayload {
   status?: number;
+  code?: string;
+  retryAfterSeconds?: number;
   error?: string;
   details?: Array<{ field?: string; message?: string }> | any;
 }
+
+const formatWaitMinutes = (seconds: number): string => {
+  const mins = Math.max(1, Math.ceil(seconds / 60));
+  return `${mins} ${mins === 1 ? 'minuto' : 'minutos'}`;
+};
 
 export const mapRegisterError = (result: ApiErrorPayload): string => {
   const status = result.status;
@@ -37,6 +44,26 @@ export const mapRegisterError = (result: ApiErrorPayload): string => {
   }
 
   if (status === 429) {
+    const rawMsg = typeof result.error === 'string' ? result.error : '';
+    const isEmailLimit =
+      result.code === 'TOO_MANY_REGISTRATIONS_EMAIL' ||
+      /este e-mail.*(dia|hoje|várias vezes)|limite de cadastros para este e-mail/i.test(rawMsg);
+
+    if (isEmailLimit) {
+      if (result.retryAfterSeconds && result.retryAfterSeconds > 0) {
+        return `Este e-mail já tentou o cadastro várias vezes hoje. Tente de novo em ${formatWaitMinutes(result.retryAfterSeconds)}.`;
+      }
+      return 'Este e-mail já tentou o cadastro várias vezes hoje.';
+    }
+
+    if (result.retryAfterSeconds && result.retryAfterSeconds > 0) {
+      return `Muitas tentativas de cadastro. Tente de novo em ${formatWaitMinutes(result.retryAfterSeconds)}.`;
+    }
+
+    if (rawMsg && !/^(too many requests|rate limited)$/i.test(rawMsg.trim())) {
+      return rawMsg;
+    }
+
     return 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
   }
 

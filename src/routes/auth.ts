@@ -17,11 +17,26 @@ import { sendPasswordResetEmail, sendWelcomeEmail } from '../../server/emailServ
 import { getTrustedAppUrl } from '../server/config/env.js';
 import { tokenRepository } from '../server/repositories/tokenRepository.js';
 import crypto from 'crypto';
+import {
+  loginLimiter,
+  registerIpLimiter,
+  forgotPasswordIpLimiter,
+  resendVerificationIpLimiter,
+  resetPasswordIpLimiter,
+  verifyEmailIpLimiter,
+  sessionLimiter,
+  checkEmailRegistrationRateLimit,
+  checkForgotPasswordEmailRateLimit,
+  checkResendVerificationRateLimit,
+  formatRetryMinutes,
+  sendRateLimitResponse,
+} from '../server/middlewares/rateLimiters.js';
+import { getClientIp } from '../server/utils/clientIp.js';
 
 const router = Router();
 
 // POST /api/auth/login
-router.post('/login', async (req: Request, res: Response): Promise<void> => {
+router.post('/login', loginLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
     const { email, password } = req.body;
 
@@ -44,9 +59,11 @@ router.post('/login', async (req: Request, res: Response): Promise<void> => {
     if (user.locked_until && new Date(user.locked_until).getTime() > Date.now()) {
       // Executa compare para manter tempo constante contra timing attacks
       await comparePassword(password, user.password_hash);
-      const remainingMinutes = Math.ceil((new Date(user.locked_until).getTime() - Date.now()) / 60000);
-      res.status(429).json({
-        error: `Conta temporariamente bloqueada devido a 5 tentativas incorretas. Tente novamente em ${remainingMinutes} minutos.`
+      const remainingSeconds = Math.max(1, Math.ceil((new Date(user.locked_until).getTime() - Date.now()) / 1000));
+      sendRateLimitResponse(res, {
+        code: 'ACCOUNT_LOCKED',
+        message: `Conta temporariamente bloqueada devido a 5 tentativas incorretas. Tente de novo em ${formatRetryMinutes(remainingSeconds)}.`,
+        retryAfterSeconds: remainingSeconds,
       });
       return;
     }
@@ -99,7 +116,6 @@ import { validateBody } from '../server/validation/validate.js';
 import { registerSchema, normalizeStoreType, normalizeStateUF } from '../server/validation/schemas.js';
 import { storeRepository } from '../server/repositories/storeRepository.js';
 import { StoreProfile } from '../types/store.js';
-import { registerIpLimiter, checkEmailRegistrationRateLimit, checkResendVerificationRateLimit } from '../server/middlewares/rateLimiters.js';
 import { pool, isPostgresAvailable } from '../../server/postgres.js';
 import { sanitizeStoreSlug, isReservedStoreSlug } from '../utils/urlRouting.js';
 
@@ -124,7 +140,8 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
         const formData = new URLSearchParams();
         formData.append('secret', process.env.TURNSTILE_SECRET_KEY);
         formData.append('response', turnstileToken);
-        if (req.ip) formData.append('remoteip', req.ip);
+        const clientIp = getClientIp(req);
+        if (clientIp) formData.append('remoteip', clientIp);
 
         const cfRes = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
           method: 'POST',
@@ -149,9 +166,14 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
     const cleanEmail = email.toLowerCase().trim();
     const cleanAddress = typeof address === 'string' ? address.trim().slice(0, 255) : '';
 
-    // 4. Rate limit por e-mail: máximo 3 cadastros por dia
-    if (!checkEmailRegistrationRateLimit(cleanEmail)) {
-      res.status(429).json({ error: 'Limite de cadastros para este e-mail excedido (máximo 3 por dia). Tente novamente mais tarde.' });
+    // 4. Rate limit por e-mail normalizado: máximo 3 cadastros por dia
+    const emailLimit = checkEmailRegistrationRateLimit(cleanEmail);
+    if (!emailLimit.allowed) {
+      sendRateLimitResponse(res, {
+        code: 'TOO_MANY_REGISTRATIONS_EMAIL',
+        message: `Este e-mail já tentou o cadastro várias vezes hoje. Tente de novo em ${formatRetryMinutes(emailLimit.retryAfterSeconds)}.`,
+        retryAfterSeconds: emailLimit.retryAfterSeconds,
+      });
       return;
     }
 
@@ -361,7 +383,7 @@ function escapeHtmlSafe(val: string): string {
 }
 
 // GET /api/auth/verify-email?token=...
-router.get('/verify-email', async (req: Request, res: Response): Promise<void> => {
+router.get('/verify-email', verifyEmailIpLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
     const rawToken = typeof req.query.token === 'string' ? req.query.token.trim() : '';
 
@@ -673,8 +695,8 @@ router.get('/verify-email', async (req: Request, res: Response): Promise<void> =
   }
 });
 
-// POST /api/auth/resend-verification (Reenvio com rate limit de 3/hora por e-mail e resposta genérica)
-router.post('/resend-verification', async (req: Request, res: Response): Promise<void> => {
+// POST /api/auth/resend-verification (5/hora por IP e 3/hora por e-mail, resposta genérica)
+router.post('/resend-verification', resendVerificationIpLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
     const { email } = req.body;
     const cleanEmail = typeof email === 'string' ? email.toLowerCase().trim() : '';
@@ -689,8 +711,13 @@ router.post('/resend-verification', async (req: Request, res: Response): Promise
       return;
     }
 
-    if (!checkResendVerificationRateLimit(cleanEmail)) {
-      res.status(429).json({ error: 'Limite de reenvio de confirmação excedido (máximo 3 por hora). Tente mais tarde.' });
+    const resendLimit = checkResendVerificationRateLimit(cleanEmail);
+    if (!resendLimit.allowed) {
+      sendRateLimitResponse(res, {
+        code: 'TOO_MANY_VERIFICATION_RESENDS_EMAIL',
+        message: `Muitos reenvios de confirmação para este e-mail. Tente de novo em ${formatRetryMinutes(resendLimit.retryAfterSeconds)}.`,
+        retryAfterSeconds: resendLimit.retryAfterSeconds,
+      });
       return;
     }
 
@@ -799,7 +826,7 @@ router.post('/resend-verification', async (req: Request, res: Response): Promise
 });
 
 // POST /api/auth/refresh
-router.post('/refresh', async (req: Request, res: Response): Promise<void> => {
+router.post('/refresh', sessionLimiter, async (req: Request, res: Response): Promise<void> => {
   const authHeader = req.headers['authorization'];
   const token = (authHeader && authHeader.split(' ')[1]) || req.body?.token;
 
@@ -835,7 +862,7 @@ router.post('/refresh', async (req: Request, res: Response): Promise<void> => {
 });
 
 // GET /api/auth/me
-router.get('/me', authenticateToken, async (req: Request, res: Response): Promise<void> => {
+router.get('/me', sessionLimiter, authenticateToken, async (req: Request, res: Response): Promise<void> => {
   try {
     const sub = req.user?.sub || req.user?.userId;
     if (!sub) {
@@ -860,7 +887,7 @@ router.get('/me', authenticateToken, async (req: Request, res: Response): Promis
 });
 
 // POST /api/auth/logout
-router.post('/logout', (req: Request, res: Response): void => {
+router.post('/logout', sessionLimiter, (req: Request, res: Response): void => {
   res.clearCookie('auth_token');
   res.json({
     success: true,
@@ -868,8 +895,8 @@ router.post('/logout', (req: Request, res: Response): void => {
   });
 });
 
-// POST /api/auth/forgot-password (Token criptografado com SHA-256, 30min, resposta constante)
-router.post('/forgot-password', async (req: Request, res: Response): Promise<void> => {
+// POST /api/auth/forgot-password (5/hora por IP e 3/hora por e-mail; token SHA-256, 30min)
+router.post('/forgot-password', forgotPasswordIpLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
     const { email } = req.body;
     const cleanEmail = typeof email === 'string' ? email.toLowerCase().trim() : '';
@@ -882,6 +909,16 @@ router.post('/forgot-password', async (req: Request, res: Response): Promise<voi
 
     if (!cleanEmail || !cleanEmail.includes('@')) {
       res.json(genericResponse);
+      return;
+    }
+
+    const forgotLimit = checkForgotPasswordEmailRateLimit(cleanEmail);
+    if (!forgotLimit.allowed) {
+      sendRateLimitResponse(res, {
+        code: 'TOO_MANY_PASSWORD_RESETS_EMAIL',
+        message: `Muitas solicitações de redefinição para este e-mail. Tente de novo em ${formatRetryMinutes(forgotLimit.retryAfterSeconds)}.`,
+        retryAfterSeconds: forgotLimit.retryAfterSeconds,
+      });
       return;
     }
 
@@ -930,8 +967,8 @@ router.post('/forgot-password', async (req: Request, res: Response): Promise<voi
   }
 });
 
-// POST /api/auth/reset-password (Validação com SHA-256, hash bcrypt e invalidação total)
-router.post('/reset-password', async (req: Request, res: Response): Promise<void> => {
+// POST /api/auth/reset-password (20/hora por IP; validação SHA-256, hash bcrypt e invalidação total)
+router.post('/reset-password', resetPasswordIpLimiter, async (req: Request, res: Response): Promise<void> => {
   try {
     const { token, newPassword } = req.body;
     if (!token || !newPassword || typeof newPassword !== 'string' || newPassword.length < 6) {

@@ -10,6 +10,7 @@ import { storeRepository } from '../repositories/storeRepository.js';
 import { tokenRepository } from '../repositories/tokenRepository.js';
 import { findUserById } from '../../../server/authService.js';
 import { sendWelcomeEmail } from '../../../server/emailService.js';
+import { getClientIpDiagnostics } from '../utils/clientIp.js';
 
 const router = Router();
 
@@ -27,6 +28,18 @@ router.get('/info', (req: Request, res: Response) => {
     environment: env.NODE_ENV,
     timestamp: new Date().toISOString(),
     success: true
+  });
+});
+
+/**
+ * GET /api/system/client-ip
+ * Retorna o IP real resolvido e os cabeçalhos CF-Connecting-IP / X-Forwarded-For recebidos (restrito a superadmin).
+ */
+router.get('/client-ip', (req: Request, res: Response) => {
+  res.json({
+    success: true,
+    ...getClientIpDiagnostics(req),
+    timestamp: new Date().toISOString()
   });
 });
 

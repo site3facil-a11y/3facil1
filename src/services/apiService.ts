@@ -110,12 +110,25 @@ export interface AuthUser {
 
 export interface AuthResponse {
   success: boolean;
+  status?: number;
+  code?: string;
+  retryAfterSeconds?: number;
   token?: string;
   accessToken?: string;
   user?: AuthUser;
   error?: string;
   message?: string;
 }
+
+const parseRetryAfterSeconds = (res: Response, data: any): number | undefined => {
+  const fromBody = Number(data?.error?.retryAfterSeconds ?? data?.retryAfterSeconds);
+  if (Number.isFinite(fromBody) && fromBody > 0) return Math.ceil(fromBody);
+
+  const fromHeader = Number(res.headers.get('Retry-After'));
+  if (Number.isFinite(fromHeader) && fromHeader > 0) return Math.ceil(fromHeader);
+
+  return undefined;
+};
 
 export interface PublicOrderTrackingData {
   orderCode: string;
@@ -175,9 +188,18 @@ export const apiService = {
       }
 
       if (!res.ok || !data.success) {
+        const retryAfterSeconds = parseRetryAfterSeconds(res, data);
+        const code = typeof data.error === 'object' ? data.error?.code : data.code;
+        const message =
+          (typeof data.error === 'object' ? data.error?.message : data.error) ||
+          data.message ||
+          'Credenciais inválidas.';
         return {
           success: false,
-          error: data.error || data.message || 'Credenciais inválidas.'
+          status: res.status,
+          code,
+          retryAfterSeconds,
+          error: message
         };
       }
       if (data.token) {
@@ -217,10 +239,16 @@ export const apiService = {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
-        const errorMsg = data.error?.message || data.error || (data.errors ? data.errors.map((e: any) => e.message).join(', ') : `Erro ${res.status}`);
+        const retryAfterSeconds = parseRetryAfterSeconds(res, data);
+        const code = typeof data.error === 'object' ? data.error?.code : data.code;
+        const errorMsg =
+          (typeof data.error === 'object' ? data.error?.message : data.error) ||
+          (data.errors ? data.errors.map((e: any) => e.message).join(', ') : `Erro ${res.status}`);
         return {
           success: false,
           status: res.status,
+          code,
+          retryAfterSeconds,
           error: errorMsg,
           details: data.error?.details || data.details || data.errors
         };
@@ -980,7 +1008,7 @@ export const apiService = {
   },
 
   // "Esqueci minha senha" (Lojista ou Super Admin)
-  async requestPasswordReset(email: string, role?: 'store' | 'admin' | 'lojista'): Promise<{ success: boolean; message: string; simulated?: boolean }> {
+  async requestPasswordReset(email: string, role?: 'store' | 'admin' | 'lojista'): Promise<{ success: boolean; status?: number; code?: string; retryAfterSeconds?: number; message: string; simulated?: boolean }> {
     try {
       const res = await apiFetch('/api/auth/forgot-password', {
         method: 'POST',
@@ -988,7 +1016,19 @@ export const apiService = {
       });
       const data = await res.json().catch(() => null);
       if (!data) {
-        return { success: false, message: 'Resposta inválida do servidor.' };
+        return { success: false, status: res.status, message: 'Resposta inválida do servidor.' };
+      }
+      if (!res.ok) {
+        return {
+          success: false,
+          status: res.status,
+          code: typeof data.error === 'object' ? data.error?.code : data.code,
+          retryAfterSeconds: parseRetryAfterSeconds(res, data),
+          message:
+            (typeof data.error === 'object' ? data.error?.message : data.error) ||
+            data.message ||
+            'Não foi possível solicitar a redefinição de senha agora.'
+        };
       }
       return data;
     } catch (err: any) {
@@ -1012,7 +1052,7 @@ export const apiService = {
     }
   },
 
-  async resendVerificationEmail(email: string): Promise<{ success: boolean; message: string }> {
+  async resendVerificationEmail(email: string): Promise<{ success: boolean; status?: number; code?: string; retryAfterSeconds?: number; message: string }> {
     try {
       const res = await apiFetch('/api/auth/resend-verification', {
         method: 'POST',
@@ -1022,7 +1062,13 @@ export const apiService = {
       if (!res.ok) {
         return {
           success: false,
-          message: data?.error || 'Não foi possível reenviar o e-mail de confirmação agora.'
+          status: res.status,
+          code: typeof data?.error === 'object' ? data.error?.code : data?.code,
+          retryAfterSeconds: parseRetryAfterSeconds(res, data),
+          message:
+            (typeof data?.error === 'object' ? data.error?.message : data?.error) ||
+            data?.message ||
+            'Não foi possível reenviar o e-mail de confirmação agora.'
         };
       }
       return data || { success: true, message: 'Novo link de confirmação enviado para o seu e-mail.' };

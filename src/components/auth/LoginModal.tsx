@@ -60,10 +60,21 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     setForgotStatus(null);
     try {
       const res = await apiService.requestPasswordReset(forgotEmail.trim());
-      setForgotStatus({
-        type: 'success',
-        message: res.message || 'Se este e-mail estiver cadastrado em nossa plataforma, as instruções para redefinição foram enviadas.'
-      });
+      if (!res.success) {
+        const waitText =
+          res.status === 429 && res.retryAfterSeconds && !/minuto/i.test(res.message || '')
+            ? ` Tente de novo em ${Math.max(1, Math.ceil(res.retryAfterSeconds / 60))} ${Math.ceil(res.retryAfterSeconds / 60) === 1 ? 'minuto' : 'minutos'}.`
+            : '';
+        setForgotStatus({
+          type: 'error',
+          message: `${res.message || 'Não foi possível enviar o link agora.'}${waitText}`
+        });
+      } else {
+        setForgotStatus({
+          type: 'success',
+          message: res.message || 'Se este e-mail estiver cadastrado em nossa plataforma, as instruções para redefinição foram enviadas.'
+        });
+      }
     } catch (err: any) {
       setForgotStatus({ type: 'error', message: 'Erro de conexão ao solicitar redefinição. Tente novamente.' });
     } finally {
@@ -100,7 +111,15 @@ export const LoginModal: React.FC<LoginModalProps> = ({
       const authRes = await apiService.login(cleanEmail, cleanPass);
 
       if (!authRes.success || !authRes.user) {
-        setErrorMessage(authRes.error || 'Credenciais inválidas.');
+        if (authRes.status === 429) {
+          const mins = authRes.retryAfterSeconds ? Math.max(1, Math.ceil(authRes.retryAfterSeconds / 60)) : null;
+          const fallbackMsg = mins
+            ? `Muitas tentativas de login. Tente de novo em ${mins} ${mins === 1 ? 'minuto' : 'minutos'}.`
+            : 'Muitas tentativas de login. Aguarde alguns minutos e tente de novo.';
+          setErrorMessage(authRes.error || fallbackMsg);
+        } else {
+          setErrorMessage(authRes.error || 'Credenciais inválidas.');
+        }
         setIsSubmitting(false);
         return;
       }

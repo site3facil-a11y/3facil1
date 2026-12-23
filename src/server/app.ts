@@ -5,8 +5,9 @@ import fs from 'fs';
 
 // Middlewares de Segurança
 import { configureCors, configureHelmet, protectSensitivePaths, createSafeMediaServer } from './middlewares/security.js';
-import { globalLimiter, authLimiter } from './middlewares/rateLimiters.js';
+import { globalLimiter } from './middlewares/rateLimiters.js';
 import { errorHandler } from './middlewares/errorHandler.js';
+import { getTrustedProxyList } from './utils/clientIp.js';
 
 // Rotas Modulares
 import authRoutes from '../routes/auth.js';
@@ -24,8 +25,8 @@ import appLojistaRoutes from './routes/appLojistaRoutes.js';
 export function createApp(): Express {
   const app = express();
 
-  // 1. Configurações fundamentais de infraestrutura
-  app.set('trust proxy', 1);
+  // 1. Configurações fundamentais de infraestrutura (apenas proxies confiáveis: loopback + Docker + TRUSTED_PROXY_CIDRS)
+  app.set('trust proxy', getTrustedProxyList());
 
   // 2. Proteção de Cabeçalhos HTTP com Helmet
   app.use(configureHelmet());
@@ -46,8 +47,8 @@ export function createApp(): Express {
   // 7. Rate Limiter Global para a API
   app.use('/api', globalLimiter);
 
-  // 8. Montagem das Rotas da API
-  app.use('/api/auth', authLimiter, authRoutes);
+  // 8. Montagem das Rotas da API (limiters específicos ficam dentro de authRoutes)
+  app.use('/api/auth', authRoutes);
   app.use('/api/public', publicRoutes);
   app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/api', bootstrapRoutes); // /api/bootstrap
