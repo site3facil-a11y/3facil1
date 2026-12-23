@@ -18,7 +18,6 @@ import {
   Film,
   Loader2,
 } from 'lucide-react';
-import QRCode from 'qrcode';
 import { StoreItem, StoreProfile, StoreType } from '../../types/store';
 import { formatCurrency, formatNumber, formatPhoneBR } from '../../utils/formatters';
 import { BRAND_LOGO_SRC } from '../common/BrandLogo';
@@ -43,7 +42,6 @@ interface FormatSpec {
   safeTop: number;
   safeBottom: number;
   padX: number;
-  showQr: boolean;
 }
 
 const FORMAT_SPECS: Record<PostFormat, FormatSpec> = {
@@ -56,7 +54,6 @@ const FORMAT_SPECS: Record<PostFormat, FormatSpec> = {
     safeTop: 64,
     safeBottom: 64,
     padX: 60,
-    showQr: false,
   },
   stories: {
     id: 'stories',
@@ -67,7 +64,6 @@ const FORMAT_SPECS: Record<PostFormat, FormatSpec> = {
     safeTop: 200,
     safeBottom: 200,
     padX: 64,
-    showQr: true,
   },
   square: {
     id: 'square',
@@ -78,7 +74,6 @@ const FORMAT_SPECS: Record<PostFormat, FormatSpec> = {
     safeTop: 52,
     safeBottom: 52,
     padX: 56,
-    showQr: false,
   },
 };
 
@@ -297,7 +292,6 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [copiedCaption, setCopiedCaption] = useState(false);
   const [captionText, setCaptionText] = useState('');
-  const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
   const hiddenCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -369,26 +363,6 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     }
     return specs.slice(0, 4);
   };
-
-  // Gera QR Code da vitrine (usado no formato Stories/Status 9:16)
-  useEffect(() => {
-    let active = true;
-    QRCode.toDataURL(fullStoreUrl, {
-      width: 280,
-      margin: 1,
-      errorCorrectionLevel: 'M',
-      color: { dark: '#0f172a', light: '#ffffff' },
-    })
-      .then((url) => {
-        if (active) setQrDataUrl(url);
-      })
-      .catch(() => {
-        if (active) setQrDataUrl('');
-      });
-    return () => {
-      active = false;
-    };
-  }, [fullStoreUrl]);
 
   // Limpa URL de vídeo gerada ao fechar ou trocar anúncio/formato
   useEffect(() => {
@@ -466,11 +440,10 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     assets: {
       photo: HTMLImageElement | null;
       logo: HTMLImageElement | null;
-      qr: HTMLImageElement | null;
     },
     animProgress = 1
   ) => {
-    const { width, height, safeTop, safeBottom, padX, showQr } = spec;
+    const { width, height, safeTop, safeBottom, padX } = spec;
     const isLight = themeStyle === 'light';
     const isSegment = themeStyle === 'segment';
 
@@ -566,7 +539,7 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
 
     // 3. Dimensões verticais seguras da foto, bloco de texto e rodapé
     const imgTop = safeTop + (format === 'square' ? 102 : 118);
-    const footerH = showQr ? 176 : showContact ? 116 : 92;
+    const footerH = showContact && formattedWhatsapp ? 116 : 92;
     const footerTop = height - safeBottom - footerH;
     const infoBlockH =
       (format === 'square' ? 196 : format === 'feed4x5' ? 250 : 320);
@@ -694,7 +667,7 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     }
     ctx.restore();
 
-    // 6. Rodapé com linha divisória, endereço curto da vitrine, WhatsApp opcional e QR Code (9:16)
+    // 6. Rodapé com linha divisória, WhatsApp opcional e endereço curto da vitrine
     ctx.save();
     ctx.globalAlpha = footerEase;
     ctx.translate(0, (1 - footerEase) * 20);
@@ -706,41 +679,22 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     ctx.lineTo(width - padX, footerTop);
     ctx.stroke();
 
-    const qrBoxSize = showQr && assets.qr ? 136 : 0;
     const footerCenterY = footerTop + footerH / 2;
 
-    if (showQr && assets.qr) {
-      const qrX = width - padX - qrBoxSize;
-      const qrY = footerTop + (footerH - qrBoxSize) / 2;
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.roundRect(qrX, qrY, qrBoxSize, qrBoxSize, 20);
-      ctx.fill();
-      ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.35)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.drawImage(assets.qr, qrX + 10, qrY + 10, qrBoxSize - 20, qrBoxSize - 20);
-    }
-
     ctx.textAlign = 'left';
-    let fy = showContact && formattedWhatsapp ? footerCenterY - 12 : footerCenterY - 4;
+    let fy = showContact && formattedWhatsapp ? footerCenterY - 10 : footerCenterY + 10;
 
     if (showContact && formattedWhatsapp) {
       ctx.fillStyle = textPrimary;
       ctx.font = '800 32px "Noto Sans", sans-serif';
       ctx.fillText(`WhatsApp: ${formattedWhatsapp}`, padX, fy);
       fy += 42;
-    } else if (showQr) {
-      ctx.fillStyle = textPrimary;
-      ctx.font = '800 28px "Noto Sans", sans-serif';
-      ctx.fillText('Aponte a câmera e veja a vitrine', padX, fy);
-      fy += 40;
     }
 
     ctx.fillStyle = accentColor === '#ffffff' ? '#ffffff' : '#0f46ea';
     if (!isLight && !isSegment) ctx.fillStyle = '#60a5fa';
     ctx.font = '700 28px "Noto Sans", sans-serif';
-    ctx.fillText(shortStoreUrl, padX, fy + (showContact || showQr ? 2 : 12));
+    ctx.fillText(shortStoreUrl, padX, fy);
 
     ctx.restore();
   };
@@ -753,13 +707,12 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Contexto 2D indisponível');
 
-    const [photo, logo, qr] = await Promise.all([
+    const [photo, logo] = await Promise.all([
       loadImage(currentImage),
       loadImage(BRAND_LOGO_SRC),
-      spec.showQr ? loadImage(qrDataUrl) : Promise.resolve(null),
     ]);
 
-    drawArtwork(ctx, { photo, logo, qr }, 1);
+    drawArtwork(ctx, { photo, logo }, 1);
 
     return new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
@@ -804,8 +757,9 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
 
   const handleNativeShare = async () => {
     setIsSharing(true);
+    let blob: Blob | null = null;
     try {
-      const blob = await renderCanvasToBlob();
+      blob = await renderCanvasToBlob();
       const file = new File([blob], getFileName('png'), { type: 'image/png' });
 
       if (navigator.share && navigator.canShare?.({ files: [file] })) {
@@ -817,11 +771,17 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
         showNotice('Pronto! Escolha WhatsApp Status ou Instagram Stories para concluir.');
       } else {
         triggerDownload(blob, getFileName('png'));
-        showNotice('Seu navegador não compartilha imagem direto. Baixamos o PNG — é só postar no app!');
+        showNotice('Imagem baixada! Este aparelho não suporta compartilhamento direto de arquivo.');
       }
     } catch (err: any) {
-      if (err?.name !== 'AbortError') {
-        showNotice('Não foi possível abrir o compartilhamento. Use "Baixar imagem".');
+      if (err?.name === 'AbortError') {
+        return;
+      }
+      if (blob) {
+        triggerDownload(blob, getFileName('png'));
+        showNotice('Imagem baixada! Não foi possível abrir o compartilhamento direto.');
+      } else {
+        showNotice(`Erro ao preparar a imagem: ${err?.message || 'tente novamente.'}`);
       }
     } finally {
       setIsSharing(false);
@@ -850,10 +810,9 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Contexto 2D indisponível');
 
-      const [photo, logo, qr] = await Promise.all([
+      const [photo, logo] = await Promise.all([
         loadImage(currentImage),
         loadImage(BRAND_LOGO_SRC),
-        spec.showQr ? loadImage(qrDataUrl) : Promise.resolve(null),
       ]);
 
       const preferredTypes = [
@@ -887,7 +846,7 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
       await new Promise<void>((resolve) => {
         const tick = (now: number) => {
           const progress = Math.min(1, (now - start) / durationMs);
-          drawArtwork(ctx, { photo, logo, qr }, progress);
+          drawArtwork(ctx, { photo, logo }, progress);
           setVideoProgress(Math.round(progress * 100));
           if (progress < 1) {
             requestAnimationFrame(tick);
@@ -926,11 +885,12 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
         });
       } else {
         triggerDownload(videoUrl, videoFile.name);
-        showNotice('Vídeo baixado! Agora é só subir nos Reels ou Status do WhatsApp.');
+        showNotice('Vídeo baixado! Este aparelho não suporta compartilhamento direto de arquivo.');
       }
     } catch (err: any) {
       if (err?.name !== 'AbortError') {
         triggerDownload(videoUrl, videoFile.name);
+        showNotice('Vídeo baixado! Não foi possível abrir o compartilhamento direto.');
       }
     }
   };
@@ -1021,7 +981,7 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
                 <div className="grid grid-cols-3 gap-1.5">
                   {([
                     { id: 'feed4x5' as PostFormat, label: 'Feed 4:5', sub: '1080×1350', Icon: RectangleVertical },
-                    { id: 'stories' as PostFormat, label: 'Stories / Status', sub: '9:16 + QR', Icon: Smartphone },
+                    { id: 'stories' as PostFormat, label: 'Stories / Status', sub: '1080×1920', Icon: Smartphone },
                     { id: 'square' as PostFormat, label: 'Quadrado 1:1', sub: '1080×1080', Icon: Square },
                   ]).map(({ id, label, sub, Icon }) => {
                     const active = format === id;
@@ -1289,22 +1249,18 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
                     </div>
                   )}
 
-                  {/* Rodapé com QR no 9:16 */}
+                  {/* Rodapé */}
                   <div
-                    className={`mt-1.5 pt-1.5 border-t flex items-center justify-between gap-2 ${
+                    className={`mt-1.5 pt-1.5 border-t ${
                       previewIsLight ? 'border-slate-200' : 'border-white/20'
                     }`}
                   >
                     <div className="min-w-0 leading-tight">
-                      {showContact && formattedWhatsapp ? (
+                      {showContact && formattedWhatsapp && (
                         <div className="text-[9px] font-bold truncate">
                           WhatsApp: {formattedWhatsapp}
                         </div>
-                      ) : spec.showQr ? (
-                        <div className="text-[8px] font-bold truncate">
-                          Aponte a câmera e veja a vitrine
-                        </div>
-                      ) : null}
+                      )}
                       <div
                         className="text-[9px] font-extrabold truncate"
                         style={{
@@ -1314,12 +1270,6 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
                         {shortStoreUrl}
                       </div>
                     </div>
-
-                    {spec.showQr && qrDataUrl && (
-                      <div className="w-10 h-10 rounded-lg bg-white p-0.5 shrink-0 shadow border border-slate-200">
-                        <img src={qrDataUrl} alt="QR Code da vitrine" className="w-full h-full object-contain" />
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>
