@@ -13,7 +13,7 @@ import {
   Briefcase,
 } from 'lucide-react';
 import { StoreItem, StoreProfile, StoreType } from '../../types/store';
-import { formatCurrency, formatNumber, formatPhoneBR } from '../../utils/formatters';
+import { formatCurrency, formatNumber } from '../../utils/formatters';
 import { BRAND_LOGO_SRC } from '../common/BrandLogo';
 
 interface InstagramPostModalProps {
@@ -116,7 +116,6 @@ const SEGMENT_META: Record<
   },
 };
 
-const BADGE_OPTIONS = ['OPORTUNIDADE', 'NOVIDADE', 'OFERTA', 'EXCLUSIVO'];
 
 const drawSegmentIcon = (
   ctx: CanvasRenderingContext2D,
@@ -265,10 +264,6 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
   const [format, setFormat] = useState<PostFormat>('feed4x5');
   const [themeStyle, setThemeStyle] = useState<ThemeStyle>('light');
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
-  const [customBadge, setCustomBadge] = useState('OPORTUNIDADE');
-  const [showPrice, setShowPrice] = useState(true);
-  const [showSpecs, setShowSpecs] = useState(true);
-  const [showContact, setShowContact] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
@@ -281,7 +276,6 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
 
   const storeSlug = store.slug || '';
   const shortStoreUrl = storeSlug ? `3facil.com/${storeSlug}` : '3facil.com';
-  const formattedWhatsapp = store.whatsapp ? formatPhoneBR(store.whatsapp) : '';
 
   const images = useMemo(
     () => (item.images && item.images.length > 0 ? item.images : []),
@@ -308,10 +302,6 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     : `${isAPartirDe ? 'A partir de ' : ''}${formatCurrency(hasPromo ? item.promotionalPrice : item.price)}${rentSuffix}`;
 
   const originalPriceLabel = hasPromo ? `De ${formatCurrency(item.price)}` : '';
-
-  const cityStateLabel = store.city
-    ? `${store.city}${store.state ? ` - ${store.state}` : ''}`
-    : '';
 
   // Gera especificações resumidas para o banner
   const getSpecsList = (): string[] => {
@@ -360,7 +350,6 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     const isSegment = themeStyle === 'segment';
 
     const textPrimary = isLight ? '#0f172a' : '#ffffff';
-    const textMuted = isLight ? '#475569' : isSegment ? 'rgba(255,255,255,0.85)' : '#cbd5e1';
     const accentColor = isSegment ? '#ffffff' : seg.primary;
     const dividerColor = isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.16)';
 
@@ -392,69 +381,40 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     const priceEase = easeOutCubic(Math.min(1, Math.max(0, (animProgress - 0.14) / 0.28)));
     const footerEase = easeOutCubic(Math.min(1, Math.max(0, (animProgress - 0.28) / 0.28)));
 
-    // 2. Cabeçalho: Ícone 3facil + Nome da Loja + Cidade + Selo
+    // 2. Cabeçalho: Ícone 3facil + Nome da Loja
     ctx.save();
     ctx.globalAlpha = headerEase;
     ctx.translate(0, (1 - headerEase) * 18);
 
+    const logoSize = format === 'square' ? 68 : 76;
     let textStartX = padX;
     if (assets.logo) {
-      const logoSize = format === 'square' ? 68 : 76;
       ctx.drawImage(assets.logo, padX, safeTop, logoSize, logoSize);
       textStartX = padX + logoSize + 20;
     }
 
-    const headerCenterY = safeTop + (format === 'square' ? 30 : 34);
+    const headerCenterY = safeTop + logoSize / 2;
     ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
     ctx.fillStyle = textPrimary;
+    const maxStoreNameW = contentW - (textStartX - padX);
+
     ctx.font = `800 ${format === 'square' ? 38 : 42}px "Noto Sans", sans-serif`;
-
-    // Reserva espaço para o selo no canto direito
-    const badgeText = customBadge || seg.label.toUpperCase();
-    ctx.font = '800 22px "Noto Sans", sans-serif';
-    const badgeW = Math.min(300, ctx.measureText(badgeText).width + 44);
-    const maxStoreNameW = contentW - (textStartX - padX) - badgeW - 24;
-
-    ctx.font = `800 ${format === 'square' ? 36 : 40}px "Noto Sans", sans-serif`;
     let storeName = store.name || 'Loja';
     while (ctx.measureText(storeName).width > maxStoreNameW && storeName.length > 3) {
       storeName = storeName.slice(0, -1);
     }
     if (storeName !== store.name) storeName = `${storeName.trim()}...`;
     ctx.fillText(storeName, textStartX, headerCenterY);
-
-    // Cidade + segmento
-    ctx.fillStyle = textMuted;
-    ctx.font = '600 24px "Noto Sans", sans-serif';
-    const subParts = [seg.label];
-    if (cityStateLabel) subParts.push(cityStateLabel);
-    ctx.fillText(subParts.join(' • '), textStartX, headerCenterY + 34);
-
-    // Selo (topo direito)
-    const badgeH = 50;
-    const badgeX = width - padX - badgeW;
-    const badgeY = safeTop + 12;
-    ctx.fillStyle = isSegment ? 'rgba(255,255,255,0.2)' : seg.badgeBg;
-    ctx.beginPath();
-    ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 25);
-    ctx.fill();
-    if (isSegment) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-    }
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 21px "Noto Sans", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(badgeText, badgeX + badgeW / 2, badgeY + 32);
+    ctx.textBaseline = 'alphabetic';
     ctx.restore();
 
     // 3. Dimensões verticais seguras da foto, bloco de texto e rodapé
-    const imgTop = safeTop + (format === 'square' ? 102 : 118);
-    const footerH = showContact && formattedWhatsapp ? 116 : 92;
+    const imgTop = safeTop + logoSize + 28;
+    const footerH = 92;
     const footerTop = height - safeBottom - footerH;
     const infoBlockH =
-      (format === 'square' ? 196 : format === 'feed4x5' ? 250 : 320);
+      format === 'square' ? 168 : format === 'feed4x5' ? 216 : 276;
     const imgHeight = Math.max(360, footerTop - infoBlockH - imgTop - 28);
 
     // 4. Foto do produto com recorte arredondado e zoom suave na animação
@@ -482,7 +442,7 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     }
 
     // Selo de desconto sobre a foto quando houver promoção
-    if (showPrice && hasPromo && discountPct > 0) {
+    if (hasPromo && discountPct > 0) {
       const dLabel = `-${discountPct}% OFF`;
       ctx.font = '900 26px "Noto Sans", sans-serif';
       const dw = ctx.measureText(dLabel).width + 38;
@@ -504,26 +464,10 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     ctx.stroke();
 
     // 5. Bloco de título, preço e detalhes
-    let cursorY = imgTop + imgHeight + (format === 'square' ? 50 : 62);
+    let cursorY = imgTop + imgHeight + (format === 'square' ? 54 : 66);
     ctx.save();
     ctx.globalAlpha = priceEase;
     ctx.translate(0, (1 - priceEase) * 26);
-
-    // Chip discreto do segmento com ícone
-    const chipLabel = seg.label.toUpperCase();
-    ctx.font = '800 18px "Noto Sans", sans-serif';
-    const chipW = ctx.measureText(chipLabel).width + 54;
-    const chipY = cursorY - 30;
-    ctx.fillStyle = isLight ? seg.lightTint : 'rgba(255,255,255,0.14)';
-    ctx.beginPath();
-    ctx.roundRect(padX, chipY, chipW, 36, 18);
-    ctx.fill();
-    drawSegmentIcon(ctx, segmentType, padX + 12, chipY + 7, 22, isSegment ? '#ffffff' : seg.primary);
-    ctx.fillStyle = isSegment ? '#ffffff' : seg.primary;
-    ctx.textAlign = 'left';
-    ctx.fillText(chipLabel, padX + 40, chipY + 25);
-
-    cursorY += 54;
 
     // Título (até 2 linhas com reticências)
     ctx.fillStyle = textPrimary;
@@ -536,46 +480,42 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     cursorY += titleLines.length * (titleSize + 8) + 12;
 
     // Preço (com De / Por promocional)
-    if (showPrice) {
-      if (hasPromo) {
-        ctx.fillStyle = isLight ? '#64748b' : 'rgba(255,255,255,0.72)';
-        ctx.font = '600 28px "Noto Sans", sans-serif';
-        const deW = ctx.measureText(originalPriceLabel).width;
-        ctx.fillText(originalPriceLabel, padX, cursorY);
-        ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(padX, cursorY - 9);
-        ctx.lineTo(padX + deW, cursorY - 9);
-        ctx.stroke();
-        cursorY += 58;
-      }
-
-      ctx.fillStyle = isSegment ? '#fef08a' : isLight ? '#047857' : '#34d399';
-      ctx.font = `900 ${format === 'square' ? 54 : 62}px "Noto Sans", sans-serif`;
-      ctx.fillText(finalPriceLabel, padX, cursorY + 4);
-      cursorY += 52;
+    if (hasPromo) {
+      ctx.fillStyle = isLight ? '#64748b' : 'rgba(255,255,255,0.72)';
+      ctx.font = '600 28px "Noto Sans", sans-serif';
+      const deW = ctx.measureText(originalPriceLabel).width;
+      ctx.fillText(originalPriceLabel, padX, cursorY);
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(padX, cursorY - 9);
+      ctx.lineTo(padX + deW, cursorY - 9);
+      ctx.stroke();
+      cursorY += 58;
     }
 
+    ctx.fillStyle = isSegment ? '#fef08a' : isLight ? '#047857' : '#34d399';
+    ctx.font = `900 ${format === 'square' ? 54 : 62}px "Noto Sans", sans-serif`;
+    ctx.fillText(finalPriceLabel, padX, cursorY + 4);
+    cursorY += 52;
+
     // Especificações rápidas
-    if (showSpecs) {
-      const specs = getSpecsList();
-      if (specs.length > 0 && cursorY < footerTop - 36) {
-        let sx = padX;
-        ctx.font = '700 22px "Noto Sans", sans-serif';
-        specs.forEach((sp) => {
-          const pw = ctx.measureText(sp).width + 32;
-          if (sx + pw > width - padX) return;
-          ctx.fillStyle = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.12)';
-          ctx.beginPath();
-          ctx.roundRect(sx, cursorY - 26, pw, 42, 12);
-          ctx.fill();
-          ctx.fillStyle = isLight ? '#334155' : '#f1f5f9';
-          ctx.textAlign = 'left';
-          ctx.fillText(sp, sx + 16, cursorY + 3);
-          sx += pw + 12;
-        });
-      }
+    const specs = getSpecsList();
+    if (specs.length > 0 && cursorY < footerTop - 36) {
+      let sx = padX;
+      ctx.font = '700 22px "Noto Sans", sans-serif';
+      specs.forEach((sp) => {
+        const pw = ctx.measureText(sp).width + 32;
+        if (sx + pw > width - padX) return;
+        ctx.fillStyle = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.12)';
+        ctx.beginPath();
+        ctx.roundRect(sx, cursorY - 26, pw, 42, 12);
+        ctx.fill();
+        ctx.fillStyle = isLight ? '#334155' : '#f1f5f9';
+        ctx.textAlign = 'left';
+        ctx.fillText(sp, sx + 16, cursorY + 3);
+        sx += pw + 12;
+      });
     }
     ctx.restore();
 
@@ -594,14 +534,7 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     const footerCenterY = footerTop + footerH / 2;
 
     ctx.textAlign = 'left';
-    let fy = showContact && formattedWhatsapp ? footerCenterY - 10 : footerCenterY + 10;
-
-    if (showContact && formattedWhatsapp) {
-      ctx.fillStyle = textPrimary;
-      ctx.font = '800 32px "Noto Sans", sans-serif';
-      ctx.fillText(`WhatsApp: ${formattedWhatsapp}`, padX, fy);
-      fy += 42;
-    }
+    const fy = footerCenterY + 10;
 
     ctx.fillStyle = accentColor === '#ffffff' ? '#ffffff' : '#0f46ea';
     if (!isLight && !isSegment) ctx.fillStyle = '#60a5fa';
@@ -846,61 +779,6 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
                 </div>
               </div>
 
-              {/* Selo */}
-              <div className={`flex flex-wrap items-center justify-between gap-2 pt-2 border-t ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-                <span className={`text-xs font-semibold ${mutedText}`}>Selo:</span>
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {BADGE_OPTIONS.map((b) => (
-                    <button
-                      key={b}
-                      type="button"
-                      onClick={() => setCustomBadge(b)}
-                      className={`text-[10px] px-2.5 py-1 rounded-lg font-bold transition ${
-                        customBadge === b
-                          ? 'text-white shadow-sm'
-                          : isDark
-                          ? 'bg-slate-800 text-slate-200 hover:bg-slate-700'
-                          : 'bg-slate-200 text-slate-800 hover:bg-slate-300'
-                      }`}
-                      style={customBadge === b ? { backgroundColor: seg.primary } : undefined}
-                    >
-                      {b}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Interruptores (incluindo WhatsApp opcional) */}
-              <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 border-t text-xs ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
-                <label className="inline-flex items-center gap-2 cursor-pointer select-none font-medium">
-                  <input
-                    type="checkbox"
-                    checked={showContact}
-                    onChange={(e) => setShowContact(e.target.checked)}
-                    className="h-4 w-4 rounded accent-blue-600"
-                  />
-                  <span>Mostrar WhatsApp na arte</span>
-                </label>
-                <label className="inline-flex items-center gap-2 cursor-pointer select-none font-medium">
-                  <input
-                    type="checkbox"
-                    checked={showPrice}
-                    onChange={(e) => setShowPrice(e.target.checked)}
-                    className="h-4 w-4 rounded accent-blue-600"
-                  />
-                  <span>Preço</span>
-                </label>
-                <label className="inline-flex items-center gap-2 cursor-pointer select-none font-medium">
-                  <input
-                    type="checkbox"
-                    checked={showSpecs}
-                    onChange={(e) => setShowSpecs(e.target.checked)}
-                    className="h-4 w-4 rounded accent-blue-600"
-                  />
-                  <span>Detalhes</span>
-                </label>
-              </div>
-
               {/* Alternar fotos */}
               {images.length > 1 && (
                 <div className={`pt-2 border-t flex items-center gap-2 overflow-x-auto pb-0.5 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
@@ -945,28 +823,15 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
                 />
 
                 {/* Topo */}
-                <div className="flex items-center justify-between gap-2 z-10">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <img
-                      src={BRAND_LOGO_SRC}
-                      alt="3facil"
-                      className="w-6 h-6 rounded-md object-contain shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <div className="font-extrabold text-[11px] truncate leading-tight">{store.name}</div>
-                      <div className={`text-[9px] truncate ${previewIsLight ? 'text-slate-600' : 'text-white/75'}`}>
-                        {seg.label}{cityStateLabel ? ` • ${cityStateLabel}` : ''}
-                      </div>
-                    </div>
+                <div className="flex items-center gap-2 z-10 min-w-0">
+                  <img
+                    src={BRAND_LOGO_SRC}
+                    alt="3facil"
+                    className="w-6 h-6 rounded-md object-contain shrink-0"
+                  />
+                  <div className="font-extrabold text-[11px] truncate leading-tight">
+                    {store.name}
                   </div>
-                  <span
-                    className="text-[8px] font-extrabold px-2 py-0.5 rounded-full text-white shrink-0"
-                    style={{
-                      backgroundColor: previewIsSegment ? 'rgba(255,255,255,0.22)' : seg.badgeBg,
-                    }}
-                  >
-                    {customBadge}
-                  </span>
                 </div>
 
                 {/* Foto */}
@@ -988,7 +853,7 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
                       <span className="text-[10px] font-semibold">{seg.label}</span>
                     </div>
                   )}
-                  {showPrice && hasPromo && discountPct > 0 && (
+                  {hasPromo && discountPct > 0 && (
                     <span className="absolute top-2 left-2 px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[9px] font-black shadow">
                       -{discountPct}% OFF
                     </span>
@@ -997,40 +862,27 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
 
                 {/* Info inferior */}
                 <div className="space-y-1 z-10">
-                  <div
-                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[8px] font-extrabold"
-                    style={{
-                      backgroundColor: previewIsLight ? seg.lightTint : 'rgba(255,255,255,0.16)',
-                      color: previewIsSegment ? '#ffffff' : seg.primary,
-                    }}
-                  >
-                    <SegmentIcon type={segmentType} className="h-2.5 w-2.5" />
-                    <span>{seg.label.toUpperCase()}</span>
-                  </div>
-
                   <div className="font-extrabold text-[11px] leading-tight line-clamp-2">
                     {item.title}
                   </div>
 
-                  {showPrice && (
-                    <div className="flex flex-wrap items-baseline gap-1.5">
-                      {hasPromo && (
-                        <span className={`text-[9px] line-through ${previewIsLight ? 'text-slate-500' : 'text-white/70'}`}>
-                          {originalPriceLabel}
-                        </span>
-                      )}
-                      <span
-                        className="font-black text-sm leading-tight"
-                        style={{
-                          color: previewIsSegment ? '#fef08a' : previewIsLight ? '#047857' : '#34d399',
-                        }}
-                      >
-                        {finalPriceLabel}
+                  <div className="flex flex-wrap items-baseline gap-1.5">
+                    {hasPromo && (
+                      <span className={`text-[9px] line-through ${previewIsLight ? 'text-slate-500' : 'text-white/70'}`}>
+                        {originalPriceLabel}
                       </span>
-                    </div>
-                  )}
+                    )}
+                    <span
+                      className="font-black text-sm leading-tight"
+                      style={{
+                        color: previewIsSegment ? '#fef08a' : previewIsLight ? '#047857' : '#34d399',
+                      }}
+                    >
+                      {finalPriceLabel}
+                    </span>
+                  </div>
 
-                  {showSpecs && getSpecsList().length > 0 && (
+                  {getSpecsList().length > 0 && (
                     <div className="flex flex-wrap gap-1 pt-0.5">
                       {getSpecsList().slice(0, 3).map((sp, i) => (
                         <span
@@ -1052,11 +904,6 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
                     }`}
                   >
                     <div className="min-w-0 leading-tight">
-                      {showContact && formattedWhatsapp && (
-                        <div className="text-[9px] font-bold truncate">
-                          WhatsApp: {formattedWhatsapp}
-                        </div>
-                      )}
                       <div
                         className="text-[9px] font-extrabold truncate"
                         style={{
