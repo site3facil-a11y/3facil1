@@ -86,7 +86,14 @@ export async function setupSpaAndSeo(app: Express): Promise<void> {
             let html = fs.readFileSync(indexPath, 'utf-8');
             let title = `${matched.name} | Catálogo Online no 3fácil.com`;
             let desc = matched.description || matched.slogan || `Confira as ofertas e catálogo de ${matched.name} no 3fácil.com.`;
-            let image = matched.bannerUrl || matched.logoUrl || 'https://www.3facil.com/uploads/demo/photo-1560518883-ce09059eeffa.jpg';
+            const rawStoreImg = [matched.bannerUrl, matched.logoUrl].find(
+              u => u && !u.includes('photo-1560518883-ce09059eeffa.jpg')
+            );
+            let image = rawStoreImg
+              ? rawStoreImg.startsWith('http')
+                ? rawStoreImg
+                : `https://www.3facil.com${rawStoreImg.startsWith('/') ? '' : '/'}${rawStoreImg}`
+              : 'https://www.3facil.com/og-3facil.png';
 
             if (itemIdParam) {
               const items = diskStorage.getItems();
@@ -94,7 +101,7 @@ export async function setupSpaAndSeo(app: Express): Promise<void> {
               if (matchedItem) {
                 title = `${matchedItem.title} - ${matched.name} | 3facil.com`;
                 desc = matchedItem.description || `Confira detalhes, fotos e proposta para ${matchedItem.title} na vitrine de ${matched.name}.`;
-                if (matchedItem.images && matchedItem.images.length > 0 && matchedItem.images[0]) {
+                if (matchedItem.images && matchedItem.images.length > 0 && matchedItem.images[0] && !matchedItem.images[0].includes('photo-1560518883-ce09059eeffa.jpg')) {
                   image = matchedItem.images[0].startsWith('http')
                     ? matchedItem.images[0]
                     : `https://www.3facil.com${matchedItem.images[0].startsWith('/') ? '' : '/'}${matchedItem.images[0]}`;
@@ -118,6 +125,7 @@ export async function setupSpaAndSeo(app: Express): Promise<void> {
             html = html.replace(/<meta property="og:description" content=".*?" \/>/i, `<meta property="og:description" content="${safeDesc}" />`);
             html = html.replace(/<meta name="description" content=".*?" \/>/i, `<meta name="description" content="${safeDesc}" />`);
             html = html.replace(/<meta property="og:image" content=".*?" \/>/i, `<meta property="og:image" content="${safeImage}" />`);
+            html = html.replace(/<meta name="twitter:image" content=".*?" \/>/i, `<meta name="twitter:image" content="${safeImage}" />`);
 
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
             return res.send(html);
