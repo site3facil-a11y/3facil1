@@ -25,6 +25,7 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           timeout: 60s
           command_timeout: 40m
+          script_stop: true
           script: |
             cd ~/3facil
             flock -n /tmp/3facil-deploy.lock sh -c 'docker compose pull && docker compose up -d'
