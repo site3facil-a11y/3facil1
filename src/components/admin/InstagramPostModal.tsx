@@ -636,10 +636,10 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
 
   const previewSizeClass =
     format === 'stories'
-      ? 'w-[248px] sm:w-[270px] aspect-[9/16]'
+      ? 'w-[196px] sm:w-[216px] aspect-[9/16]'
       : format === 'feed4x5'
-      ? 'w-[280px] sm:w-[320px] aspect-[4/5]'
-      : 'w-[280px] sm:w-[320px] aspect-square';
+      ? 'w-[240px] sm:w-[272px] aspect-[4/5]'
+      : 'w-[240px] sm:w-[272px] aspect-square';
 
   const previewIsLight = themeStyle === 'light';
   const previewIsSegment = themeStyle === 'segment';
@@ -657,23 +657,23 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
   const mutedText = isDark ? 'text-slate-400' : 'text-slate-600';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-5 bg-black/70 backdrop-blur-sm overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-black/70 backdrop-blur-sm">
       <canvas ref={hiddenCanvasRef} className="hidden" />
 
       <div
-        className={`w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden my-auto ${
+        className={`w-full max-w-2xl max-h-[92vh] flex flex-col rounded-3xl border shadow-2xl overflow-hidden ${
           isDark ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
         }`}
       >
         {/* Cabeçalho */}
         <div
-          className={`p-4 sm:p-5 border-b flex items-center justify-between gap-3 ${
+          className={`shrink-0 p-3.5 sm:p-4 border-b flex items-center justify-between gap-3 ${
             isDark ? 'border-slate-800 bg-slate-950/70' : 'border-slate-200 bg-slate-50'
           }`}
         >
           <div className="flex items-center space-x-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 flex items-center justify-center text-white shadow-md shrink-0">
-              <Instagram className="h-5 w-5" />
+            <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 flex items-center justify-center text-white shadow-md shrink-0">
+              <Instagram className="h-4 w-4" />
             </div>
             <div className="min-w-0">
               <h3 className={`text-base sm:text-lg font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
@@ -697,11 +697,11 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
           </button>
         </div>
 
-        {/* Corpo */}
-        <div className="p-4 sm:p-6 space-y-4 max-h-[84vh] overflow-y-auto">
-          {/* CONTROLES, PREVIEW E AÇÕES DE IMAGEM */}
-          <div className="space-y-4">
-            <div className={`p-3.5 rounded-2xl border space-y-3 ${cardSurface}`}>
+        {/* Corpo rolável */}
+        <div className="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 space-y-3">
+          {/* CONTROLES E PREVIEW */}
+          <div className="space-y-3">
+            <div className={`p-3 rounded-2xl border space-y-2.5 ${cardSurface}`}>
               {/* Formatos */}
               <div className="space-y-1.5">
                 <span className={`text-[11px] font-bold uppercase tracking-wider ${mutedText}`}>
@@ -769,12 +769,22 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setThemeStyle('segment')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border text-white transition ${
-                      themeStyle === 'segment' ? 'ring-2 ring-offset-1 ring-blue-400 border-transparent' : 'opacity-85'
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border inline-flex items-center gap-1.5 transition ${
+                      themeStyle === 'segment'
+                        ? 'text-white border-transparent ring-2 ring-offset-1 ring-blue-400'
+                        : isDark
+                        ? 'bg-slate-900 text-slate-300 border-slate-700'
+                        : 'bg-white text-slate-700 border-slate-300'
                     }`}
-                    style={{ backgroundColor: seg.primary }}
+                    style={themeStyle === 'segment' ? { backgroundColor: seg.primary } : undefined}
                   >
-                    {seg.label}
+                    {themeStyle !== 'segment' && (
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: seg.primary }}
+                      />
+                    )}
+                    <span>{seg.label}</span>
                   </button>
                 </div>
               </div>
@@ -918,49 +928,54 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
               </div>
             </div>
 
-            {/* Aviso de feedback */}
-            {feedbackMsg && (
-              <div
-                className={`px-3.5 py-2.5 rounded-xl border text-xs font-medium ${
-                  isDark
-                    ? 'bg-emerald-950/50 border-emerald-800 text-emerald-200'
-                    : 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                }`}
-              >
-                {feedbackMsg}
-              </div>
-            )}
-
-            {/* Botões principais: Compartilhar + Baixar */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={handleNativeShare}
-                disabled={isSharing || isGenerating}
-                className="py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition active:scale-[0.99] disabled:opacity-50"
-              >
-                <Share2 className="h-4 w-4" />
-                <span>{isSharing ? 'Preparando...' : 'Compartilhar'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleDownloadImage}
-                disabled={isGenerating || isSharing}
-                className={`py-3 px-4 rounded-2xl font-bold text-sm border flex items-center justify-center gap-2 transition active:scale-[0.99] disabled:opacity-50 ${
-                  isDark
-                    ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700'
-                    : 'bg-white hover:bg-slate-100 text-slate-900 border-slate-300 shadow-sm'
-                }`}
-              >
-                <Download className="h-4 w-4" />
-                <span>{isGenerating ? 'Gerando PNG...' : 'Baixar imagem'}</span>
-              </button>
-            </div>
-            <p className={`text-[11px] text-center ${mutedText}`}>
-              No celular, toque em <strong>Compartilhar</strong> e escolha <strong>Status do WhatsApp</strong> ou <strong>Stories do Instagram</strong>.
-            </p>
           </div>
+        </div>
+
+        {/* Rodapé fixo: aviso + ações sempre visíveis sem rolagem */}
+        <div
+          className={`shrink-0 p-3 sm:px-4 sm:py-3 border-t space-y-2 ${
+            isDark ? 'border-slate-800 bg-slate-950/80' : 'border-slate-200 bg-slate-50'
+          }`}
+        >
+          {feedbackMsg && (
+            <div
+              className={`px-3 py-2 rounded-xl border text-xs font-medium ${
+                isDark
+                  ? 'bg-emerald-950/50 border-emerald-800 text-emerald-200'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              }`}
+            >
+              {feedbackMsg}
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={handleNativeShare}
+              disabled={isSharing || isGenerating}
+              className="py-2.5 px-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition active:scale-[0.99] disabled:opacity-50"
+            >
+              <Share2 className="h-4 w-4" />
+              <span>{isSharing ? 'Preparando...' : 'Compartilhar'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadImage}
+              disabled={isGenerating || isSharing}
+              className={`py-2.5 px-3 rounded-2xl font-bold text-sm border flex items-center justify-center gap-2 transition active:scale-[0.99] disabled:opacity-50 ${
+                isDark
+                  ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700'
+                  : 'bg-white hover:bg-slate-100 text-slate-900 border-slate-300 shadow-sm'
+              }`}
+            >
+              <Download className="h-4 w-4" />
+              <span>{isGenerating ? 'Gerando...' : 'Baixar imagem'}</span>
+            </button>
+          </div>
+          <p className={`text-[10px] sm:text-[11px] text-center leading-tight ${mutedText}`}>
+            No celular, toque em <strong>Compartilhar</strong> e escolha <strong>Status do WhatsApp</strong> ou <strong>Stories do Instagram</strong>.
+          </p>
         </div>
       </div>
     </div>

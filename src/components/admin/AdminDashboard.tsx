@@ -611,6 +611,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <SafeImage
                           src={img}
                           alt={item.title}
+                          compact
                           className={`w-16 h-16 rounded-xl object-cover shrink-0 border ${isDark ? 'border-slate-800' : 'border-slate-200'}`}
                         />
                         <div className="min-w-0 flex-1 space-y-0.5">
@@ -727,6 +728,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                               <SafeImage
                                 src={img}
                                 alt={item.title}
+                                compact
                                 className={`w-12 h-12 rounded-xl object-cover shrink-0 border ${isDark ? 'border-slate-800' : 'border-slate-200'}`}
                               />
                               <div className="min-w-0 max-w-xs">

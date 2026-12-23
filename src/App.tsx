@@ -92,11 +92,7 @@ const MainApp: React.FC = () => {
   const [isNewStoreModalOpen, setIsNewStoreModalOpen] = useState(false);
   const [initialNewStoreType, setInitialNewStoreType] = useState<StoreType>('veiculo');
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
-  const [isLoginModalOpen, setIsLoginModalOpen] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    const parsed = parseAppUrl();
-    return parsed.isAdminRoute || parsed.isMasterRoute;
-  });
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState<'terms' | 'privacy'>('terms');
 
@@ -109,6 +105,19 @@ const MainApp: React.FC = () => {
   viewModeRef.current = viewMode;
 
   const resolvedInitialUrlRef = useRef(false);
+  const checkedInitialAuthModalRef = useRef(false);
+
+  // Abre a janela de login na carga inicial apenas se a rota exigir sessão e não houver usuário autenticado
+  useEffect(() => {
+    if (typeof window === 'undefined' || isHydrating || checkedInitialAuthModalRef.current) return;
+    checkedInitialAuthModalRef.current = true;
+    const parsed = parseAppUrl();
+    if (parsed.isMasterRoute && currentUser?.role !== 'superadmin') {
+      setIsLoginModalOpen(true);
+    } else if (parsed.isAdminRoute && !currentUser) {
+      setIsLoginModalOpen(true);
+    }
+  }, [isHydrating, currentUser]);
 
   // Resolve qual loja abrir na carga inicial com base no slug ou ?loja / ?store da URL
   useEffect(() => {
