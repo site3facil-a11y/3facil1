@@ -563,7 +563,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </span>
                   </div>
                   <p className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                    Gere artes em Feed 4:5, Stories/Status 9:16 e Quadrado 1:1 com legenda pronta.
+                    Gere artes em Feed 4:5, Stories/Status 9:16 e Quadrado 1:1 prontas para compartilhar.
                   </p>
                 </div>
               </div>

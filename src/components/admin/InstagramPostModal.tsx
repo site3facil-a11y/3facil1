@@ -1,22 +1,16 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import {
   Instagram,
   X,
   Download,
-  Copy,
-  Check,
   Smartphone,
   Square,
   RectangleVertical,
-  ExternalLink,
-  MessageCircle,
   Share2,
   Car,
   Home,
   ShoppingBag,
   Briefcase,
-  Film,
-  Loader2,
 } from 'lucide-react';
 import { StoreItem, StoreProfile, StoreType } from '../../types/store';
 import { formatCurrency, formatNumber, formatPhoneBR } from '../../utils/formatters';
@@ -123,15 +117,6 @@ const SEGMENT_META: Record<
 };
 
 const BADGE_OPTIONS = ['OPORTUNIDADE', 'NOVIDADE', 'OFERTA', 'EXCLUSIVO'];
-
-const normalizeTag = (val?: string): string => {
-  if (!val) return '';
-  return val
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
-};
 
 const drawSegmentIcon = (
   ctx: CanvasRenderingContext2D,
@@ -286,12 +271,7 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
   const [showContact, setShowContact] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
-  const [videoProgress, setVideoProgress] = useState<number | null>(null);
-  const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [videoFile, setVideoFile] = useState<File | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
-  const [copiedCaption, setCopiedCaption] = useState(false);
-  const [captionText, setCaptionText] = useState('');
 
   const hiddenCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -301,7 +281,6 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
 
   const storeSlug = store.slug || '';
   const shortStoreUrl = storeSlug ? `3facil.com/${storeSlug}` : '3facil.com';
-  const fullStoreUrl = storeSlug ? `https://www.3facil.com/${storeSlug}` : 'https://www.3facil.com';
   const formattedWhatsapp = store.whatsapp ? formatPhoneBR(store.whatsapp) : '';
 
   const images = useMemo(
@@ -334,13 +313,7 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     ? `${store.city}${store.state ? ` - ${store.state}` : ''}`
     : '';
 
-  const supportsVideo =
-    typeof window !== 'undefined' &&
-    typeof MediaRecorder !== 'undefined' &&
-    typeof HTMLCanvasElement !== 'undefined' &&
-    typeof HTMLCanvasElement.prototype.captureStream === 'function';
-
-  // Gera especificações resumidas para o banner e legenda
+  // Gera especificações resumidas para o banner
   const getSpecsList = (): string[] => {
     const specs: string[] = [];
     if (item.itemType === 'veiculo') {
@@ -364,61 +337,6 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     return specs.slice(0, 4);
   };
 
-  // Limpa URL de vídeo gerada ao fechar ou trocar anúncio/formato
-  useEffect(() => {
-    return () => {
-      if (videoUrl) URL.revokeObjectURL(videoUrl);
-    };
-  }, [videoUrl]);
-
-  useEffect(() => {
-    if (videoUrl) {
-      URL.revokeObjectURL(videoUrl);
-      setVideoUrl(null);
-      setVideoFile(null);
-    }
-  }, [format, themeStyle, selectedImageIndex, customBadge, showPrice, showSpecs, showContact]);
-
-  // Legenda inteligente atualizada
-  const generateCaption = (): string => {
-    const priceLine = hasPromo
-      ? `💰 De ${formatCurrency(item.price)} por apenas *${formatCurrency(item.promotionalPrice)}*${discountPct > 0 ? ` (-${discountPct}%)` : ''}`
-      : `💰 ${finalPriceLabel}`;
-
-    const introIcon =
-      segmentType === 'veiculo' ? '🚗' : segmentType === 'imovel' ? '🏡' : segmentType === 'servico' ? '💼' : '🛍️';
-
-    const specs = getSpecsList();
-    const specsText = specs.length > 0 ? `\n\n📌 Destaques:\n${specs.map((s) => `• ${s}`).join('\n')}` : '';
-
-    const cta = formattedWhatsapp
-      ? `📲 Chama no WhatsApp e garanta já: ${formattedWhatsapp}`
-      : `📲 Fale com ${store.name} pela vitrine online!`;
-
-    const tags = new Set<string>(['#3facil']);
-    const storeTag = normalizeTag(store.name);
-    if (storeTag) tags.add(`#${storeTag}`);
-    seg.hashtags.forEach((h) => tags.add(h));
-    if (item.itemType === 'veiculo' && item.brand) {
-      const b = normalizeTag(item.brand);
-      if (b) tags.add(`#${b}`);
-    }
-    if (item.itemType === 'imovel' && item.neighborhood) {
-      const n = normalizeTag(item.neighborhood);
-      if (n) tags.add(`#${n}`);
-    }
-    const cityTag = normalizeTag(store.city);
-    if (cityTag) tags.add(`#${cityTag}`);
-    const stateTag = normalizeTag(store.state);
-    if (stateTag) tags.add(`#${stateTag}`);
-
-    return `${introIcon} *${item.title}*\n🏪 ${store.name}${cityStateLabel ? ` • ${cityStateLabel}` : ''}\n${priceLine}${specsText}\n\n${cta}\n\n🔗 Veja mais na vitrine: ${fullStoreUrl}\n\n${Array.from(tags).join(' ')}`;
-  };
-
-  useEffect(() => {
-    setCaptionText(generateCaption());
-  }, [item.id, store.id, format, showPrice, showContact]);
-
   if (!isOpen) return null;
 
   const showNotice = (msg: string) => {
@@ -426,12 +344,6 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     setTimeout(() => {
       setFeedbackMsg((prev) => (prev === msg ? null : prev));
     }, 4500);
-  };
-
-  const handleCopyCaption = () => {
-    navigator.clipboard?.writeText(captionText).catch(() => {});
-    setCopiedCaption(true);
-    setTimeout(() => setCopiedCaption(false), 3000);
   };
 
   // Desenha a arte no Canvas (reusado pelo PNG estático e por cada frame do vídeo)
@@ -766,7 +678,6 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
         await navigator.share({
           files: [file],
           title: item.title,
-          text: captionText,
         });
         showNotice('Pronto! Escolha WhatsApp Status ou Instagram Stories para concluir.');
       } else {
@@ -788,122 +699,7 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     }
   };
 
-  // Fase 2: vídeo curto animado (6s, zoom suave + entrada de preço) via Canvas + MediaRecorder
-  const handleGenerateVideo = async () => {
-    if (!supportsVideo) {
-      showNotice('Seu navegador não suporta gravação de vídeo direto na página.');
-      return;
-    }
 
-    setVideoProgress(0);
-    if (videoUrl) {
-      URL.revokeObjectURL(videoUrl);
-      setVideoUrl(null);
-      setVideoFile(null);
-    }
-
-    try {
-      const canvas = hiddenCanvasRef.current;
-      if (!canvas) throw new Error('Canvas indisponível');
-      canvas.width = spec.width;
-      canvas.height = spec.height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Contexto 2D indisponível');
-
-      const [photo, logo] = await Promise.all([
-        loadImage(currentImage),
-        loadImage(BRAND_LOGO_SRC),
-      ]);
-
-      const preferredTypes = [
-        'video/mp4;codecs=avc1.42E01E',
-        'video/mp4',
-        'video/webm;codecs=vp9',
-        'video/webm;codecs=vp8',
-        'video/webm',
-      ];
-      const mimeType = preferredTypes.find((t) => MediaRecorder.isTypeSupported(t)) || '';
-      const stream = canvas.captureStream(30);
-      const recorder = mimeType
-        ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_000_000 })
-        : new MediaRecorder(stream);
-
-      const chunks: BlobPart[] = [];
-      recorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-      };
-
-      const done = new Promise<Blob>((resolve) => {
-        recorder.onstop = () => {
-          resolve(new Blob(chunks, { type: recorder.mimeType || mimeType || 'video/webm' }));
-        };
-      });
-
-      const durationMs = 6000;
-      const start = performance.now();
-      recorder.start();
-
-      await new Promise<void>((resolve) => {
-        const tick = (now: number) => {
-          const progress = Math.min(1, (now - start) / durationMs);
-          drawArtwork(ctx, { photo, logo }, progress);
-          setVideoProgress(Math.round(progress * 100));
-          if (progress < 1) {
-            requestAnimationFrame(tick);
-          } else {
-            resolve();
-          }
-        };
-        requestAnimationFrame(tick);
-      });
-
-      recorder.stop();
-      const blob = await done;
-      stream.getTracks().forEach((t) => t.stop());
-
-      const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
-      const file = new File([blob], getFileName(ext), { type: blob.type || 'video/webm' });
-      const url = URL.createObjectURL(blob);
-      setVideoUrl(url);
-      setVideoFile(file);
-      showNotice('Vídeo de 6 segundos pronto! Toque em Compartilhar ou Baixar vídeo.');
-    } catch (err: any) {
-      showNotice(`Não foi possível gerar o vídeo: ${err.message || 'use a imagem PNG.'}`);
-    } finally {
-      setVideoProgress(null);
-    }
-  };
-
-  const handleShareVideo = async () => {
-    if (!videoFile || !videoUrl) return;
-    try {
-      if (navigator.share && navigator.canShare?.({ files: [videoFile] })) {
-        await navigator.share({
-          files: [videoFile],
-          title: item.title,
-          text: captionText,
-        });
-      } else {
-        triggerDownload(videoUrl, videoFile.name);
-        showNotice('Vídeo baixado! Este aparelho não suporta compartilhamento direto de arquivo.');
-      }
-    } catch (err: any) {
-      if (err?.name !== 'AbortError') {
-        triggerDownload(videoUrl, videoFile.name);
-        showNotice('Vídeo baixado! Não foi possível abrir o compartilhamento direto.');
-      }
-    }
-  };
-
-  const handleOpenInstagram = () => {
-    handleCopyCaption();
-    window.open('https://www.instagram.com/', '_blank');
-  };
-
-  const handleShareWhatsAppText = () => {
-    const waText = encodeURIComponent(captionText);
-    window.open(`https://api.whatsapp.com/send?text=${waText}`, '_blank');
-  };
 
   const previewSizeClass =
     format === 'stories'
@@ -932,7 +728,7 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
       <canvas ref={hiddenCanvasRef} className="hidden" />
 
       <div
-        className={`w-full max-w-5xl rounded-3xl border shadow-2xl overflow-hidden my-auto ${
+        className={`w-full max-w-2xl rounded-3xl border shadow-2xl overflow-hidden my-auto ${
           isDark ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
         }`}
       >
@@ -969,9 +765,9 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
         </div>
 
         {/* Corpo */}
-        <div className="p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5 max-h-[84vh] overflow-y-auto">
-          {/* COLUNA 1: CONTROLES, PREVIEW E AÇÕES DE IMAGEM/VÍDEO */}
-          <div className="lg:col-span-7 space-y-4">
+        <div className="p-4 sm:p-6 space-y-4 max-h-[84vh] overflow-y-auto">
+          {/* CONTROLES, PREVIEW E AÇÕES DE IMAGEM */}
+          <div className="space-y-4">
             <div className={`p-3.5 rounded-2xl border space-y-3 ${cardSurface}`}>
               {/* Formatos */}
               <div className="space-y-1.5">
@@ -1317,125 +1113,6 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
             <p className={`text-[11px] text-center ${mutedText}`}>
               No celular, toque em <strong>Compartilhar</strong> e escolha <strong>Status do WhatsApp</strong> ou <strong>Stories do Instagram</strong>.
             </p>
-
-            {/* Fase 2: Vídeo curto animado (6s) opcional, sem biblioteca pesada */}
-            {supportsVideo && (
-              <div className={`p-3 rounded-2xl border space-y-2 ${cardSurface}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-xs font-bold">
-                    <Film className="h-4 w-4 text-purple-500" />
-                    <span>Vídeo animado para Reels & Status (6s)</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleGenerateVideo}
-                    disabled={videoProgress !== null}
-                    className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition disabled:opacity-60"
-                  >
-                    {videoProgress !== null ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        <span>{videoProgress}%</span>
-                      </>
-                    ) : (
-                      <span>{videoUrl ? 'Gerar novamente' : 'Gerar vídeo'}</span>
-                    )}
-                  </button>
-                </div>
-
-                {videoUrl && videoFile && (
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleShareVideo}
-                      className="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5"
-                    >
-                      <Share2 className="h-3.5 w-3.5" />
-                      <span>Compartilhar vídeo</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => triggerDownload(videoUrl, videoFile.name)}
-                      className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 ${
-                        isDark ? 'bg-slate-800 border-slate-700 text-white' : 'bg-white border-slate-300 text-slate-800'
-                      }`}
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>Baixar vídeo</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* COLUNA 2: LEGENDA PRONTA & ATALHOS */}
-          <div className="lg:col-span-5 space-y-3 flex flex-col">
-            <div className="flex items-center justify-between">
-              <span className={`text-xs font-bold uppercase tracking-wider ${mutedText}`}>
-                Legenda pronta
-              </span>
-              <span className={`text-[11px] ${mutedText}`}>Editável</span>
-            </div>
-
-            <div className="relative">
-              <textarea
-                value={captionText}
-                onChange={(e) => setCaptionText(e.target.value)}
-                rows={13}
-                className={`w-full p-3.5 pt-12 rounded-2xl border text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500 font-sans resize-none ${
-                  isDark
-                    ? 'bg-slate-950 border-slate-800 text-slate-200'
-                    : 'bg-slate-50 border-slate-200 text-slate-800'
-                }`}
-                placeholder="Sua legenda pronta aparecerá aqui..."
-              />
-
-              <button
-                type="button"
-                onClick={handleCopyCaption}
-                className={`absolute top-2.5 right-2.5 flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-sm ${
-                  copiedCaption ? 'bg-emerald-600 text-white' : 'bg-blue-600 hover:bg-blue-500 text-white'
-                }`}
-              >
-                {copiedCaption ? (
-                  <>
-                    <Check className="h-3.5 w-3.5" />
-                    <span>Copiado!</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    <span>Copiar legenda</span>
-                  </>
-                )}
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={handleOpenInstagram}
-                className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center space-x-1.5 transition ${
-                  isDark
-                    ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700'
-                    : 'bg-white hover:bg-slate-100 text-slate-800 border-slate-300 shadow-sm'
-                }`}
-              >
-                <Instagram className="h-4 w-4 text-rose-500" />
-                <span>Abrir Instagram</span>
-                <ExternalLink className="h-3 w-3 opacity-60" />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleShareWhatsAppText}
-                className="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center space-x-1.5 transition shadow-sm"
-              >
-                <MessageCircle className="h-4 w-4" />
-                <span>Texto no WhatsApp</span>
-              </button>
-            </div>
           </div>
         </div>
       </div>
