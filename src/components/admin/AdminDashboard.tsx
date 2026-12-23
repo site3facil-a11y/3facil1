@@ -540,33 +540,48 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           {/* Banner Promocional do Criador de Instagram */}
           {filteredItems.length > 0 && (
-            <div className={`mx-4 mt-3 mb-1 p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
-              isDark ? 'bg-gradient-to-r from-purple-950/40 via-slate-900 to-rose-950/40 border-purple-900/40' : 'bg-gradient-to-r from-purple-50 via-white to-pink-50 border-purple-200/80'
+            <div className={`mx-4 mt-3 mb-1 p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs ${
+              isDark
+                ? 'bg-gradient-to-r from-purple-950/60 via-slate-900 to-rose-950/50 border-purple-900/50 text-slate-100'
+                : 'bg-gradient-to-r from-purple-50 via-white to-pink-50 border-purple-200 text-slate-900'
             }`}>
-              <div className="flex items-center space-x-2.5">
+              <div className="flex items-start sm:items-center space-x-2.5">
                 <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 flex items-center justify-center text-white shrink-0 shadow-sm shadow-rose-500/20">
                   <Instagram className="h-4 w-4" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-slate-900 dark:text-white">Gerador de Posts e Stories para Instagram</span>
-                    <span className="text-[10px] font-bold px-2 py-0.2 rounded-full bg-rose-500/10 text-rose-500 border border-rose-500/20">
-                      Etapa 1 Ativa
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                      Gerador de Posts Instagram & Status
+                    </span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                      isDark
+                        ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                        : 'bg-rose-100 text-rose-700 border-rose-200'
+                    }`}>
+                      Ativo
                     </span>
                   </div>
-                  <p className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                    Crie banners em alta resolução (Feed 1:1 e Stories 9:16) com legenda comercial e hashtags prontas para qualquer anúncio.
+                  <p className={`text-[11px] mt-0.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                    Gere artes em Feed 4:5, Stories/Status 9:16 (com QR Code) e Quadrado 1:1 com legenda pronta.
                   </p>
                 </div>
               </div>
 
-              <div className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 shrink-0">
-                Clique no botão <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/20"><Instagram className="h-3 w-3 mr-1 inline" /> Post</span> na tabela
+              <div className={`text-[11px] font-semibold shrink-0 ${isDark ? 'text-rose-300' : 'text-rose-700'}`}>
+                Toque no botão{' '}
+                <span className={`inline-flex items-center px-1.5 py-0.5 rounded border ${
+                  isDark
+                    ? 'bg-rose-500/20 border-rose-500/30 text-rose-200'
+                    : 'bg-rose-100 border-rose-200 text-rose-800'
+                }`}>
+                  <Instagram className="h-3 w-3 mr-1 inline" /> Post
+                </span>
               </div>
             </div>
           )}
 
-          {/* Tabela de Itens */}
+          {/* Tabela / Lista de Itens */}
           {filteredItems.length === 0 ? (
             <div className={`p-12 text-center ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               <Package className={`h-10 w-10 mx-auto mb-3 ${isDark ? 'text-slate-600' : 'text-slate-400'}`} />
@@ -576,134 +591,247 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className={`font-semibold border-b ${
-                  isDark ? 'bg-slate-950 text-slate-400 border-slate-800' : 'bg-slate-50 text-slate-600 border-slate-200'
-                }`}>
-                  <tr>
-                    <th className="p-3.5 pl-5">Item / Título</th>
-                    <th className="p-3.5">Categoria / Tipo</th>
-                    <th className="p-3.5">Preço</th>
-                    <th className="p-3.5">Destaque</th>
-                    <th className="p-3.5">Status</th>
-                    <th className="p-3.5 pr-5 text-right">Ações</th>
-                  </tr>
-                </thead>
-                <tbody className={`divide-y ${isDark ? 'divide-slate-800/60 text-slate-300' : 'divide-slate-200 text-slate-700'}`}>
-                  {filteredItems.map((item) => {
-                    const img = item.images?.[0] || '';
-                    return (
-                      <tr key={item.id} className={`transition ${isDark ? 'hover:bg-slate-800/40' : 'hover:bg-slate-50'}`}>
-                        <td className="p-3.5 pl-5">
-                          <div className="flex items-center space-x-3">
-                            <SafeImage
-                              src={img}
-                              alt={item.title}
-                              className={`w-12 h-12 rounded-xl object-cover shrink-0 border ${isDark ? 'border-slate-800' : 'border-slate-200'}`}
-                            />
-                            <div className="min-w-0 max-w-xs">
-                              <div className={`font-semibold truncate text-xs sm:text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                                {item.title}
-                              </div>
-                              <div className={`text-[11px] truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                                {item.itemType === 'veiculo' && `${item.yearFab}/${item.yearModel} • ${formatNumber(item.mileage)} km`}
-                                {item.itemType === 'imovel' && `${item.areaUtil}m² • ${item.bedrooms} qtos • ${item.neighborhood}`}
-                                {item.itemType === 'produto' && `SKU: ${item.sku || 'N/A'}`}
-                                {item.itemType === 'servico' && `Duração: ${item.estimatedDuration || 'A combinar'}`}
-                              </div>
-                            </div>
+            <>
+              {/* Visualização em Cards no Celular (miniatura + nome + preço sempre visíveis) */}
+              <div className={`md:hidden divide-y ${isDark ? 'divide-slate-800' : 'divide-slate-200'}`}>
+                {filteredItems.map((item) => {
+                  const img = item.images?.[0] || '';
+                  const hasPromo =
+                    typeof item.promotionalPrice === 'number' &&
+                    item.promotionalPrice > 0 &&
+                    typeof item.price === 'number' &&
+                    item.promotionalPrice < item.price;
+                  const priceLabel =
+                    item.itemType === 'servico' && item.priceType === 'sob_consulta'
+                      ? 'Sob Consulta'
+                      : formatCurrency(hasPromo ? item.promotionalPrice : item.price);
+                  return (
+                    <div key={item.id} className="p-3.5 space-y-2.5">
+                      <div className="flex items-start gap-3">
+                        <SafeImage
+                          src={img}
+                          alt={item.title}
+                          className={`w-16 h-16 rounded-xl object-cover shrink-0 border ${isDark ? 'border-slate-800' : 'border-slate-200'}`}
+                        />
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className={`font-semibold text-sm leading-snug line-clamp-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                            {item.title}
                           </div>
-                        </td>
+                          <div className={`text-[11px] capitalize truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            {item.itemType === 'veiculo' && `${item.brand} • ${item.yearFab}/${item.yearModel}`}
+                            {item.itemType === 'imovel' && `${item.propertyType} • ${item.neighborhood}`}
+                            {item.itemType === 'produto' && (item.category || 'Produto')}
+                            {item.itemType === 'servico' && (item.category || 'Serviço')}
+                          </div>
+                          <div className="flex flex-wrap items-baseline gap-1.5 pt-0.5">
+                            {hasPromo && (
+                              <span className={`text-[11px] line-through ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                                {formatCurrency(item.price)}
+                              </span>
+                            )}
+                            <span className={`text-sm font-bold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>
+                              {priceLabel}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
 
-                        <td className={`p-3.5 capitalize ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                          {item.itemType === 'veiculo' && `${item.brand} • ${item.fuel}`}
-                          {item.itemType === 'imovel' && `${item.propertyType} (${item.transactionType})`}
-                          {item.itemType === 'produto' && item.category}
-                          {item.itemType === 'servico' && item.category}
-                        </td>
+                      <div className="flex items-center justify-between gap-2">
+                        <select
+                          value={item.status as any}
+                          onChange={(e) => updateItemStatus(item.id, e.target.value)}
+                          className={`text-[11px] px-2 py-1.5 rounded-lg border capitalize focus:outline-none ${
+                            isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'
+                          }`}
+                        >
+                          <option value="disponivel">Disponível</option>
+                          <option value="ativo">Ativo</option>
+                          <option value="reservado">Reservado</option>
+                          <option value="vendido">Vendido</option>
+                          <option value="alugado">Alugado</option>
+                          <option value="esgotado">Esgotado</option>
+                          <option value="pausado">Pausado</option>
+                        </select>
 
-                        <td className={`p-3.5 font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                          {item.itemType === 'servico' && item.priceType === 'sob_consulta'
-                            ? 'Sob Consulta'
-                            : formatCurrency(item.price)}
-                        </td>
-
-                        <td className="p-3.5">
+                        <div className="flex items-center gap-1.5">
                           <button
+                            type="button"
+                            onClick={() => setInstagramModalItem(item)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-gradient-to-r from-rose-500 to-purple-600 shadow-sm"
+                            title="Criar Post / Story para Instagram e Status"
+                          >
+                            <Instagram className="h-3.5 w-3.5" />
+                            <span>Post</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => toggleItemFeatured(item.id)}
                             className={`p-1.5 rounded-lg border transition ${
                               item.featured
                                 ? 'bg-amber-500/20 border-amber-500/40 text-amber-500'
-                                : isDark ? 'bg-slate-800 border-slate-700 text-slate-500 hover:text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-400 hover:text-slate-700'
+                                : isDark ? 'bg-slate-800 border-slate-700 text-slate-400' : 'bg-slate-100 border-slate-200 text-slate-500'
                             }`}
                             title="Alternar Destaque na Home"
                           >
-                            <Sparkles className="h-4 w-4" />
+                            <Sparkles className="h-3.5 w-3.5" />
                           </button>
-                        </td>
-
-                        <td className="p-3.5">
-                          <select
-                            value={item.status as any}
-                            onChange={(e) => updateItemStatus(item.id, e.target.value)}
-                            className={`text-xs px-2.5 py-1 rounded-lg border capitalize focus:outline-none ${
-                              isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'
+                          <button
+                            type="button"
+                            onClick={() => onEditItem(item)}
+                            className={`p-1.5 rounded-lg border transition ${
+                              isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-white border-slate-200 text-slate-700'
                             }`}
+                            title="Editar Anúncio"
                           >
-                            <option value="disponivel">Disponível</option>
-                            <option value="ativo">Ativo</option>
-                            <option value="reservado">Reservado</option>
-                            <option value="vendido">Vendido</option>
-                            <option value="alugado">Alugado</option>
-                            <option value="esgotado">Esgotado</option>
-                            <option value="pausado">Pausado</option>
-                          </select>
-                        </td>
+                            <Edit className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setItemToDelete(item)}
+                            className={`p-1.5 rounded-lg border transition ${
+                              isDark ? 'bg-slate-800 border-slate-700 text-rose-400' : 'bg-white border-slate-200 text-rose-600'
+                            }`}
+                            title="Excluir Anúncio"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
 
-                        <td className="p-3.5 pr-5 text-right">
-                          <div className="flex items-center justify-end space-x-1.5">
+              {/* Tabela Completa no Desktop */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className={`font-semibold border-b ${
+                    isDark ? 'bg-slate-950 text-slate-400 border-slate-800' : 'bg-slate-50 text-slate-600 border-slate-200'
+                  }`}>
+                    <tr>
+                      <th className="p-3.5 pl-5">Item / Título</th>
+                      <th className="p-3.5">Categoria / Tipo</th>
+                      <th className="p-3.5">Preço</th>
+                      <th className="p-3.5">Destaque</th>
+                      <th className="p-3.5">Status</th>
+                      <th className="p-3.5 pr-5 text-right">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody className={`divide-y ${isDark ? 'divide-slate-800/60 text-slate-300' : 'divide-slate-200 text-slate-700'}`}>
+                    {filteredItems.map((item) => {
+                      const img = item.images?.[0] || '';
+                      return (
+                        <tr key={item.id} className={`transition ${isDark ? 'hover:bg-slate-800/40' : 'hover:bg-slate-50'}`}>
+                          <td className="p-3.5 pl-5">
+                            <div className="flex items-center space-x-3">
+                              <SafeImage
+                                src={img}
+                                alt={item.title}
+                                className={`w-12 h-12 rounded-xl object-cover shrink-0 border ${isDark ? 'border-slate-800' : 'border-slate-200'}`}
+                              />
+                              <div className="min-w-0 max-w-xs">
+                                <div className={`font-semibold truncate text-xs sm:text-sm ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                  {item.title}
+                                </div>
+                                <div className={`text-[11px] truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                  {item.itemType === 'veiculo' && `${item.yearFab}/${item.yearModel} • ${formatNumber(item.mileage)} km`}
+                                  {item.itemType === 'imovel' && `${item.areaUtil}m² • ${item.bedrooms} qtos • ${item.neighborhood}`}
+                                  {item.itemType === 'produto' && `SKU: ${item.sku || 'N/A'}`}
+                                  {item.itemType === 'servico' && `Duração: ${item.estimatedDuration || 'A combinar'}`}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className={`p-3.5 capitalize ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                            {item.itemType === 'veiculo' && `${item.brand} • ${item.fuel}`}
+                            {item.itemType === 'imovel' && `${item.propertyType} (${item.transactionType})`}
+                            {item.itemType === 'produto' && item.category}
+                            {item.itemType === 'servico' && item.category}
+                          </td>
+
+                          <td className={`p-3.5 font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                            {item.itemType === 'servico' && item.priceType === 'sob_consulta'
+                              ? 'Sob Consulta'
+                              : formatCurrency(item.price)}
+                          </td>
+
+                          <td className="p-3.5">
                             <button
-                              onClick={() => setInstagramModalItem(item)}
+                              onClick={() => toggleItemFeatured(item.id)}
                               className={`p-1.5 rounded-lg border transition ${
-                                isDark 
-                                  ? 'bg-slate-800 hover:bg-gradient-to-r hover:from-rose-500 hover:to-purple-600 text-rose-400 hover:text-white border-slate-700' 
-                                  : 'bg-white hover:bg-gradient-to-r hover:from-rose-500 hover:to-purple-600 text-rose-600 hover:text-white border-slate-200 shadow-sm'
+                                item.featured
+                                  ? 'bg-amber-500/20 border-amber-500/40 text-amber-500'
+                                  : isDark ? 'bg-slate-800 border-slate-700 text-slate-500 hover:text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-400 hover:text-slate-700'
                               }`}
-                              title="Criar Post / Story para Instagram"
+                              title="Alternar Destaque na Home"
                             >
-                              <Instagram className="h-3.5 w-3.5" />
+                              <Sparkles className="h-4 w-4" />
                             </button>
-                            <button
-                              onClick={() => onEditItem(item)}
-                              className={`p-1.5 rounded-lg border transition ${
-                                isDark 
-                                  ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border-slate-700' 
-                                  : 'bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-900 border-slate-200 shadow-sm'
+                          </td>
+
+                          <td className="p-3.5">
+                            <select
+                              value={item.status as any}
+                              onChange={(e) => updateItemStatus(item.id, e.target.value)}
+                              className={`text-xs px-2.5 py-1 rounded-lg border capitalize focus:outline-none ${
+                                isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'
                               }`}
-                              title="Editar Anúncio"
                             >
-                              <Edit className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              onClick={() => setItemToDelete(item)}
-                              className={`p-1.5 rounded-lg border transition ${
-                                isDark 
-                                  ? 'bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border-slate-700' 
-                                  : 'bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border-slate-200 shadow-sm'
-                              }`}
-                              title="Excluir Anúncio"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                              <option value="disponivel">Disponível</option>
+                              <option value="ativo">Ativo</option>
+                              <option value="reservado">Reservado</option>
+                              <option value="vendido">Vendido</option>
+                              <option value="alugado">Alugado</option>
+                              <option value="esgotado">Esgotado</option>
+                              <option value="pausado">Pausado</option>
+                            </select>
+                          </td>
+
+                          <td className="p-3.5 pr-5 text-right">
+                            <div className="flex items-center justify-end space-x-1.5">
+                              <button
+                                onClick={() => setInstagramModalItem(item)}
+                                className={`p-1.5 rounded-lg border transition ${
+                                  isDark 
+                                    ? 'bg-slate-800 hover:bg-gradient-to-r hover:from-rose-500 hover:to-purple-600 text-rose-400 hover:text-white border-slate-700' 
+                                    : 'bg-white hover:bg-gradient-to-r hover:from-rose-500 hover:to-purple-600 text-rose-600 hover:text-white border-slate-200 shadow-sm'
+                                }`}
+                                title="Criar Post / Story para Instagram"
+                              >
+                                <Instagram className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                onClick={() => onEditItem(item)}
+                                className={`p-1.5 rounded-lg border transition ${
+                                  isDark 
+                                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border-slate-700' 
+                                    : 'bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-900 border-slate-200 shadow-sm'
+                                }`}
+                                title="Editar Anúncio"
+                              >
+                                <Edit className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                onClick={() => setItemToDelete(item)}
+                                className={`p-1.5 rounded-lg border transition ${
+                                  isDark 
+                                    ? 'bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border-slate-700' 
+                                    : 'bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border-slate-200 shadow-sm'
+                                }`}
+                                title="Excluir Anúncio"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
 
         </div>
