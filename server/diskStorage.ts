@@ -16,6 +16,7 @@ const RESETS_FILE = path.join(DATA_DIR, 'password_resets.json');
 const CONTAS_FILE = path.join(DATA_DIR, 'contas.json');
 const EMAIL_VERIFICATIONS_FILE = path.join(DATA_DIR, 'email_verifications.json');
 const PENDING_REGISTRATIONS_FILE = path.join(DATA_DIR, 'pending_registrations.json');
+const PUSH_TOKENS_FILE = path.join(DATA_DIR, 'push_tokens.json');
 
 export interface UserAccount {
   id: string;
@@ -61,6 +62,16 @@ export interface PendingRegistration {
   state: string;
   expiresAt: number;
   createdAt: string;
+}
+
+export interface PushTokenRecord {
+  token: string;
+  userId: string;
+  storeId: string;
+  platform: 'android' | 'ios' | 'web';
+  appVersion: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export function hashTokenSha256(rawToken: string): string {
@@ -170,6 +181,8 @@ export const diskStorage = {
     this.saveLeads(leads);
     const messages = this.getLeadMessages().filter((m) => m.storeId !== storeId);
     this.saveLeadMessages(messages);
+    const pushTokens = this.getPushTokens().filter((p) => p.storeId !== storeId);
+    this.savePushTokens(pushTokens);
 
     return filtered;
   },
@@ -511,6 +524,64 @@ export const diskStorage = {
       return consumed;
     }
     return null;
+  },
+
+  // Tokens de push (FCM) do Aplicativo do Lojista
+  getPushTokens(): PushTokenRecord[] {
+    return readJsonFile<PushTokenRecord[]>(PUSH_TOKENS_FILE, []);
+  },
+
+  savePushTokens(tokens: PushTokenRecord[]): boolean {
+    return writeJsonFile(PUSH_TOKENS_FILE, tokens);
+  },
+
+  getPushTokensByStore(storeId: string): PushTokenRecord[] {
+    return this.getPushTokens().filter((t) => t.storeId === storeId);
+  },
+
+  upsertPushToken(entry: {
+    token: string;
+    userId: string;
+    storeId: string;
+    platform: 'android' | 'ios' | 'web';
+    appVersion: string;
+  }): PushTokenRecord {
+    const cleanToken = entry.token.trim();
+    const nowIso = new Date().toISOString();
+    const tokens = this.getPushTokens();
+    const existing = tokens.find((t) => t.token === cleanToken);
+    const record: PushTokenRecord = {
+      token: cleanToken,
+      userId: entry.userId,
+      storeId: entry.storeId,
+      platform: entry.platform,
+      appVersion: entry.appVersion,
+      createdAt: existing?.createdAt || nowIso,
+      updatedAt: nowIso,
+    };
+    // Mantém apenas 1 registro por endereço de aparelho; se já existia em outra conta, reatribui para a conta mais recente
+    const next = tokens.filter((t) => t.token !== cleanToken);
+    next.push(record);
+    this.savePushTokens(next);
+    return record;
+  },
+
+  removePushToken(userId: string, token: string): boolean {
+    const cleanToken = token.trim();
+    const tokens = this.getPushTokens();
+    const next = tokens.filter((t) => !(t.token === cleanToken && t.userId === userId));
+    if (next.length === tokens.length) return false;
+    this.savePushTokens(next);
+    return true;
+  },
+
+  removePushTokenByValue(token: string): boolean {
+    const cleanToken = token.trim();
+    const tokens = this.getPushTokens();
+    const next = tokens.filter((t) => t.token !== cleanToken);
+    if (next.length === tokens.length) return false;
+    this.savePushTokens(next);
+    return true;
   },
 
   // Resetar tudo para os dados padrão

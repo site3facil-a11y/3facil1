@@ -19,6 +19,7 @@ import { diskStorage } from '../../../server/diskStorage.js';
 import { AppError } from '../errors/AppError.js';
 import { LeadMessage, OrderCartLine, ProposalLead, StoreItem, StoreProfile } from '../../types/store.js';
 import { sendLeadReplyEmail, sendNewLeadEmail, sendServiceScheduleEmail } from '../../../server/emailService.js';
+import { sendNewLeadPushNotification } from '../services/pushNotificationService.js';
 import { getTrustedAppUrl } from '../config/env.js';
 import {
   formatCartOrderCrmMessage,
@@ -307,7 +308,7 @@ router.post(
       // Responde 201 imediatamente ao cliente para nunca travar a navegação
       res.status(201).json({ success: true, lead });
 
-      // Dispara notificação por e-mail ao lojista em segundo plano (não atrasa resposta do lead)
+      // Dispara notificação por e-mail e push ao lojista em segundo plano (isolados entre si; não atrasam resposta do lead)
       setImmediate(async () => {
         try {
           let storeToNotify = diskStorage.getStores().find((s) => s.id === cleanStoreId);
@@ -320,6 +321,12 @@ router.post(
           }
         } catch (leadEmailErr) {
           console.warn('[LeadRoutes] Aviso ao disparar notificação de lead por e-mail:', leadEmailErr);
+        }
+
+        try {
+          await sendNewLeadPushNotification(cleanStoreId, { id: lead.id, itemTitle: lead.itemTitle });
+        } catch (leadPushErr) {
+          console.warn('[LeadRoutes] Aviso ao disparar notificação push de lead:', leadPushErr);
         }
       });
     } catch (err) {

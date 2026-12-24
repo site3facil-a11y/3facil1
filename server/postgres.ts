@@ -271,6 +271,29 @@ export async function runMigrations(client: any): Promise<void> {
           ALTER TABLE servicos.orcamentos ADD COLUMN IF NOT EXISTS appointment_updated_at TIMESTAMPTZ NULL;
         `);
       }
+    },
+    {
+      id: '007_push_tokens',
+      description: 'Cria tabela usuarios.push_tokens para notificações push (FCM) do aplicativo do lojista',
+      up: async (dbClient: any) => {
+        await dbClient.query(`
+          CREATE TABLE IF NOT EXISTS usuarios.push_tokens (
+            token VARCHAR(512) PRIMARY KEY,
+            user_id VARCHAR(120) NOT NULL,
+            loja_id VARCHAR(100) NOT NULL REFERENCES usuarios.lojas(id) ON DELETE CASCADE,
+            platform VARCHAR(20) NOT NULL,
+            app_version VARCHAR(50) NOT NULL DEFAULT '',
+            created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+          );
+
+          CREATE INDEX IF NOT EXISTS idx_push_tokens_user_id
+            ON usuarios.push_tokens (user_id);
+
+          CREATE INDEX IF NOT EXISTS idx_push_tokens_loja_id
+            ON usuarios.push_tokens (loja_id);
+        `);
+      }
     }
   ];
 
@@ -423,6 +446,16 @@ export async function initDatabase(force: boolean = false) {
           state VARCHAR(10) DEFAULT 'SP',
           expires_at TIMESTAMPTZ NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS usuarios.push_tokens (
+          token VARCHAR(512) PRIMARY KEY,
+          user_id VARCHAR(120) NOT NULL,
+          loja_id VARCHAR(100) NOT NULL REFERENCES usuarios.lojas(id) ON DELETE CASCADE,
+          platform VARCHAR(20) NOT NULL,
+          app_version VARCHAR(50) NOT NULL DEFAULT '',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
       `);
 

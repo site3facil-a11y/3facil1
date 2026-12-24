@@ -1,0 +1,404 @@
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import crypto from 'crypto';
+import request from 'supertest';
+import { createApp } from '../src/server/app.js';
+import { generateToken, hashPassword } from '../server/authService.js';
+import { diskStorage } from '../server/diskStorage.js';
+import {
+  buildNewLeadFcmMessage,
+  isInvalidFcmTokenResponse,
+  resetPushTokenCacheForTesting,
+  sendNewLeadPushNotification,
+} from '../src/server/services/pushNotificationService.js';
+
+const app = createApp();
+const suffix = Date.now().toString(36);
+const storeAId = `push-store-a-${suffix}`;
+const storeBId = `push-store-b-${suffix}`;
+const userAId = `push-user-a-${suffix}`;
+const userBId = `push-user-b-${suffix}`;
+const adminId = `push-admin-${suffix}`;
+
+let lojistaAToken = '';
+let lojistaBToken = '';
+let superAdminToken = '';
+let testServiceAccountJson = '';
+
+beforeAll(async () => {
+  const { privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const privateKeyPem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+  testServiceAccountJson = JSON.stringify({
+    project_id: 'tresfacil-test-project',
+    client_email: 'firebase-adminsdk@tresfacil-test-project.iam.gserviceaccount.com',
+    private_key: privateKeyPem,
+  });
+
+  const hashedPw = await hashPassword('PushPass123!');
+
+  diskStorage.saveAccount({
+    id: adminId,
+    email: `push-admin-${suffix}@3facil.com`,
+    password_hash: hashedPw,
+    role: 'superadmin',
+    failed_attempts: 0,
+    locked_until: null,
+    created_at: new Date().toISOString(),
+  });
+
+  diskStorage.saveAccount({
+    id: userAId,
+    email: `push-lojista-a-${suffix}@teste.com`,
+    password_hash: hashedPw,
+    role: 'lojista',
+    loja_id: storeAId,
+    failed_attempts: 0,
+    locked_until: null,
+    created_at: new Date().toISOString(),
+  });
+
+  diskStorage.saveAccount({
+    id: userBId,
+    email: `push-lojista-b-${suffix}@teste.com`,
+    password_hash: hashedPw,
+    role: 'lojista',
+    loja_id: storeBId,
+    failed_attempts: 0,
+    locked_until: null,
+    created_at: new Date().toISOString(),
+  });
+
+  diskStorage.saveStore({
+    id: storeAId,
+    name: 'Loja Push A',
+    slug: `loja-push-a-${suffix}`,
+    type: 'veiculo',
+    description: 'Loja A para testes de push',
+    email: `push-lojista-a-${suffix}@teste.com`,
+    ownerEmail: `push-lojista-a-${suffix}@teste.com`,
+    whatsapp: '11988881111',
+    phone: '11988881111',
+    city: 'São Paulo',
+    state: 'SP',
+    plan: 'pro',
+    monthlyFee: 30,
+    subscriptionStatus: 'ativo',
+    isPublished: true,
+    createdAt: new Date().toISOString(),
+  } as any);
+
+  diskStorage.saveStore({
+    id: storeBId,
+    name: 'Loja Push B',
+    slug: `loja-push-b-${suffix}`,
+    type: 'imovel',
+    description: 'Loja B para testes de push',
+    email: `push-lojista-b-${suffix}@teste.com`,
+    ownerEmail: `push-lojista-b-${suffix}@teste.com`,
+    whatsapp: '11988882222',
+    phone: '11988882222',
+    city: 'Campinas',
+    state: 'SP',
+    plan: 'pro',
+    monthlyFee: 30,
+    subscriptionStatus: 'ativo',
+    isPublished: true,
+    createdAt: new Date().toISOString(),
+  } as any);
+
+  diskStorage.saveItem({
+    id: `push-item-a-${suffix}`,
+    storeId: storeAId,
+    title: 'Jeep Renegade Longitude 2024',
+    itemType: 'veiculo',
+    price: 129900,
+    status: 'disponivel',
+    images: [],
+    createdAt: new Date().toISOString(),
+  } as any);
+
+  superAdminToken = generateToken({ sub: adminId, role: 'superadmin' });
+  lojistaAToken = generateToken({ sub: userAId, role: 'lojista', storeId: storeAId });
+  lojistaBToken = generateToken({ sub: userBId, role: 'lojista', storeId: storeBId });
+});
+
+beforeEach(() => {
+  diskStorage.savePushTokens([]);
+  resetPushTokenCacheForTesting();
+  delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  delete process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+});
+
+describe('Notificações Push FCM para o App do Lojista', () => {
+  it('exige autenticação e papel lojista em POST e DELETE /api/app/lojista/push-token', async () => {
+    const token = `fcm-token-auth-check-${suffix}`;
+
+    const unauthPost = await request(app)
+      .post('/api/app/lojista/push-token')
+      .send({ token, platform: 'android', appVersion: '1.0.0' });
+    expect(unauthPost.status).toBe(401);
+
+    const unauthDel = await request(app)
+      .delete('/api/app/lojista/push-token')
+      .send({ token });
+    expect(unauthDel.status).toBe(401);
+
+    const adminPost = await request(app)
+      .post('/api/app/lojista/push-token')
+      .set('Authorization', `Bearer ${superAdminToken}`)
+      .send({ token, platform: 'android', appVersion: '1.0.0' });
+    expect(adminPost.status).toBe(403);
+  });
+
+  it('valida payload e impede duplicação do mesmo token; reatribui token quando registrado em outra conta', async () => {
+    const sharedToken = `fcm-shared-device-token-${suffix}`;
+
+    const badRes = await request(app)
+      .post('/api/app/lojista/push-token')
+      .set('Authorization', `Bearer ${lojistaAToken}`)
+      .send({ token: 'curto', platform: 'windows', appVersion: '' });
+    expect(badRes.status).toBe(400);
+
+    // 1º registro na conta A
+    const regA1 = await request(app)
+      .post('/api/app/lojista/push-token')
+      .set('Authorization', `Bearer ${lojistaAToken}`)
+      .send({ token: sharedToken, platform: 'Android', appVersion: '1.0.0' });
+    expect(regA1.status).toBe(200);
+    expect(regA1.body.success).toBe(true);
+    expect(regA1.body.platform).toBe('android');
+
+    // Repetição na mesma conta A não duplica
+    const regA2 = await request(app)
+      .post('/api/app/lojista/push-token')
+      .set('Authorization', `Bearer ${lojistaAToken}`)
+      .send({ token: sharedToken, platform: 'android', appVersion: '1.1.0' });
+    expect(regA2.status).toBe(200);
+
+    let tokens = diskStorage.getPushTokens();
+    expect(tokens).toHaveLength(1);
+    expect(tokens[0].userId).toBe(userAId);
+    expect(tokens[0].storeId).toBe(storeAId);
+    expect(tokens[0].appVersion).toBe('1.1.0');
+
+    // Mesmo aparelho faz login na conta B -> reatribuído para a conta B sem duplicar
+    const regB = await request(app)
+      .post('/api/app/lojista/push-token')
+      .set('Authorization', `Bearer ${lojistaBToken}`)
+      .send({ token: sharedToken, platform: 'android', appVersion: '1.2.0' });
+    expect(regB.status).toBe(200);
+
+    tokens = diskStorage.getPushTokens();
+    expect(tokens).toHaveLength(1);
+    expect(tokens[0].userId).toBe(userBId);
+    expect(tokens[0].storeId).toBe(storeBId);
+    expect(tokens[0].appVersion).toBe('1.2.0');
+  });
+
+  it('DELETE /api/app/lojista/push-token desvincula somente o aparelho da própria conta', async () => {
+    const tokenA1 = `fcm-device-a1-${suffix}`;
+    const tokenA2 = `fcm-device-a2-${suffix}`;
+
+    await request(app)
+      .post('/api/app/lojista/push-token')
+      .set('Authorization', `Bearer ${lojistaAToken}`)
+      .send({ token: tokenA1, platform: 'android', appVersion: '1.0.0' });
+    await request(app)
+      .post('/api/app/lojista/push-token')
+      .set('Authorization', `Bearer ${lojistaAToken}`)
+      .send({ token: tokenA2, platform: 'ios', appVersion: '1.0.0' });
+
+    // Conta B tenta remover token da Conta A -> não deve remover
+    const crossRemove = await request(app)
+      .delete('/api/app/lojista/push-token')
+      .set('Authorization', `Bearer ${lojistaBToken}`)
+      .send({ token: tokenA1 });
+    expect(crossRemove.status).toBe(200);
+    expect(crossRemove.body.removed).toBe(false);
+    expect(diskStorage.getPushTokens()).toHaveLength(2);
+
+    // Conta A remove apenas tokenA1 no logout -> tokenA2 permanece
+    const ownRemove = await request(app)
+      .delete('/api/app/lojista/push-token')
+      .set('Authorization', `Bearer ${lojistaAToken}`)
+      .send({ token: tokenA1 });
+    expect(ownRemove.status).toBe(200);
+    expect(ownRemove.body.removed).toBe(true);
+
+    const remaining = diskStorage.getPushTokens();
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].token).toBe(tokenA2);
+  });
+
+  it('pula o envio silenciosamente quando FIREBASE_SERVICE_ACCOUNT_JSON não está configurada', async () => {
+    diskStorage.upsertPushToken({
+      token: `fcm-skip-token-${suffix}`,
+      userId: userAId,
+      storeId: storeAId,
+      platform: 'android',
+      appVersion: '1.0.0',
+    });
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const result = await sendNewLeadPushNotification(storeAId, {
+      id: `lead-skip-${suffix}`,
+      itemTitle: 'Jeep Renegade Longitude 2024',
+    });
+
+    expect(result.skipped).toBe(true);
+    expect(result.reason).toBe('missing_config');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('envia push FCM HTTP v1 com payload mínimo (sem PII), leadId e canal Android leads_novos, removendo tokens inválidos', async () => {
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = testServiceAccountJson;
+
+    const validToken = `fcm-valid-device-${suffix}`;
+    const staleToken = `fcm-stale-device-${suffix}`;
+
+    diskStorage.upsertPushToken({
+      token: validToken,
+      userId: userAId,
+      storeId: storeAId,
+      platform: 'android',
+      appVersion: '1.0.0',
+    });
+    diskStorage.upsertPushToken({
+      token: staleToken,
+      userId: userAId,
+      storeId: storeAId,
+      platform: 'android',
+      appVersion: '1.0.0',
+    });
+
+    const capturedPayloads: any[] = [];
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: any, init?: any) => {
+      const url = String(input);
+      if (url === 'https://oauth2.googleapis.com/token') {
+        return new Response(JSON.stringify({ access_token: 'mock-oauth-token', expires_in: 3600 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (url === 'https://fcm.googleapis.com/v1/projects/tresfacil-test-project/messages:send') {
+        const body = JSON.parse(String(init?.body || '{}'));
+        capturedPayloads.push(body);
+        if (body?.message?.token === staleToken) {
+          return new Response(
+            JSON.stringify({
+              error: {
+                code: 404,
+                status: 'NOT_FOUND',
+                message: 'Requested entity was not found.',
+                details: [{ errorCode: 'UNREGISTERED' }],
+              },
+            }),
+            { status: 404, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return new Response(JSON.stringify({ name: 'projects/tresfacil-test-project/messages/123' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      throw new Error(`Unexpected fetch URL: ${url}`);
+    });
+
+    const result = await sendNewLeadPushNotification(storeAId, {
+      id: `lead-fcm-${suffix}`,
+      itemTitle: 'Jeep Renegade Longitude 2024',
+    });
+
+    expect(result.skipped).toBe(false);
+    expect(result.attempted).toBe(2);
+    expect(result.sent).toBe(1);
+    expect(result.removedInvalid).toBe(1);
+    expect(result.failed).toBe(0);
+    expect(fetchSpy).toHaveBeenCalledTimes(3); // 1 OAuth + 2 FCM sends
+
+    for (const payload of capturedPayloads) {
+      expect(payload.message.notification).toEqual({
+        title: 'Nova proposta recebida',
+        body: 'Jeep Renegade Longitude 2024',
+      });
+      expect(payload.message.data).toEqual({ leadId: `lead-fcm-${suffix}` });
+      expect(payload.message.android?.notification?.channel_id).toBe('leads_novos');
+    }
+
+    // Apenas o token válido permanece salvo
+    const remaining = diskStorage.getPushTokensByStore(storeAId);
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].token).toBe(validToken);
+  });
+
+  it('POST /api/leads grava proposta e dispara e-mail mesmo quando o envio de push falha', async () => {
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = Buffer.from(testServiceAccountJson).toString('base64');
+
+    const emailServiceModule = await import('../server/emailService.js');
+    const spyEmail = vi.spyOn(emailServiceModule, 'sendNewLeadEmail').mockResolvedValue({
+      success: true,
+      simulated: false,
+      message: 'ok',
+    });
+
+    const deviceToken = `fcm-fail-safe-${suffix}`;
+    diskStorage.upsertPushToken({
+      token: deviceToken,
+      userId: userAId,
+      storeId: storeAId,
+      platform: 'android',
+      appVersion: '1.0.0',
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('FCM temporariamente indisponível'));
+
+    const res = await request(app)
+      .post('/api/leads')
+      .send({
+        storeId: storeAId,
+        itemId: `push-item-a-${suffix}`,
+        itemTitle: 'Jeep Renegade Longitude 2024',
+        itemType: 'veiculo',
+        itemPrice: 129900,
+        clientName: 'Cliente Privado Sigiloso',
+        clientPhone: '11999990000',
+        clientEmail: 'sigiloso@cliente.com',
+        clientMessage: 'Mensagem privada que não deve ir no push',
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.success).toBe(true);
+    const createdLeadId = res.body.lead.id;
+    expect(diskStorage.getLeads().some((l) => l.id === createdLeadId)).toBe(true);
+
+    // Aguarda execução do setImmediate em segundo plano
+    await new Promise((resolve) => setTimeout(resolve, 120));
+
+    expect(spyEmail).toHaveBeenCalledTimes(1);
+    // Falha transitória de rede NÃO apaga o token válido
+    expect(diskStorage.getPushTokensByStore(storeAId)).toHaveLength(1);
+
+    // Confirma que helper de mensagem não inclui nenhum dado pessoal
+    const built = buildNewLeadFcmMessage(deviceToken, {
+      id: createdLeadId,
+      itemTitle: 'Jeep Renegade Longitude 2024',
+    });
+    const serialized = JSON.stringify(built);
+    expect(serialized).not.toContain('Cliente Privado');
+    expect(serialized).not.toContain('11999990000');
+    expect(serialized).not.toContain('sigiloso@cliente.com');
+    expect(serialized).not.toContain('Mensagem privada');
+  });
+
+  it('isInvalidFcmTokenResponse distingue erro definitivo de token vs erros transitórios', () => {
+    expect(isInvalidFcmTokenResponse(404, { error: { status: 'NOT_FOUND', details: [{ errorCode: 'UNREGISTERED' }] } })).toBe(true);
+    expect(isInvalidFcmTokenResponse(400, { error: { status: 'INVALID_ARGUMENT', message: 'The registration token is not a valid FCM registration token' } })).toBe(true);
+    expect(isInvalidFcmTokenResponse(500, { error: { status: 'INTERNAL', message: 'Internal error' } })).toBe(false);
+    expect(isInvalidFcmTokenResponse(429, { error: { status: 'RESOURCE_EXHAUSTED', details: [{ errorCode: 'QUOTA_EXCEEDED' }] } })).toBe(false);
+  });
+});

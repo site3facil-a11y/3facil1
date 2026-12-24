@@ -400,3 +400,40 @@ export const smtpConfigSchema = z.object({
   from: z.string().trim().max(255).optional(),
   replyTo: z.string().trim().max(255).optional()
 }).passthrough();
+
+// ==========================================
+// 7. SCHEMAS DE NOTIFICAÇÃO PUSH (APP DO LOJISTA)
+// ==========================================
+
+export const registerPushTokenSchema = z.object({
+  token: z
+    .string()
+    .trim()
+    .min(10, { message: 'Token de push inválido.' })
+    .max(512, { message: 'Token de push excede o tamanho máximo permitido.' })
+    .refine((val) => !/[\s\u0000-\u001f\u007f]/.test(val), {
+      message: 'Token de push não pode conter espaços ou caracteres de controle.'
+    }),
+  platform: z.preprocess(
+    (val) => (typeof val === 'string' ? val.trim().toLowerCase() : val),
+    z.enum(['android', 'ios', 'web'], {
+      message: 'Plataforma inválida (use android, ios ou web).'
+    })
+  ),
+  appVersion: z
+    .string()
+    .trim()
+    .min(1, { message: 'appVersion é obrigatório.' })
+    .max(50, { message: 'appVersion excede o tamanho máximo permitido.' })
+}).strict();
+
+export const unregisterPushTokenSchema = z.object({
+  token: z
+    .string()
+    .trim()
+    .min(10, { message: 'Token de push inválido.' })
+    .max(512, { message: 'Token de push excede o tamanho máximo permitido.' })
+    .refine((val) => !/[\s\u0000-\u001f\u007f]/.test(val), {
+      message: 'Token de push não pode conter espaços ou caracteres de controle.'
+    })
+}).strict();

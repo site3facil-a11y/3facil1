@@ -8,6 +8,9 @@ import { leadRepository } from '../repositories/leadRepository.js';
 import { leadMessageRepository } from '../repositories/leadMessageRepository.js';
 import { AppError } from '../errors/AppError.js';
 import { LeadMessage, ProposalLead, StoreItem, StoreProfile } from '../../types/store.js';
+import { validateBody } from '../validation/validate.js';
+import { registerPushTokenSchema, unregisterPushTokenSchema } from '../validation/schemas.js';
+import { pushTokenRepository } from '../repositories/pushTokenRepository.js';
 
 const router = Router();
 
@@ -223,5 +226,93 @@ router.get('/app/lojista/inbox', authenticateToken, async (req: Request, res: Re
     next(err);
   }
 });
+
+/**
+ * POST /api/app/lojista/push-token
+ * Registra ou atualiza o token FCM do aparelho ligado à conta do lojista logado.
+ * Se o mesmo token já estiver em outra conta, é reatribuído para a conta mais recente.
+ */
+router.post(
+  '/app/lojista/push-token',
+  authenticateToken,
+  validateBody(registerPushTokenSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = req.user?.userId || req.user?.sub;
+      const storeId = req.user?.storeId;
+
+      if (req.user?.role !== 'lojista' || !userId || !storeId) {
+        throw AppError.forbidden('Acesso restrito a contas de lojista.');
+      }
+
+      const { token, platform, appVersion } = req.body as {
+        token: string;
+        platform: 'android' | 'ios' | 'web';
+        appVersion: string;
+      };
+
+      const pgReady = await isPostgresAvailable();
+      let saved;
+
+      if (pgReady) {
+        saved = await pushTokenRepository.upsert({ token, userId, storeId, platform, appVersion });
+      } else if (process.env.NODE_ENV === 'production') {
+        throw new AppError(503, 'DB_UNAVAILABLE', 'Banco de dados PostgreSQL indisponível para registro de notificações push.');
+      }
+
+      const diskSaved = diskStorage.upsertPushToken({ token, userId, storeId, platform, appVersion });
+      const result = saved || diskSaved;
+
+      return res.status(200).json({
+        success: true,
+        registered: true,
+        platform: result.platform,
+        appVersion: result.appVersion,
+        updatedAt: result.updatedAt,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
+ * DELETE /api/app/lojista/push-token
+ * Remove o token FCM do aparelho no logout do aplicativo, apenas se pertencer à conta autenticada.
+ */
+router.delete(
+  '/app/lojista/push-token',
+  authenticateToken,
+  validateBody(unregisterPushTokenSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = req.user?.userId || req.user?.sub;
+      const storeId = req.user?.storeId;
+
+      if (req.user?.role !== 'lojista' || !userId || !storeId) {
+        throw AppError.forbidden('Acesso restrito a contas de lojista.');
+      }
+
+      const { token } = req.body as { token: string };
+      const pgReady = await isPostgresAvailable();
+      let pgRemoved = false;
+
+      if (pgReady) {
+        pgRemoved = await pushTokenRepository.removeByUserAndToken(userId, token);
+      } else if (process.env.NODE_ENV === 'production') {
+        throw new AppError(503, 'DB_UNAVAILABLE', 'Banco de dados PostgreSQL indisponível para desvinculação de notificações push.');
+      }
+
+      const diskRemoved = diskStorage.removePushToken(userId, token);
+
+      return res.status(200).json({
+        success: true,
+        removed: Boolean(pgRemoved || diskRemoved),
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 export default router;
