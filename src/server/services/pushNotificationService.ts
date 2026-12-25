@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { isPostgresAvailable } from '../../../server/postgres.js';
 import { diskStorage, PushTokenRecord } from '../../../server/diskStorage.js';
 import { pushTokenRepository } from '../repositories/pushTokenRepository.js';
@@ -8,6 +10,7 @@ const OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
 const ANDROID_CHANNEL_ID = 'leads_novos';
 const REQUEST_TIMEOUT_MS = 8000;
+const FIREBASE_SECRET_FILE_RELATIVE = path.join('secrets', 'firebase-service-account.json');
 
 export interface FirebaseServiceAccount {
   projectId: string;
@@ -38,14 +41,14 @@ export function resetPushTokenCacheForTesting(): void {
   missingConfigWarned = false;
 }
 
-export function getFirebaseServiceAccount(): FirebaseServiceAccount | null {
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
-  if (!raw) return null;
+function parseFirebaseServiceAccount(raw: string): FirebaseServiceAccount | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
 
-  let jsonStr = raw;
-  if (!raw.startsWith('{')) {
+  let jsonStr = trimmed;
+  if (!trimmed.startsWith('{')) {
     try {
-      jsonStr = Buffer.from(raw, 'base64').toString('utf-8').trim();
+      jsonStr = Buffer.from(trimmed, 'base64').toString('utf-8').trim();
     } catch {
       return null;
     }
@@ -68,6 +71,32 @@ export function getFirebaseServiceAccount(): FirebaseServiceAccount | null {
   }
 
   return { projectId, clientEmail, privateKey };
+}
+
+function readFirebaseServiceAccountFromFile(): FirebaseServiceAccount | null {
+  try {
+    const secretsDir = path.resolve(process.cwd(), 'secrets');
+    const resolvedFile = path.resolve(process.cwd(), FIREBASE_SECRET_FILE_RELATIVE);
+    if (!resolvedFile.startsWith(secretsDir + path.sep)) {
+      return null;
+    }
+    if (!fs.existsSync(resolvedFile) || !fs.statSync(resolvedFile).isFile()) {
+      return null;
+    }
+    const content = fs.readFileSync(resolvedFile, 'utf-8');
+    return parseFirebaseServiceAccount(content);
+  } catch {
+    return null;
+  }
+}
+
+export function getFirebaseServiceAccount(): FirebaseServiceAccount | null {
+  const rawEnv = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+  if (rawEnv) {
+    return parseFirebaseServiceAccount(rawEnv);
+  }
+
+  return readFirebaseServiceAccountFromFile();
 }
 
 function base64UrlEncode(input: string | Buffer): string {

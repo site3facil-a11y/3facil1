@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import crypto from 'crypto';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import request from 'supertest';
 import { createApp } from '../src/server/app.js';
 import { generateToken, hashPassword } from '../server/authService.js';
@@ -393,6 +396,70 @@ describe('Notificações Push FCM para o App do Lojista', () => {
     expect(serialized).not.toContain('11999990000');
     expect(serialized).not.toContain('sigiloso@cliente.com');
     expect(serialized).not.toContain('Mensagem privada');
+  });
+
+  it('lê secrets/firebase-service-account.json dinamicamente sem cachear ausência ou erro', async () => {
+    const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), '3facil-fcm-secret-'));
+    const secretsDir = path.join(tempRoot, 'secrets');
+    const secretFile = path.join(secretsDir, 'firebase-service-account.json');
+    vi.spyOn(process, 'cwd').mockReturnValue(tempRoot);
+
+    try {
+      const deviceToken = `fcm-file-fallback-${suffix}`;
+      diskStorage.upsertPushToken({
+        token: deviceToken,
+        userId: userAId,
+        storeId: storeAId,
+        platform: 'android',
+        appVersion: '1.0.0',
+      });
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: any) => {
+        const url = String(input);
+        if (url === 'https://oauth2.googleapis.com/token') {
+          return new Response(JSON.stringify({ access_token: 'mock-file-token', expires_in: 3600 }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        return new Response(JSON.stringify({ name: 'projects/tresfacil-test-project/messages/456' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      });
+
+      // 1. Arquivo ausente -> pula em silêncio
+      const resMissing = await sendNewLeadPushNotification(storeAId, {
+        id: `lead-file-1-${suffix}`,
+        itemTitle: 'Item Teste',
+      });
+      expect(resMissing.skipped).toBe(true);
+      expect(resMissing.reason).toBe('missing_config');
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // 2. Arquivo inválido -> continua pulando em silêncio sem erro
+      fs.mkdirSync(secretsDir, { recursive: true });
+      fs.writeFileSync(secretFile, '{ invalid json', 'utf-8');
+      const resInvalid = await sendNewLeadPushNotification(storeAId, {
+        id: `lead-file-2-${suffix}`,
+        itemTitle: 'Item Teste',
+      });
+      expect(resInvalid.skipped).toBe(true);
+      expect(resInvalid.reason).toBe('missing_config');
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // 3. Arquivo válido colocado depois -> passa a funcionar imediatamente sem reiniciar
+      fs.writeFileSync(secretFile, testServiceAccountJson, 'utf-8');
+      const resValid = await sendNewLeadPushNotification(storeAId, {
+        id: `lead-file-3-${suffix}`,
+        itemTitle: 'Item Teste',
+      });
+      expect(resValid.skipped).toBe(false);
+      expect(resValid.sent).toBe(1);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    }
   });
 
   it('isInvalidFcmTokenResponse distingue erro definitivo de token vs erros transitórios', () => {
