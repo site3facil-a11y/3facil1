@@ -1,6 +1,7 @@
 export type StoreType = 'veiculo' | 'imovel' | 'produto' | 'servico';
 export type SaaSPlanTier = 'starter' | 'pro' | 'enterprise' | 'personalizado';
 export type SubscriptionStatus = 'ativo' | 'pendente' | 'trial' | 'suspenso';
+export type TrialStatus = 'em_degustacao' | 'aguardando_decisao' | 'ativo_pago' | 'encerrado';
 
 export interface CurrentUser {
   id: string;
@@ -48,6 +49,17 @@ export interface StoreProfile {
   lastPaymentDate?: string; // Data do último pagamento confirmado
   isPublished: boolean; // Se a vitrine está ativa online ou suspensa pelo Super Admin
   internalNotes?: string; // Anotações internas do Administrador da Plataforma
+
+  // Degustação gratuita de 3 meses (null/undefined para clientes antigos)
+  trialStartedAt?: string | null;
+  trialEndsAt?: string | null;
+  trialStatus?: TrialStatus | null;
+  trialContractEmailSentAt?: string | null;
+  trialContractEmailAttempts?: number;
+  trialContractEmailLastError?: string | null;
+  trialContractEmailLastAttemptAt?: string | null;
+  trialContractEmailNextRetryAt?: string | null;
+  trialContractAcceptedAt?: string | null;
 }
 
 export interface SaaSPlatformSettings {

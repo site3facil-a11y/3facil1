@@ -3,6 +3,7 @@ import { setupSpaAndSeo } from './src/server/web/spaHandler.js';
 import { initDatabase, seedDatabase } from './server/postgres.js';
 import { initAuthAccounts } from './server/authService.js';
 import { env } from './src/server/config/env.js';
+import { startTrialExpirationScheduler } from './src/server/services/trialService.js';
 
 async function startServer() {
   console.log(`[3Fácil Server] Inicializando em modo '${env.NODE_ENV}'...`);
@@ -36,6 +37,7 @@ async function startServer() {
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 [3Fácil Server] Servidor online em http://localhost:${PORT}`);
     console.log(`🔒 [Segurança] JWT, Helmet, CORS restrito e Rate Limiting ativos.`);
+    startTrialExpirationScheduler();
   });
 }
 

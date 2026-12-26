@@ -5,6 +5,7 @@ import crypto from 'crypto';
 import nodemailer from 'nodemailer';
 import { StoreProfile, ProposalLead } from '../src/types/store.js';
 import { getTrustedAppUrl } from '../src/server/config/env.js';
+import { formatTrialDateBr } from '../src/utils/trial.js';
 
 export interface SmtpConfig {
   provider?: 'smtp' | 'resend';
@@ -119,6 +120,15 @@ export function maskEmail(email: string): string {
     return `${user.charAt(0)}***@${domain}`;
   }
   return `${user.slice(0, 2)}***@${domain}`;
+}
+
+function escapeHtml(str?: string | null): string {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 /**
@@ -973,6 +983,12 @@ export function buildWelcomeEmailContent(
   };
 
   const tipoLabel = storeTypeLabels[store.type] || 'Loja / Catálogo';
+  const hasTrial = store.trialStatus === 'em_degustacao' && Boolean(store.trialEndsAt);
+  const trialStartBr = formatTrialDateBr(store.trialStartedAt || store.createdAt || new Date().toISOString());
+  const trialEndBr = formatTrialDateBr(store.trialEndsAt);
+  const safeRecipientName = escapeHtml(recipientName);
+  const safeStoreName = escapeHtml(store.name);
+  const safeWhatsapp = escapeHtml(store.whatsapp || 'Não informado');
 
   const htmlContent = `
     <!DOCTYPE html>
@@ -995,6 +1011,7 @@ export function buildWelcomeEmailContent(
         .card-label { color: #94a3b8; font-size: 14px; }
         .card-value { color: #f8fafc; font-size: 14px; font-weight: 600; }
         .action-box { background: rgba(37, 99, 235, 0.1); border: 1px solid #3b82f6; border-radius: 12px; padding: 20px; margin: 24px 0; text-align: center; }
+        .trial-box { background: rgba(16, 185, 129, 0.1); border: 1px solid #10b981; border-radius: 12px; padding: 18px 20px; margin: 20px 0; }
         .button { display: inline-block; background-color: #2563eb; color: #ffffff !important; text-decoration: none; padding: 14px 28px; border-radius: 10px; font-weight: 700; font-size: 15px; text-align: center; margin: 12px 0; }
         .footer { background-color: #0f172a; padding: 20px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #1e293b; }
       </style>
@@ -1006,10 +1023,21 @@ export function buildWelcomeEmailContent(
           <p style="margin: 8px 0 0 0; opacity: 0.9; font-size: 14px;">Plataforma de Vitrines e Catálogos Digitais</p>
         </div>
         <div class="content">
-          <h2 class="greeting">Olá, ${recipientName}! 🎉</h2>
+          <h2 class="greeting">Olá, ${safeRecipientName}! 🎉</h2>
           <p style="font-size: 15px; line-height: 1.6; margin-bottom: 24px;">
             Sua conta na <strong>3Fácil</strong> foi criada com sucesso! Para publicar sua vitrine e começar a receber visitas e propostas, por favor confirme seu endereço de e-mail clicando no botão abaixo:
           </p>
+
+          ${hasTrial ? `
+          <div class="trial-box">
+            <h3 style="margin: 0 0 8px 0; color: #6ee7b7; font-size: 16px;">Sua degustação gratuita de 3 meses começou!</h3>
+            <p style="margin: 0; font-size: 13px; color: #e2e8f0; line-height: 1.6;">
+              Início: <strong>${trialStartBr}</strong> (horário de Belém) &bull; Término: <strong>${trialEndBr}</strong>.<br/>
+              Sem cartão de crédito e sem cobrança durante toda a degustação.<br/>
+              Ao final dos 3 meses, você receberá o contrato por e-mail para decidir se deseja continuar por <strong>R$ 30,00/mês</strong>, <strong>sem comissão</strong> e <strong>sem cobrança automática</strong>.
+            </p>
+          </div>
+          ` : ''}
 
           ${verificationUrl ? `
           <div class="action-box">
@@ -1026,7 +1054,7 @@ export function buildWelcomeEmailContent(
           <div class="card">
             <div class="card-row">
               <span class="card-label">Nome da Vitrine</span>
-              <span class="card-value">${store.name}</span>
+              <span class="card-value">${safeStoreName}</span>
             </div>
             <div class="card-row">
               <span class="card-label">Segmento</span>
@@ -1034,12 +1062,18 @@ export function buildWelcomeEmailContent(
             </div>
             <div class="card-row">
               <span class="card-label">WhatsApp de Contato</span>
-              <span class="card-value">${store.whatsapp || 'Não informado'}</span>
+              <span class="card-value">${safeWhatsapp}</span>
             </div>
             <div class="card-row">
               <span class="card-label">Link da Vitrine</span>
               <span class="card-value"><a href="${storeUrl}" style="color: #60a5fa;" target="_blank">${storeUrl}</a></span>
             </div>
+            ${hasTrial ? `
+            <div class="card-row">
+              <span class="card-label">Degustação Gratuita</span>
+              <span class="card-value">3 meses (até ${trialEndBr})</span>
+            </div>
+            ` : ''}
           </div>
 
           <div style="text-align: center; margin: 24px 0 12px 0;">
@@ -1054,7 +1088,11 @@ export function buildWelcomeEmailContent(
     </html>
   `;
 
-  const textContent = `Olá ${recipientName}!\n\nSua loja "${store.name}" foi criada no 3facil.com.\n\nPara confirmar seu cadastro e publicar sua vitrine, acesse:\n${verificationUrl || adminUrl}\n\nLink da Vitrine: ${storeUrl}\nPainel: ${adminUrl}`;
+  const trialTextBlock = hasTrial
+    ? `\n\nDegustação gratuita de 3 meses: começou em ${trialStartBr} (horário de Belém), sem cartão de crédito, e termina em ${trialEndBr}. Ao final dos 3 meses, você receberá o contrato para decidir se deseja continuar por R$ 30,00/mês, sem comissão e sem cobrança automática.`
+    : '';
+
+  const textContent = `Olá ${recipientName}!\n\nSua loja "${store.name}" foi criada no 3facil.com.${trialTextBlock}\n\nPara confirmar seu cadastro e publicar sua vitrine, acesse:\n${verificationUrl || adminUrl}\n\nLink da Vitrine: ${storeUrl}\nPainel: ${adminUrl}`;
 
   return {
     recipientEmail,
@@ -1449,4 +1487,128 @@ export async function sendServiceScheduleEmail(
     text: `Olá ${lead.clientName},\n\n${isReschedule ? 'Atualizamos a data do seu atendimento' : 'Seu agendamento está confirmado'} com ${store.name}:\n\nServiço: ${lead.itemTitle}\nData e Horário: ${dateText}${timeText}${periodText}\nModalidade: ${locText}${lead.appointmentNote ? `\nObservação: ${lead.appointmentNote}` : ''}`,
     html: htmlContent,
   }, 'service_schedule');
+}
+
+// Construtor do e-mail único de fim de degustação com contrato e opção de continuidade (R$ 30,00/mês, sem comissão e sem cobrança automática)
+export function buildTrialEndedContractEmailContent(
+  store: StoreProfile,
+  appUrl?: string
+): { recipientEmail: string; recipientName: string; subject: string; text: string; html: string } {
+  const recipientEmail = store.ownerEmail || store.email;
+  const recipientName = store.ownerName || store.name;
+  const siteUrl = (appUrl || getTrustedAppUrl()).replace(/\/+$/, '');
+  const adminUrl = `${siteUrl}/?admin=true&store=${encodeURIComponent(store.id)}`;
+  const termsUrl = `${siteUrl}/?termos=true`;
+  const trialStartBr = formatTrialDateBr(store.trialStartedAt || store.createdAt);
+  const trialEndBr = formatTrialDateBr(store.trialEndsAt);
+  const safeName = escapeHtml(recipientName);
+  const safeStore = escapeHtml(store.name);
+  const supportEmail = 'site3facil@gmail.com';
+  const acceptMailto = `mailto:${supportEmail}?subject=${encodeURIComponent(`Aceite de contrato 3facil.com — ${store.name}`)}&body=${encodeURIComponent(`Olá, equipe 3facil.com!\n\nConfirmo meu interesse em continuar com a vitrine "${store.name}" (${siteUrl}/${store.slug}) no plano oficial por R$ 30,00/mês, sem comissão sobre vendas e sem fidelidade.`)}`;
+
+  const htmlContent = `
+    <!DOCTYPE html>
+    <html lang="pt-BR">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>Fim da Degustação de 3 Meses - 3facil.com</title>
+      <style>
+        body { font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #0b1120; color: #e2e8f0; margin: 0; padding: 20px; }
+        .container { max-width: 600px; margin: 0 auto; background-color: #1e293b; border-radius: 16px; overflow: hidden; border: 1px solid #334155; }
+        .header { background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%); padding: 28px 24px; text-align: center; color: white; }
+        .logo { font-size: 26px; font-weight: 900; letter-spacing: -0.5px; margin: 0; }
+        .logo span { color: #93c5fd; }
+        .content { padding: 28px 24px; line-height: 1.6; }
+        .card { background-color: #0f172a; border-radius: 12px; padding: 18px 20px; margin: 18px 0; border: 1px solid #334155; font-size: 14px; }
+        .button { display: inline-block; background-color: #10b981; color: #052e16 !important; text-decoration: none; padding: 13px 26px; border-radius: 10px; font-weight: 700; font-size: 14px; margin: 8px 6px; }
+        .button-secondary { display: inline-block; background-color: #334155; color: #f8fafc !important; text-decoration: none; padding: 13px 22px; border-radius: 10px; font-weight: 600; font-size: 14px; margin: 8px 6px; }
+        .footer { background-color: #0f172a; padding: 18px 24px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #1e293b; }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <div class="header">
+          <div class="logo">3<span>fácil</span>.com</div>
+          <p style="margin: 6px 0 0 0; opacity: 0.9; font-size: 13px;">Contrato de Continuidade &bull; Sem cobrança automática</p>
+        </div>
+        <div class="content">
+          <h2 style="margin-top: 0; color: #ffffff; font-size: 20px;">Olá, ${safeName}!</h2>
+          <p style="font-size: 14px; color: #cbd5e1;">
+            O período de <strong>3 meses de degustação gratuita</strong> da vitrine <strong>${safeStore}</strong>
+            ${trialStartBr && trialEndBr ? ` (${trialStartBr} até ${trialEndBr}, horário de Belém)` : ''} chegou ao fim.
+          </p>
+          <p style="font-size: 14px; color: #6ee7b7; font-weight: 600;">
+            Nenhuma cobrança automática foi feita. Sua continuidade depende exclusivamente do seu aceite.
+          </p>
+
+          <div class="card">
+            <h3 style="margin: 0 0 10px 0; color: #93c5fd; font-size: 15px;">Resumo do Contrato de Continuidade</h3>
+            <ul style="margin: 0; padding-left: 18px; color: #e2e8f0; font-size: 13px;">
+              <li><strong>Plano oficial:</strong> R$ 30,00/mês fixos.</li>
+              <li><strong>Sem comissão:</strong> nenhuma taxa sobre suas vendas ou propostas.</li>
+              <li><strong>Sem fidelidade:</strong> sem carência e sem multa rescisória; você pode encerrar quando quiser.</li>
+              <li><strong>Sem cobrança automática:</strong> a assinatura só começa após sua confirmação expressa.</li>
+              <li><strong>Endereço da vitrine:</strong> ${escapeHtml(`${siteUrl}/${store.slug}`)}</li>
+            </ul>
+            <p style="margin: 12px 0 0 0; font-size: 12px; color: #94a3b8;">
+              Você pode consultar os termos completos em <a href="${termsUrl}" style="color: #60a5fa;">${termsUrl}</a>.
+            </p>
+          </div>
+
+          <div style="text-align: center; margin: 22px 0;">
+            <a href="${acceptMailto}" class="button">Quero Continuar por R$ 30/mês</a>
+            <a href="${adminUrl}" class="button-secondary">Abrir Meu Painel</a>
+          </div>
+
+          <p style="font-size: 12px; color: #94a3b8; margin-bottom: 0;">
+            Prefere falar direto com nossa equipe? Responda este e-mail ou escreva para <strong>${supportEmail}</strong>.
+          </p>
+        </div>
+        <div class="footer">
+          <p style="margin: 0;">3facil.com &bull; Este e-mail é enviado uma única vez ao término da degustação gratuita de 3 meses.</p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `;
+
+  const textContent = [
+    `Olá, ${recipientName}!`,
+    '',
+    `O período de 3 meses de degustação gratuita da vitrine "${store.name}"${trialStartBr && trialEndBr ? ` (${trialStartBr} até ${trialEndBr}, horário de Belém)` : ''} chegou ao fim.`,
+    '',
+    'Nenhuma cobrança automática foi feita. Sua continuidade exige aceite explícito.',
+    '',
+    'Resumo do Contrato de Continuidade:',
+    '- Plano oficial: R$ 30,00/mês fixos',
+    '- Sem comissão sobre vendas ou propostas',
+    '- Sem carência e sem multa rescisória',
+    '- Sem cobrança automática',
+    `- Termos completos: ${termsUrl}`,
+    '',
+    `Para aceitar continuar, responda este e-mail ou escreva para ${supportEmail}.`,
+    `Painel do lojista: ${adminUrl}`,
+  ].join('\n');
+
+  return {
+    recipientEmail,
+    recipientName,
+    subject: `Sua degustação de 3 meses terminou — Contrato para continuar na 3facil.com (${store.name})`,
+    text: textContent,
+    html: htmlContent,
+  };
+}
+
+export async function sendTrialEndedContractEmail(
+  store: StoreProfile,
+  appUrl?: string
+): Promise<{ success: boolean; message: string; simulated?: boolean; queueId?: string }> {
+  const content = buildTrialEndedContractEmailContent(store, appUrl);
+  return sendWithRetry({
+    to: content.recipientEmail,
+    subject: content.subject,
+    text: content.text,
+    html: content.html,
+  }, 'trial_ended_contract');
 }

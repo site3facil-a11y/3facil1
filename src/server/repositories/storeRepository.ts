@@ -2,6 +2,7 @@ import { PoolClient } from 'pg';
 import { pool } from '../../../server/postgres.js';
 import { StoreProfile } from '../../types/store.js';
 import { normalizeStoreType, normalizeStateUF } from '../validation/schemas.js';
+import { normalizeYmdDate } from '../../utils/trial.js';
 
 export const storeRepository = {
   async slugExists(slug: string, existingClient?: PoolClient): Promise<boolean> {
@@ -50,7 +51,16 @@ export const storeRepository = {
         ownerName: r.owner_name,
         ownerEmail: r.owner_email || r.email || '',
         ownerPhone: r.owner_phone,
-        isPublished: r.is_published !== false
+        isPublished: r.is_published !== false,
+        trialStartedAt: r.trial_started_at ? new Date(r.trial_started_at).toISOString() : (config.trialStartedAt ?? null),
+        trialEndsAt: normalizeYmdDate(r.trial_ends_at) || normalizeYmdDate(config.trialEndsAt) || null,
+        trialStatus: r.trial_status ?? config.trialStatus ?? null,
+        trialContractEmailSentAt: r.trial_contract_email_sent_at ? new Date(r.trial_contract_email_sent_at).toISOString() : (config.trialContractEmailSentAt ?? null),
+        trialContractEmailAttempts: r.trial_contract_email_attempts ?? config.trialContractEmailAttempts ?? 0,
+        trialContractEmailLastError: r.trial_contract_email_last_error ?? config.trialContractEmailLastError ?? null,
+        trialContractEmailLastAttemptAt: r.trial_contract_email_last_attempt_at ? new Date(r.trial_contract_email_last_attempt_at).toISOString() : (config.trialContractEmailLastAttemptAt ?? null),
+        trialContractEmailNextRetryAt: r.trial_contract_email_next_retry_at ? new Date(r.trial_contract_email_next_retry_at).toISOString() : (config.trialContractEmailNextRetryAt ?? null),
+        trialContractAcceptedAt: r.trial_contract_accepted_at ? new Date(r.trial_contract_accepted_at).toISOString() : (config.trialContractAcceptedAt ?? null),
       } as StoreProfile;
     } finally {
       if (shouldRelease) {
@@ -80,12 +90,16 @@ export const storeRepository = {
           id, nome, slug, tipo, descricao, slogan, theme_color, logo_url, banner_url,
           whatsapp, email, telefone, instagram, cidade, estado, endereco,
           plano_tier, mensalidade, status_assinatura, vencimento_mensalidade, data_ultimo_pagamento,
-          owner_name, owner_email, owner_phone, configuracoes, is_published, created_at, updated_at
+          owner_name, owner_email, owner_phone, configuracoes, is_published,
+          trial_started_at, trial_ends_at, trial_status, trial_contract_email_sent_at, trial_contract_email_attempts,
+          created_at, updated_at
         ) VALUES (
           $1, $2, $3, $4, $5, $6, $7, $8, $9,
           $10, $11, $12, $13, $14, $15, $16,
           $17, $18, $19, $20, $21,
-          $22, $23, $24, $25::jsonb, $26, $27, CURRENT_TIMESTAMP
+          $22, $23, $24, $25::jsonb, $26,
+          $27, $28, $29, $30, $31,
+          $32, CURRENT_TIMESTAMP
         )
         ON CONFLICT (id) DO UPDATE SET
           nome = EXCLUDED.nome,
@@ -113,6 +127,11 @@ export const storeRepository = {
           owner_phone = EXCLUDED.owner_phone,
           configuracoes = EXCLUDED.configuracoes,
           is_published = EXCLUDED.is_published,
+          trial_started_at = EXCLUDED.trial_started_at,
+          trial_ends_at = EXCLUDED.trial_ends_at,
+          trial_status = EXCLUDED.trial_status,
+          trial_contract_email_sent_at = EXCLUDED.trial_contract_email_sent_at,
+          trial_contract_email_attempts = EXCLUDED.trial_contract_email_attempts,
           updated_at = CURRENT_TIMESTAMP
       `, [
         store.id,
@@ -141,6 +160,11 @@ export const storeRepository = {
         store.ownerPhone || store.whatsapp || '',
         JSON.stringify({ ...store, type: normalizedType, state: normalizedState }),
         store.isPublished !== false,
+        store.trialStartedAt ? new Date(store.trialStartedAt) : null,
+        normalizeYmdDate(store.trialEndsAt),
+        store.trialStatus ?? null,
+        store.trialContractEmailSentAt ? new Date(store.trialContractEmailSentAt) : null,
+        store.trialContractEmailAttempts ?? 0,
         store.createdAt ? new Date(store.createdAt) : new Date()
       ]);
 

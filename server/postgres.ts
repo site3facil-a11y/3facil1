@@ -294,6 +294,27 @@ export async function runMigrations(client: any): Promise<void> {
             ON usuarios.push_tokens (loja_id);
         `);
       }
+    },
+    {
+      id: '008_trial_3_months',
+      description: 'Adiciona colunas de degustação de 3 meses e controle idempotente de e-mail de contrato em usuarios.lojas (sem efeito retroativo)',
+      up: async (dbClient: any) => {
+        await dbClient.query(`
+          ALTER TABLE usuarios.lojas ADD COLUMN IF NOT EXISTS trial_started_at TIMESTAMPTZ NULL;
+          ALTER TABLE usuarios.lojas ADD COLUMN IF NOT EXISTS trial_ends_at DATE NULL;
+          ALTER TABLE usuarios.lojas ADD COLUMN IF NOT EXISTS trial_status VARCHAR(30) NULL;
+          ALTER TABLE usuarios.lojas ADD COLUMN IF NOT EXISTS trial_contract_email_sent_at TIMESTAMPTZ NULL;
+          ALTER TABLE usuarios.lojas ADD COLUMN IF NOT EXISTS trial_contract_email_attempts INT NOT NULL DEFAULT 0;
+          ALTER TABLE usuarios.lojas ADD COLUMN IF NOT EXISTS trial_contract_email_last_error TEXT NULL;
+          ALTER TABLE usuarios.lojas ADD COLUMN IF NOT EXISTS trial_contract_email_last_attempt_at TIMESTAMPTZ NULL;
+          ALTER TABLE usuarios.lojas ADD COLUMN IF NOT EXISTS trial_contract_email_next_retry_at TIMESTAMPTZ NULL;
+          ALTER TABLE usuarios.lojas ADD COLUMN IF NOT EXISTS trial_contract_accepted_at TIMESTAMPTZ NULL;
+
+          CREATE INDEX IF NOT EXISTS idx_lojas_trial_status_ends_at
+            ON usuarios.lojas (trial_status, trial_ends_at)
+            WHERE trial_status IS NOT NULL;
+        `);
+      }
     }
   ];
 
@@ -388,6 +409,15 @@ export async function initDatabase(force: boolean = false) {
           password_hash VARCHAR(255),
           configuracoes JSONB NOT NULL DEFAULT '{}'::jsonb,
           is_published BOOLEAN NOT NULL DEFAULT TRUE,
+          trial_started_at TIMESTAMPTZ NULL,
+          trial_ends_at DATE NULL,
+          trial_status VARCHAR(30) NULL,
+          trial_contract_email_sent_at TIMESTAMPTZ NULL,
+          trial_contract_email_attempts INT NOT NULL DEFAULT 0,
+          trial_contract_email_last_error TEXT NULL,
+          trial_contract_email_last_attempt_at TIMESTAMPTZ NULL,
+          trial_contract_email_next_retry_at TIMESTAMPTZ NULL,
+          trial_contract_accepted_at TIMESTAMPTZ NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
         );

@@ -32,6 +32,7 @@ import {
   sendRateLimitResponse,
 } from '../server/middlewares/rateLimiters.js';
 import { getClientIp } from '../server/utils/clientIp.js';
+import { computeTrialWindow, formatTrialDateBr } from '../utils/trial.js';
 
 const router = Router();
 
@@ -292,6 +293,7 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
       return;
     }
 
+    const trialWindow = computeTrialWindow(nowIso);
     const previewStore: StoreProfile = {
       id: 'pending',
       name: finalName,
@@ -312,7 +314,10 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
       plan: 'starter',
       monthlyFee: 30,
       subscriptionStatus: 'trial',
-      nextDueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+      nextDueDate: trialWindow.trialEndsAt,
+      trialStartedAt: trialWindow.trialStartedAt,
+      trialEndsAt: trialWindow.trialEndsAt,
+      trialStatus: 'em_degustacao',
       isPublished: false,
       enableWhatsApp: true,
       enableEmailProposal: true,
@@ -364,6 +369,9 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
         plan: previewStore.plan,
         monthlyFee: previewStore.monthlyFee,
         subscriptionStatus: previewStore.subscriptionStatus,
+        trialStartedAt: previewStore.trialStartedAt,
+        trialEndsAt: previewStore.trialEndsAt,
+        trialStatus: previewStore.trialStatus,
         isPublished: false
       }
     });
@@ -430,7 +438,8 @@ router.get('/verify-email', verifyEmailIpLimiter, async (req: Request, res: Resp
       const newStoreId = `store-${crypto.randomUUID()}`;
       const accountId = crypto.randomUUID();
       const nowIso = new Date().toISOString();
-      const nextDueDate = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
+      const trialWindow = computeTrialWindow(pending.createdAt || nowIso);
+      const nextDueDate = trialWindow.trialEndsAt;
 
       const newStore: StoreProfile = {
         id: newStoreId,
@@ -453,6 +462,15 @@ router.get('/verify-email', verifyEmailIpLimiter, async (req: Request, res: Resp
         monthlyFee: 30,
         subscriptionStatus: 'trial',
         nextDueDate,
+        trialStartedAt: trialWindow.trialStartedAt,
+        trialEndsAt: trialWindow.trialEndsAt,
+        trialStatus: 'em_degustacao',
+        trialContractEmailSentAt: null,
+        trialContractEmailAttempts: 0,
+        trialContractEmailLastError: null,
+        trialContractEmailLastAttemptAt: null,
+        trialContractEmailNextRetryAt: null,
+        trialContractAcceptedAt: null,
         isPublished: true, // Criada e publicada imediatamente após confirmação do e-mail
         enableWhatsApp: true,
         enableEmailProposal: true,
@@ -471,13 +489,17 @@ router.get('/verify-email', verifyEmailIpLimiter, async (req: Request, res: Resp
               whatsapp, email, telefone, cidade, estado, endereco,
               plano_tier, mensalidade, status_assinatura, vencimento_mensalidade,
               owner_name, owner_email, owner_phone, password_hash,
-              configuracoes, is_published, created_at, updated_at
+              configuracoes, is_published,
+              trial_started_at, trial_ends_at, trial_status, trial_contract_email_sent_at, trial_contract_email_attempts,
+              created_at, updated_at
             ) VALUES (
               $1, $2, $3, $4, $5, $6, $7,
               $8, $9, $10, $11, $12, $13,
               $14, $15, $16, $17,
               $18, $19, $20, $21,
-              $22, $23, $24, $25
+              $22, $23,
+              $24, $25, $26, $27, $28,
+              $29, $30
             )
           `, [
             newStoreId,
@@ -503,6 +525,11 @@ router.get('/verify-email', verifyEmailIpLimiter, async (req: Request, res: Resp
             pending.passwordHash,
             JSON.stringify(newStore),
             true,
+            new Date(trialWindow.trialStartedAt),
+            trialWindow.trialEndsAt,
+            'em_degustacao',
+            null,
+            0,
             nowIso,
             nowIso
           ]);
@@ -582,7 +609,8 @@ router.get('/verify-email', verifyEmailIpLimiter, async (req: Request, res: Resp
             <div class="bg-white rounded-2xl shadow-xl border border-slate-100 max-w-md w-full p-8 text-center">
               <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4 text-2xl font-bold">✓</div>
               <h1 class="text-2xl font-bold text-slate-800 mb-2">E-mail Confirmado!</h1>
-              <p class="text-slate-600 mb-6">A loja <strong>${escapeHtmlSafe(newStore.name)}</strong> foi criada e já está online no endereço <strong>3facil.com/${escapeHtmlSafe(newStore.slug)}</strong>.</p>
+              <p class="text-slate-600 mb-4">A loja <strong>${escapeHtmlSafe(newStore.name)}</strong> foi criada e já está online no endereço <strong>3facil.com/${escapeHtmlSafe(newStore.slug)}</strong>.</p>
+              <p class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl p-3 mb-6">Sua degustação gratuita de 3 meses está ativa até <strong>${escapeHtmlSafe(formatTrialDateBr(newStore.trialEndsAt))}</strong>, sem cartão de crédito e sem cobrança automática.</p>
               <div class="space-y-3">
                 <a href="${escapeHtmlSafe(panelUrl)}" class="inline-block w-full py-3 px-6 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition">Acessar Painel da Loja</a>
                 <a href="${escapeHtmlSafe(storeUrl)}" class="inline-block w-full py-3 px-6 bg-slate-100 hover:bg-slate-200 text-slate-800 font-medium rounded-xl transition">Abrir Vitrine Pública</a>
@@ -737,6 +765,7 @@ router.post('/resend-verification', resendVerificationIpLimiter, async (req: Req
       });
 
       const verificationUrl = `${appUrl}/api/auth/verify-email?token=${rawVerificationToken}`;
+      const trialWindow = computeTrialWindow(pending.createdAt);
       const previewStore: StoreProfile = {
         id: 'pending',
         name: pending.name,
@@ -757,7 +786,10 @@ router.post('/resend-verification', resendVerificationIpLimiter, async (req: Req
         plan: 'starter',
         monthlyFee: 30,
         subscriptionStatus: 'trial',
-        nextDueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+        nextDueDate: trialWindow.trialEndsAt,
+        trialStartedAt: trialWindow.trialStartedAt,
+        trialEndsAt: trialWindow.trialEndsAt,
+        trialStatus: 'em_degustacao',
         isPublished: false,
         enableWhatsApp: true,
         enableEmailProposal: true,

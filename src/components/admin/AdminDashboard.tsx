@@ -50,6 +50,7 @@ import { useStoreContext } from '../../context/StoreContext';
 import { SafeImage } from '../common/SafeImage';
 import { PanelSkeleton, ModalSkeleton } from '../common/SuspenseFallbacks';
 import { formatCurrency, formatNumber, generateProposalWhatsAppLink } from '../../utils/formatters';
+import { formatTrialDateBr } from '../../utils/trial';
 
 import { AdminPanelTab } from '../../utils/urlRouting';
 
@@ -316,6 +317,80 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Aviso de Degustação de 3 Meses (somente para contas com degustação registrada) */}
+      {activeStore.trialStatus === 'em_degustacao' && activeStore.trialEndsAt && (
+        <div
+          role="status"
+          data-testid="trial-active-banner"
+          className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            isDark
+              ? 'bg-emerald-950/35 border-emerald-500/30 text-emerald-100'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-3">
+            <div className={`p-2 rounded-xl shrink-0 ${
+              isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-100 text-emerald-700'
+            }`}>
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xs sm:text-sm font-bold">
+                Você está em degustação gratuita de 3 meses até {formatTrialDateBr(activeStore.trialEndsAt)}
+              </p>
+              <p className={`text-[11px] sm:text-xs ${isDark ? 'text-emerald-200/80' : 'text-emerald-800'}`}>
+                Sem cartão de crédito e sem cobrança automática. Ao término, você receberá o contrato por e-mail para decidir continuar por R$ 30,00/mês, sem comissão.
+              </p>
+            </div>
+          </div>
+          <div className={`shrink-0 px-3 py-1.5 rounded-xl border text-[11px] font-bold ${
+            isDark
+              ? 'bg-slate-900/70 border-emerald-500/30 text-emerald-300'
+              : 'bg-white border-emerald-200 text-emerald-800'
+          }`}>
+            Término: {formatTrialDateBr(activeStore.trialEndsAt)}
+          </div>
+        </div>
+      )}
+
+      {activeStore.trialStatus === 'aguardando_decisao' && (
+        <div
+          role="status"
+          data-testid="trial-ended-banner"
+          className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            isDark
+              ? 'bg-amber-950/35 border-amber-500/30 text-amber-100'
+              : 'bg-amber-50 border-amber-200 text-amber-950'
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-3">
+            <div className={`p-2 rounded-xl shrink-0 ${
+              isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-100 text-amber-700'
+            }`}>
+              <Clock className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-xs sm:text-sm font-bold">
+                Sua degustação gratuita de 3 meses terminou{activeStore.trialEndsAt ? ` em ${formatTrialDateBr(activeStore.trialEndsAt)}` : ''}
+              </p>
+              <p className={`text-[11px] sm:text-xs ${isDark ? 'text-amber-200/80' : 'text-amber-900'}`}>
+                Nenhuma cobrança automática foi feita. Para continuar por R$ 30,00/mês sem comissão, confirme pelo contrato enviado ao seu e-mail ou fale com site3facil@gmail.com.
+              </p>
+            </div>
+          </div>
+          <a
+            href="mailto:site3facil@gmail.com?subject=Continuar%20plano%203facil.com%20(R%24%2030%2Fm%C3%AAs)"
+            className={`shrink-0 px-3.5 py-2 rounded-xl border text-xs font-bold transition ${
+              isDark
+                ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-500/40 text-amber-200'
+                : 'bg-white hover:bg-amber-100 border-amber-300 text-amber-900'
+            }`}
+          >
+            Falar sobre o contrato
+          </a>
+        </div>
+      )}
 
       {/* Confirmação Visível Pós-Publicação / Edição de Anúncio */}
       {lastSavedItemNotice && (

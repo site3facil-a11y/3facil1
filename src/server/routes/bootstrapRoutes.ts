@@ -5,6 +5,7 @@ import { authenticateToken } from '../../middlewares/auth.js';
 import { DEFAULT_PLATFORM_SETTINGS } from '../../data/demoStores.js';
 import { StoreProfile, StoreItem, ProposalLead } from '../../types/store.js';
 import { normalizeStoreType, normalizeStateUF } from '../validation/schemas.js';
+import { normalizeYmdDate } from '../../utils/trial.js';
 
 const router = Router();
 
@@ -109,6 +110,15 @@ router.get('/bootstrap', authenticateToken, async (req: Request, res: Response) 
             ownerEmail: r.owner_email || r.email || '',
             ownerPhone: r.owner_phone,
             isPublished: r.is_published !== false,
+            trialStartedAt: safeIsoDate(r.trial_started_at) || config.trialStartedAt || null,
+            trialEndsAt: normalizeYmdDate(r.trial_ends_at) || normalizeYmdDate(config.trialEndsAt) || null,
+            trialStatus: r.trial_status ?? config.trialStatus ?? null,
+            trialContractEmailSentAt: safeIsoDate(r.trial_contract_email_sent_at) || config.trialContractEmailSentAt || null,
+            trialContractEmailAttempts: r.trial_contract_email_attempts ?? config.trialContractEmailAttempts ?? 0,
+            trialContractEmailLastError: r.trial_contract_email_last_error ?? config.trialContractEmailLastError ?? null,
+            trialContractEmailLastAttemptAt: safeIsoDate(r.trial_contract_email_last_attempt_at) || config.trialContractEmailLastAttemptAt || null,
+            trialContractEmailNextRetryAt: safeIsoDate(r.trial_contract_email_next_retry_at) || config.trialContractEmailNextRetryAt || null,
+            trialContractAcceptedAt: safeIsoDate(r.trial_contract_accepted_at) || config.trialContractAcceptedAt || null,
             createdAt: safeIsoDate(r.created_at, new Date().toISOString())!
           } as StoreProfile;
         });

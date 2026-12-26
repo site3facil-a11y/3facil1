@@ -25,6 +25,7 @@ import {
 import { useStoreContext } from '../../context/StoreContext';
 import { StoreType } from '../../types/store';
 import { TechStackAndGovernance } from './TechStackAndGovernance';
+import { BrandLogo } from '../common/BrandLogo';
 
 interface LandingPageViewProps {
   onOpenRegister: () => void;
@@ -142,9 +143,11 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       <section className="relative pt-6 sm:pt-12 text-center max-w-4xl mx-auto px-4">
         
         {/* Badge Flutuante */}
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border bg-gradient-to-r from-blue-500/10 via-purple-500/10 to-emerald-500/10 border-blue-500/20 text-blue-400 text-xs font-semibold mb-6 shadow-sm">
-          <Sparkles className="h-3.5 w-3.5 text-blue-400" />
-          <span>Plataforma SaaS Multi-Lojas • Mensalidade de R$ 30,00</span>
+        <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border bg-gradient-to-r from-emerald-500/10 via-blue-500/10 to-purple-500/10 border-emerald-500/30 text-xs font-semibold mb-6 shadow-sm ${
+          isDark ? 'text-emerald-400' : 'text-emerald-700'
+        }`}>
+          <Sparkles className="h-3.5 w-3.5" />
+          <span>Degustação de 3 meses grátis • Sem cartão de crédito</span>
         </div>
 
         {/* Título Principal */}
@@ -153,11 +156,54 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </h1>
 
         {/* Subtítulo */}
-        <p className={`text-sm sm:text-lg max-w-2xl mx-auto mb-8 sm:mb-10 leading-relaxed ${
+        <p className={`text-sm sm:text-lg max-w-2xl mx-auto mb-6 sm:mb-8 leading-relaxed ${
           isDark ? 'text-slate-300' : 'text-slate-600'
         }`}>
           Crie catálogos modernos e especializados para <strong>Veículos</strong>, <strong>Imóveis</strong>, <strong>Produtos</strong> e <strong>Serviços</strong>. Receba pedidos e propostas estruturadas direto no WhatsApp e no seu E-mail.
         </p>
+
+        {/* Destaque da Degustação de 3 Meses */}
+        <div className={`max-w-2xl mx-auto mb-8 sm:mb-10 p-4 sm:p-5 rounded-3xl border text-left flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm ${
+          isDark
+            ? 'bg-gradient-to-r from-emerald-950/50 via-slate-900 to-blue-950/40 border-emerald-500/30'
+            : 'bg-gradient-to-r from-emerald-50 via-white to-blue-50 border-emerald-200'
+        }`}>
+          <div className="flex items-center gap-3.5">
+            <div className={`p-2 rounded-2xl border shrink-0 ${
+              isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-emerald-100 shadow-sm'
+            }`}>
+              <BrandLogo className="h-10 w-10" alt="3facil.com" />
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`text-sm sm:text-base font-extrabold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                  3 meses grátis para testar
+                </span>
+                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${
+                  isDark
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                    : 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                }`}>
+                  Sem cartão de crédito
+                </span>
+              </div>
+              <p className={`text-xs sm:text-sm mt-1 leading-snug ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                Após a degustação, você decide se quer continuar por <strong>R$ 30,00/mês</strong> — sem comissão e sem cobrança automática.
+              </p>
+            </div>
+          </div>
+
+          <div className={`shrink-0 text-left sm:text-right border-t sm:border-t-0 pt-2 sm:pt-0 w-full sm:w-auto ${
+            isDark ? 'border-slate-800' : 'border-emerald-200/70'
+          }`}>
+            <span className={`text-xs font-extrabold tracking-tight block ${isDark ? 'text-blue-400' : 'text-blue-700'}`}>
+              3facil.com
+            </span>
+            <span className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              Sua vitrine online
+            </span>
+          </div>
+        </div>
 
         {/* Botões de Ação Principal (Cadastro & Login) */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4 max-w-md mx-auto">
@@ -165,7 +211,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             onClick={onOpenRegister}
             className="w-full sm:w-auto py-3.5 px-8 rounded-2xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-sm sm:text-base font-bold shadow-xl shadow-blue-600/30 transition flex items-center justify-center space-x-2.5"
           >
-            <span>Cadastrar Minha Loja</span>
+            <span>Testar 3 Meses Grátis</span>
             <ArrowRight className="h-4 w-4" />
           </button>
 
@@ -185,15 +231,15 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         <div className="mt-8 flex flex-wrap items-center justify-center gap-6 text-xs text-slate-400">
           <div className="flex items-center gap-1.5">
             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-            <span>Sem taxas sobre suas vendas</span>
+            <span>3 meses grátis sem cartão</span>
           </div>
           <div className="flex items-center gap-1.5">
             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-            <span>Plano único de R$ 30,00/mês</span>
+            <span>Sem comissão sobre suas vendas</span>
           </div>
           <div className="flex items-center gap-1.5">
             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-            <span>Link na Bio pronto para Instagram</span>
+            <span>Depois R$ 30,00/mês sem cobrança automática</span>
           </div>
         </div>
       </section>
@@ -474,13 +520,15 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             : 'bg-gradient-to-b from-blue-50 to-white border-blue-200 shadow-xl'
         }`}>
           
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-600/10 text-blue-500 border border-blue-500/20 text-xs font-bold mb-4">
-            <DollarSign className="h-3.5 w-3.5" />
-            <span>Preço Justo e Sem Surpresas</span>
+          <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-600/10 border border-emerald-500/25 text-xs font-bold mb-4 ${
+            isDark ? 'text-emerald-400' : 'text-emerald-700'
+          }`}>
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>3 Meses Grátis Para Testar • Sem Cartão de Crédito</span>
           </div>
 
           <h2 className="text-2xl sm:text-4xl font-extrabold mb-2">
-            Plano Completo Por Apenas
+            Depois da Degustação, Apenas
           </h2>
 
           <div className="flex items-baseline justify-center gap-1 my-4">
@@ -490,7 +538,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
           </div>
 
           <p className={`text-xs sm:text-sm max-w-lg mx-auto mb-8 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-            Tudo o que você precisa para digitalizar o estoque da sua empresa, receber propostas e fechar vendas no WhatsApp.
+            Comece com 3 meses grátis em <strong>3facil.com</strong>, sem cartão de crédito e sem cobrança automática. Ao final, você recebe o contrato para decidir continuar por R$ 30,00/mês, sem comissão sobre suas vendas.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left max-w-md mx-auto mb-8 text-xs">
