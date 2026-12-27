@@ -45,6 +45,7 @@ import {
   normalizeImageUrl,
   getDefaultImageForItem
 } from '../../utils/formatters';
+import { getStoreBrandTheme, getBrandButtonStyle } from '../../utils/brandTheme';
 
 interface EmailProposalModalProps {
   item: StoreItem | null;
@@ -61,6 +62,8 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
 }) => {
   const { submitProposal, submitServiceAppointment, theme } = useStoreContext();
   const isDark = theme === 'dark';
+  const brandTheme = getStoreBrandTheme(store);
+  const brandButtonStyle = getBrandButtonStyle(brandTheme);
 
   const [step, setStep] = useState<'form' | 'success'>('form');
   const [createdProposal, setCreatedProposal] = useState<ProposalLead | null>(null);
@@ -1128,12 +1131,16 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className={`w-full flex items-center justify-center space-x-2 py-3.5 px-4 rounded-2xl text-white font-bold text-xs sm:text-sm shadow-md transition active:scale-[0.99] disabled:opacity-60 ${
-                    isProduct
-                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 shadow-emerald-600/20'
+                  data-testid="proposal-submit-button"
+                  style={brandButtonStyle}
+                  className={`w-full flex items-center justify-center space-x-2 py-3.5 px-4 rounded-2xl font-bold text-xs sm:text-sm shadow-md transition active:scale-[0.99] disabled:opacity-60 ${
+                    brandButtonStyle
+                      ? 'border hover:opacity-90'
+                      : isProduct
+                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-600/20'
                       : isService
-                      ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 shadow-purple-600/20'
-                      : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 shadow-blue-600/20'
+                      ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-purple-600/20'
+                      : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-blue-600/20'
                   }`}
                 >
                   {isProduct ? (

@@ -214,7 +214,7 @@ export const storeRepository = {
           descricao = COALESCE($4, descricao),
           slogan = COALESCE($5, slogan),
           theme_color = COALESCE($6, theme_color),
-          logo_url = COALESCE($7, logo_url),
+          logo_url = CASE WHEN $37::boolean THEN $7 ELSE logo_url END,
           banner_url = COALESCE($8, banner_url),
           whatsapp = COALESCE($9, whatsapp),
           email = COALESCE($10, email),
@@ -251,7 +251,7 @@ export const storeRepository = {
         updates.description ?? null,
         updates.slogan ?? null,
         safeThemeColor,
-        updates.logoUrl ?? null,
+        updates.logoUrl !== undefined ? (updates.logoUrl || null) : null,
         updates.bannerUrl ?? null,
         safeWhatsapp,
         updates.email || null,
@@ -284,7 +284,8 @@ export const storeRepository = {
         Object.prototype.hasOwnProperty.call(updates, 'billingHistory'),
         JSON.stringify(normalizeBillingHistory(updates.billingHistory)),
         Object.prototype.hasOwnProperty.call(updates, 'trialStatus'),
-        updates.trialStatus ?? null
+        updates.trialStatus ?? null,
+        Object.prototype.hasOwnProperty.call(updates, 'logoUrl')
       ]);
 
       if (res.rows.length === 0) return null;

@@ -61,7 +61,7 @@ interface StoreContextType {
     emailResult?: { success: boolean; message: string; simulated?: boolean };
   }>;
   upsertStoreInState: (store: StoreProfile) => void;
-  updateStore: (store: StoreProfile) => void;
+  updateStore: (store: StoreProfile) => Promise<boolean>;
   updateStoreBranding: (
     storeId: string,
     branding: { bannerUrl?: string; logoUrl?: string }
@@ -441,9 +441,21 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     });
   };
 
-  const updateStore = (store: StoreProfile) => {
-    setStores((prev) => prev.map((s) => (s.id === store.id ? store : s)));
-    apiService.updateStore(store);
+  const updateStore = async (store: StoreProfile): Promise<boolean> => {
+    const ok = await apiService.updateStore(store);
+    if (!ok) {
+      return false;
+    }
+    setStores((prev) => {
+      const next = prev.map((s) => (s.id === store.id ? store : s));
+      try {
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(LOCAL_STORAGE_STORES, JSON.stringify(next));
+        }
+      } catch {}
+      return next;
+    });
+    return true;
   };
 
   const updateStoreBranding: StoreContextType['updateStoreBranding'] = async (storeId, branding) => {

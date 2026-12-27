@@ -6,6 +6,10 @@ import {
   getMetroNeighborhoodPlaceholder,
   getNeighborhoodSuggestions,
 } from '../../data/belemAddresses';
+import { apiService } from '../../services/apiService';
+import { normalizeHexColor } from '../../utils/brandTheme';
+import { BrandLivePreview } from './BrandLivePreview';
+import { StoreLogoUploadField } from './StoreLogoUploadField';
 
 interface StoreSettingsModalProps {
   isOpen: boolean;
@@ -34,8 +38,15 @@ export const StoreSettingsModal: React.FC<StoreSettingsModalProps> = ({
   const [logoUrl, setLogoUrl] = useState(store?.logoUrl || '');
   const [bannerUrl, setBannerUrl] = useState(store?.bannerUrl || '');
   const [themeColor, setThemeColor] = useState(store?.themeColor || '#2563eb');
+  const [themeColorDirty, setThemeColorDirty] = useState(false);
   const [ownerName, setOwnerName] = useState(store?.ownerName || '');
   const [ownerDocument, setOwnerDocument] = useState(store?.ownerDocument || '');
+  const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
+  const [pendingLogoPreviewUrl, setPendingLogoPreviewUrl] = useState<string | null>(null);
+  const [logoMarkedForRemoval, setLogoMarkedForRemoval] = useState(false);
+  const [logoUploadError, setLogoUploadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (store) {
@@ -53,8 +64,14 @@ export const StoreSettingsModal: React.FC<StoreSettingsModalProps> = ({
       setLogoUrl(store.logoUrl || '');
       setBannerUrl(store.bannerUrl || '');
       setThemeColor(store.themeColor || '#2563eb');
+      setThemeColorDirty(false);
       setOwnerName(store.ownerName || '');
       setOwnerDocument(store.ownerDocument || '');
+      setPendingLogoFile(null);
+      setPendingLogoPreviewUrl(null);
+      setLogoMarkedForRemoval(false);
+      setLogoUploadError(null);
+      setSaveError(null);
     }
   }, [store, isOpen]);
 
@@ -62,28 +79,91 @@ export const StoreSettingsModal: React.FC<StoreSettingsModalProps> = ({
 
   const isImovel = store.type === 'imovel';
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSelectLogoFile = (file: File) => {
+    setLogoUploadError(null);
+    setLogoMarkedForRemoval(false);
+    setPendingLogoFile(file);
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      if (typeof ev.target?.result === 'string') {
+        setPendingLogoPreviewUrl(ev.target.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveLogo = () => {
+    setLogoUploadError(null);
+    if (pendingLogoFile) {
+      setPendingLogoFile(null);
+      setPendingLogoPreviewUrl(null);
+      return;
+    }
+    setLogoMarkedForRemoval(true);
+  };
+
+  const handleCancelPendingLogo = () => {
+    setPendingLogoFile(null);
+    setPendingLogoPreviewUrl(null);
+    setLogoUploadError(null);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    updateStore({
-      ...store,
-      name: name.trim(),
-      slogan: slogan.trim(),
-      description: description.trim(),
-      phone: phone.trim(),
-      whatsapp: whatsapp.replace(/\D/g, ''),
-      email: email.trim(),
-      address: address.trim(),
-      neighborhood: neighborhood.trim(),
-      city: city.trim(),
-      state: state.trim(),
-      instagram: instagram.trim(),
-      logoUrl: logoUrl.trim(),
-      bannerUrl: bannerUrl.trim(),
-      themeColor: themeColor,
-      ownerName: ownerName.trim(),
-      ownerDocument: ownerDocument.trim(),
-    });
-    onClose();
+    if (isSaving) return;
+    setIsSaving(true);
+    setSaveError(null);
+    setLogoUploadError(null);
+
+    try {
+      let nextLogoUrl = logoMarkedForRemoval ? '' : logoUrl.trim();
+      if (pendingLogoFile) {
+        const uploadRes = await apiService.uploadStoreImage(pendingLogoFile, store.id);
+        if (!uploadRes.success || !uploadRes.url) {
+          const errMsg = uploadRes.error || 'Não foi possível enviar o logotipo. O logotipo atual foi mantido.';
+          setLogoUploadError(errMsg);
+          setSaveError(errMsg);
+          return;
+        }
+        nextLogoUrl = uploadRes.url;
+      }
+
+      const normalizedNext = normalizeHexColor(themeColor);
+      const normalizedPrev = normalizeHexColor(store.themeColor);
+      const colorChanged = Boolean(normalizedNext && normalizedNext !== normalizedPrev);
+      const nextThemeColorCustomized =
+        Boolean(store.themeColorCustomized) || themeColorDirty || colorChanged;
+
+      const saved = await updateStore({
+        ...store,
+        name: name.trim(),
+        slogan: slogan.trim(),
+        description: description.trim(),
+        phone: phone.trim(),
+        whatsapp: whatsapp.replace(/\D/g, ''),
+        email: email.trim(),
+        address: address.trim(),
+        neighborhood: neighborhood.trim(),
+        city: city.trim(),
+        state: state.trim(),
+        instagram: instagram.trim(),
+        logoUrl: nextLogoUrl,
+        bannerUrl: bannerUrl.trim(),
+        themeColor: normalizedNext || themeColor,
+        themeColorCustomized: nextThemeColorCustomized,
+        ownerName: ownerName.trim(),
+        ownerDocument: ownerDocument.trim(),
+      });
+
+      if (!saved) {
+        setSaveError('Não foi possível salvar as alterações da loja no servidor.');
+        return;
+      }
+
+      onClose();
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleDelete = () => {
@@ -124,6 +204,14 @@ export const StoreSettingsModal: React.FC<StoreSettingsModalProps> = ({
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+          {saveError && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-medium"
+            >
+              {saveError}
+            </div>
+          )}
           
           {/* Senha e Acesso */}
           <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
@@ -299,14 +387,22 @@ export const StoreSettingsModal: React.FC<StoreSettingsModalProps> = ({
               <div className="flex items-center space-x-2">
                 <input
                   type="color"
-                  value={themeColor}
-                  onChange={(e) => setThemeColor(e.target.value)}
+                  aria-label="Cor Primária"
+                  value={normalizeHexColor(themeColor) || '#2563eb'}
+                  onChange={(e) => {
+                    setThemeColor(e.target.value);
+                    setThemeColorDirty(true);
+                  }}
                   className="w-9 h-9 rounded-xl cursor-pointer border-0 bg-transparent p-0"
                 />
                 <input
                   type="text"
+                  aria-label="Código hexadecimal da cor primária"
                   value={themeColor}
-                  onChange={(e) => setThemeColor(e.target.value)}
+                  onChange={(e) => {
+                    setThemeColor(e.target.value);
+                    setThemeColorDirty(true);
+                  }}
                   className="flex-1 bg-slate-950 text-slate-200 text-xs font-mono px-3.5 py-2.5 rounded-xl border border-slate-800 focus:outline-none focus:border-blue-500"
                 />
               </div>
@@ -320,52 +416,31 @@ export const StoreSettingsModal: React.FC<StoreSettingsModalProps> = ({
               <span>Identidade Visual: Banner e Logomarca</span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               {/* Logo */}
-              <div className="space-y-2">
-                <label className="block text-xs text-slate-300 font-medium">Logotipo da Loja / Avatar</label>
-                <div className="flex items-center space-x-3">
-                  <div className="w-14 h-14 rounded-xl border border-slate-700 bg-slate-900 overflow-hidden flex items-center justify-center shrink-0">
-                    {logoUrl ? (
-                      <img src={logoUrl} alt="Logo" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                    ) : (
-                      <span className="text-xs text-slate-500 font-bold">Sem Logo</span>
-                    )}
-                  </div>
-                  <div className="flex-1 space-y-1.5">
-                    <input
-                      type="text"
-                      placeholder="URL da imagem (https://...)"
-                      value={logoUrl}
-                      onChange={(e) => setLogoUrl(e.target.value)}
-                      className="w-full bg-slate-900 text-slate-200 text-xs px-3 py-1.5 rounded-lg border border-slate-800 focus:outline-none focus:border-blue-500"
-                    />
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="inline-block cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-medium px-2.5 py-1 rounded-md transition">
-                        <span>📁 Subir Arquivo</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) {
-                              const reader = new FileReader();
-                              reader.onload = (ev) => {
-                                if (typeof ev.target?.result === 'string') {
-                                  setLogoUrl(ev.target.result);
-                                }
-                              };
-                              reader.readAsDataURL(file);
-                            }
-                          }}
-                        />
-                      </label>
-                      <span className="text-[10px] text-slate-500">400x400px, quadrado</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <StoreLogoUploadField
+                currentLogoUrl={logoUrl}
+                pendingPreviewUrl={pendingLogoPreviewUrl}
+                isMarkedForRemoval={logoMarkedForRemoval}
+                storeName={name}
+                isDark={true}
+                disabled={isSaving}
+                onSelectFile={handleSelectLogoFile}
+                onRemoveLogo={handleRemoveLogo}
+                onCancelNewFile={handleCancelPendingLogo}
+                errorMessage={logoUploadError}
+                onValidationError={setLogoUploadError}
+              />
+
+              {/* Prévia ao vivo */}
+              <BrandLivePreview
+                storeName={name}
+                themeColor={themeColor}
+                logoPreviewUrl={
+                  pendingLogoPreviewUrl || (logoMarkedForRemoval ? null : logoUrl || null)
+                }
+                isDark={true}
+              />
 
               {/* Banner */}
               <div className="space-y-2">
@@ -447,10 +522,11 @@ export const StoreSettingsModal: React.FC<StoreSettingsModalProps> = ({
               </button>
               <button
                 type="submit"
-                className="flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md transition"
+                disabled={isSaving}
+                className="flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white text-xs font-semibold shadow-md transition"
               >
                 <Save className="h-4 w-4" />
-                <span>Salvar Alterações</span>
+                <span>{isSaving ? 'Salvando...' : 'Salvar Alterações'}</span>
               </button>
             </div>
           </div>

@@ -430,9 +430,47 @@ export const apiService = {
   // Atualizar Loja
   async updateStore(store: StoreProfile): Promise<boolean> {
     try {
-      const res = await apiFetch(`/api/stores/${store.id}`, {
+      const payload: Record<string, any> = {
+        name: store.name,
+        slug: store.slug,
+        type: store.type,
+        description: store.description ?? '',
+        slogan: store.slogan ?? '',
+        themeColor: store.themeColor,
+        ...(store.themeColorCustomized !== undefined
+          ? { themeColorCustomized: Boolean(store.themeColorCustomized) }
+          : {}),
+        logoUrl: store.logoUrl !== undefined ? (store.logoUrl || '') : undefined,
+        bannerUrl: store.bannerUrl !== undefined ? (store.bannerUrl || '') : undefined,
+        whatsapp: store.whatsapp ?? '',
+        phone: store.phone ?? '',
+        instagram: store.instagram ?? '',
+        address: store.address ?? '',
+        neighborhood: store.neighborhood ?? '',
+        city: store.city ?? '',
+        state: store.state ?? '',
+        ownerName: store.ownerName ?? '',
+        ownerDocument: store.ownerDocument ?? '',
+        ownerPhone: store.ownerPhone ?? '',
+      };
+
+      if (store.email && store.email.includes('@')) {
+        payload.email = store.email;
+      }
+      if (store.ownerEmail && store.ownerEmail.includes('@')) {
+        payload.ownerEmail = store.ownerEmail;
+      }
+
+      if (store.plan) payload.plan = store.plan;
+      if (store.subscriptionStatus) payload.subscriptionStatus = store.subscriptionStatus;
+      if (typeof store.monthlyFee === 'number') payload.monthlyFee = store.monthlyFee;
+      if (store.nextDueDate) payload.nextDueDate = store.nextDueDate;
+      if (store.lastPaymentDate) payload.lastPaymentDate = store.lastPaymentDate;
+      if (typeof store.isPublished === 'boolean') payload.isPublished = store.isPublished;
+
+      const res = await apiFetch(`/api/stores/${encodeURIComponent(store.id)}`, {
         method: 'PUT',
-        body: JSON.stringify(store)
+        body: JSON.stringify(payload)
       });
       return res.ok;
     } catch (err) {
@@ -474,7 +512,12 @@ export const apiService = {
 
   async updateStorePartial(
     storeId: string,
-    updates: Partial<Pick<StoreProfile, 'bannerUrl' | 'logoUrl' | 'name' | 'slogan' | 'description' | 'themeColor'>>
+    updates: Partial<
+      Pick<
+        StoreProfile,
+        'bannerUrl' | 'logoUrl' | 'name' | 'slogan' | 'description' | 'themeColor' | 'themeColorCustomized'
+      >
+    >
   ): Promise<{ success: boolean; store?: StoreProfile; error?: string }> {
     try {
       const res = await apiFetch(`/api/stores/${encodeURIComponent(storeId)}`, {

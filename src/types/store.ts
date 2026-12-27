@@ -44,6 +44,7 @@ export interface StoreProfile {
   logoUrl?: string;
   bannerUrl?: string;
   themeColor: string; // Hex color code e.g. '#2563eb'
+  themeColorCustomized?: boolean; // True somente após o lojista alterar a cor da marca
   phone: string;
   whatsapp: string; // Apenas números com DDD, ex: 11999998888
   email: string;

@@ -29,6 +29,7 @@ import { StoreItem, StoreProfile } from '../../types/store';
 import { formatCurrency, formatNumber, generateWhatsAppLink, normalizeImageUrl } from '../../utils/formatters';
 import { useStoreContext } from '../../context/StoreContext';
 import { SafeImage } from '../common/SafeImage';
+import { getStoreBrandTheme, getBrandBadgeStyle, getBrandButtonStyle } from '../../utils/brandTheme';
 
 interface ItemCardProps {
   item: StoreItem;
@@ -56,6 +57,10 @@ export const ItemCard: React.FC<ItemCardProps> = ({
   const { theme } = useStoreContext();
   const isDark = theme === 'dark';
   const [imgError, setImgError] = useState(false);
+
+  const brandTheme = getStoreBrandTheme(store);
+  const brandBadgeStyle = getBrandBadgeStyle(brandTheme);
+  const brandButtonStyle = getBrandButtonStyle(brandTheme);
 
   const isCartProduct =
     store.type === 'produto' &&
@@ -142,20 +147,40 @@ export const ItemCard: React.FC<ItemCardProps> = ({
         <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1">
           <div className="flex flex-wrap gap-1.5">
             {item.featured && (
-              <span className="bg-amber-500 text-slate-950 text-[10px] font-bold px-2 py-0.5 rounded-md shadow-md flex items-center gap-1">
+              <span
+                data-testid="item-featured-badge"
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-md shadow-md flex items-center gap-1 ${
+                  brandBadgeStyle ? 'border' : 'bg-amber-500 text-slate-950'
+                }`}
+                style={brandBadgeStyle}
+              >
                 <Sparkles className="h-3 w-3" />
                 Destaque
               </span>
             )}
             {item.itemType === 'imovel' && (
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md shadow-md uppercase tracking-wider ${
-                item.transactionType === 'venda' ? 'bg-emerald-600 text-white' : 'bg-blue-600 text-white'
-              }`}>
+              <span
+                data-testid="item-transaction-badge"
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-md shadow-md uppercase tracking-wider ${
+                  brandBadgeStyle
+                    ? 'border'
+                    : item.transactionType === 'venda'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-blue-600 text-white'
+                }`}
+                style={brandBadgeStyle}
+              >
                 {item.transactionType === 'venda' ? 'Venda' : 'Aluguel'}
               </span>
             )}
             {item.itemType === 'produto' && item.promotionalPrice && (
-              <span className="bg-rose-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md shadow-md">
+              <span
+                data-testid="item-offer-badge"
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-md shadow-md ${
+                  brandBadgeStyle ? 'border' : 'bg-rose-600 text-white'
+                }`}
+                style={brandBadgeStyle}
+              >
                 Oferta
               </span>
             )}
@@ -414,9 +439,12 @@ export const ItemCard: React.FC<ItemCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onAddToCart && onAddToCart(item)}
+                  style={!isRecentlyAdded ? brandButtonStyle : undefined}
                   className={`py-2 px-2.5 rounded-xl text-xs font-semibold transition text-center border flex items-center justify-center gap-1.5 whitespace-nowrap ${
                     isRecentlyAdded
                       ? 'bg-emerald-600 text-white border-emerald-600'
+                      : brandButtonStyle
+                      ? 'hover:opacity-90'
                       : isDark
                       ? 'bg-slate-800 hover:bg-emerald-600 text-slate-100 hover:text-white border-slate-700 hover:border-emerald-500'
                       : 'bg-slate-900 hover:bg-emerald-600 text-white border-slate-900 hover:border-emerald-600'
@@ -438,30 +466,34 @@ export const ItemCard: React.FC<ItemCardProps> = ({
             ) : (
               <button
                 onClick={() => onClickDetails(item)}
+                data-testid="item-primary-button"
+                style={brandButtonStyle}
                 className={`py-2 px-2.5 rounded-xl text-xs font-semibold transition text-center border flex items-center justify-center gap-1.5 ${
-                  isDark 
+                  brandButtonStyle
+                    ? 'hover:opacity-90 shadow-sm'
+                    : isDark 
                     ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border-slate-700' 
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200'
                 }`}
               >
                 {item.itemType === 'imovel' ? (
                   <>
-                    <Eye className="h-3.5 w-3.5 text-blue-500" />
+                    <Eye className={`h-3.5 w-3.5 ${brandButtonStyle ? '' : 'text-blue-500'}`} />
                     <span>Ver Imóvel</span>
                   </>
                 ) : item.itemType === 'veiculo' ? (
                   <>
-                    <Eye className="h-3.5 w-3.5 text-blue-500" />
+                    <Eye className={`h-3.5 w-3.5 ${brandButtonStyle ? '' : 'text-blue-500'}`} />
                     <span>Ver Veículo</span>
                   </>
                 ) : item.itemType === 'servico' ? (
                   <>
-                    <Eye className="h-3.5 w-3.5 text-purple-500" />
+                    <Eye className={`h-3.5 w-3.5 ${brandButtonStyle ? '' : 'text-purple-500'}`} />
                     <span>Ver Serviço</span>
                   </>
                 ) : (
                   <>
-                    <ShoppingBag className="h-3.5 w-3.5 text-emerald-500" />
+                    <ShoppingBag className={`h-3.5 w-3.5 ${brandButtonStyle ? '' : 'text-emerald-500'}`} />
                     <span>Comprar</span>
                   </>
                 )}
@@ -485,7 +517,10 @@ export const ItemCard: React.FC<ItemCardProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenProposal(item)}
-                className="flex items-center justify-center space-x-1.5 py-2 px-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-sm transition active:scale-95 text-center"
+                style={brandButtonStyle}
+                className={`flex items-center justify-center space-x-1.5 py-2 px-2.5 rounded-xl text-xs font-semibold shadow-sm transition active:scale-95 text-center ${
+                  brandButtonStyle ? 'border hover:opacity-90' : 'bg-purple-600 hover:bg-purple-500 text-white'
+                }`}
               >
                 <Calendar className="h-3.5 w-3.5" />
                 <span>Agendar</span>
@@ -514,7 +549,11 @@ export const ItemCard: React.FC<ItemCardProps> = ({
             ) : (
               <button
                 onClick={() => onOpenProposal(item)}
-                className="flex items-center justify-center space-x-1 py-2 px-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm transition active:scale-95"
+                data-testid="item-proposal-button"
+                style={brandButtonStyle}
+                className={`flex items-center justify-center space-x-1 py-2 px-2.5 rounded-xl text-xs font-semibold shadow-sm transition active:scale-95 ${
+                  brandButtonStyle ? 'border hover:opacity-90' : 'bg-blue-600 hover:bg-blue-500 text-white'
+                }`}
               >
                 {(item.itemType === 'produto' || item.itemType === 'servico') ? (
                   <>

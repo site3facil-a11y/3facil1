@@ -36,6 +36,7 @@ import { formatCurrency, formatNumber, generateWhatsAppLink, normalizeImageUrl }
 import { useStoreContext } from '../../context/StoreContext';
 import { SafeImage } from '../common/SafeImage';
 import { ModalSkeleton } from '../common/SuspenseFallbacks';
+import { getStoreBrandTheme, getBrandBadgeStyle, getBrandButtonStyle } from '../../utils/brandTheme';
 
 const StoryCardGeneratorModal = lazy(() =>
   import('../modals/StoryCardGeneratorModal').then((m) => ({ default: m.StoryCardGeneratorModal }))
@@ -66,6 +67,9 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
 }) => {
   const { theme } = useStoreContext();
   const isDark = theme === 'dark';
+  const brandTheme = getStoreBrandTheme(store);
+  const brandBadgeStyle = getBrandBadgeStyle(brandTheme);
+  const brandButtonStyle = getBrandButtonStyle(brandTheme);
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [copiedLink, setCopiedLink] = useState(false);
@@ -179,6 +183,9 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
       <div className={`border rounded-3xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden my-auto transition-colors ${
         isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
       }`}>
+        {brandTheme && (
+          <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: brandTheme.color }} />
+        )}
         
         {/* Header do Modal */}
         <div className={`px-6 py-4 border-b flex items-center justify-between ${
@@ -193,7 +200,12 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               {(item.itemType === 'produto' || item.itemType === 'servico') && 'Detalhes do Produto'}
             </span>
             {item.featured && (
-              <span className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+              <span
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 border ${
+                  brandBadgeStyle ? '' : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
+                }`}
+                style={brandBadgeStyle}
+              >
                 <Sparkles className="h-3 w-3" />
                 Destaque
               </span>
@@ -598,7 +610,12 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                     setAddedFeedback(true);
                     setTimeout(() => setAddedFeedback(false), 1800);
                   }}
-                  className="flex-1 sm:flex-none flex items-center justify-center space-x-2 py-3 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold shadow-md transition active:scale-95 whitespace-nowrap"
+                  style={brandButtonStyle}
+                  className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 py-3 px-5 rounded-xl disabled:opacity-50 text-xs font-bold shadow-md transition active:scale-95 whitespace-nowrap ${
+                    brandButtonStyle
+                      ? 'border hover:opacity-90'
+                      : 'bg-emerald-600 hover:bg-emerald-500 text-white'
+                  }`}
                 >
                   {addedFeedback ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
                   <span>
@@ -634,8 +651,12 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                     onClose();
                     onOpenProposal(item);
                   }}
+                  data-testid="detail-proposal-button"
+                  style={brandButtonStyle}
                   className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 py-3 px-5 rounded-xl text-xs font-semibold border transition ${
-                    item.itemType === 'servico'
+                    brandButtonStyle
+                      ? 'hover:opacity-90 shadow-md'
+                      : item.itemType === 'servico'
                       ? 'bg-purple-600 hover:bg-purple-500 text-white border-purple-500 shadow-md'
                       : isDark 
                       ? 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700' 
@@ -649,12 +670,12 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                     </>
                   ) : item.itemType === 'produto' ? (
                     <>
-                      <ShoppingBag className="h-4 w-4 text-emerald-500" />
+                      <ShoppingBag className={`h-4 w-4 ${brandButtonStyle ? '' : 'text-emerald-500'}`} />
                       <span>Comprar</span>
                     </>
                   ) : (
                     <>
-                      <Mail className="h-4 w-4 text-blue-500" />
+                      <Mail className={`h-4 w-4 ${brandButtonStyle ? '' : 'text-blue-500'}`} />
                       <span>Enviar Proposta Formal</span>
                     </>
                   )}

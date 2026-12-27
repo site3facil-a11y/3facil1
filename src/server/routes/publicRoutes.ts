@@ -41,6 +41,7 @@ const formatPublicStore = (s: any) => ({
   description: s.description || '',
   slogan: s.slogan || '',
   themeColor: s.themeColor || '#2563eb',
+  themeColorCustomized: Boolean(s.themeColorCustomized),
   logoUrl: s.logoUrl || null,
   bannerUrl: s.bannerUrl || null,
   whatsapp: s.whatsapp || '',

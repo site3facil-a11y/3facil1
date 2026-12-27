@@ -17,6 +17,7 @@ import {
   PackageCheck
 } from 'lucide-react';
 import { useStoreContext } from '../../context/StoreContext';
+import { getStoreBrandTheme } from '../../utils/brandTheme';
 import { sanitizeImageUrl, formatPhoneBR } from '../../utils/formatters';
 import type { BrandingEditTarget } from './StoreImageEditModal';
 import { ModalSkeleton } from '../common/SuspenseFallbacks';
@@ -112,11 +113,25 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
   const waUrl = cleanPhone ? `https://wa.me/55${cleanPhone}?text=${encodeURIComponent(`Olá, estou no catálogo da ${activeStore.name} e gostaria de atendimento.`)}` : '#';
 
   const storeThemeColor = activeStore.themeColor || '#1e6b3a';
+  const brandTheme = getStoreBrandTheme(activeStore);
+  const brandAccentText = brandTheme
+    ? isDark
+      ? brandTheme.accentTextOnDark
+      : brandTheme.accentTextOnLight
+    : undefined;
 
   return (
     <div className={`relative rounded-3xl overflow-hidden mb-8 shadow-sm transition-colors border ${
       isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-slate-100'
-    }`}>
+    }`} style={brandTheme ? { borderColor: brandTheme.softBorder } : undefined}>
+      {/* Faixa da cor da marca no topo da loja (somente para lojas que personalizaram a cor) */}
+      {brandTheme && (
+        <div
+          data-testid="store-brand-strip"
+          className="h-2 w-full"
+          style={{ backgroundColor: brandTheme.color }}
+        />
+      )}
       
       {/* Background Banner com Gradiente Suave */}
       <div 
@@ -192,7 +207,10 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
                 ) : (
                   <div 
                     className="w-full h-full flex flex-col items-center justify-center font-bold text-lg sm:text-xl rounded-xl text-white shadow-inner"
-                    style={{ backgroundColor: storeThemeColor }}
+                    style={{
+                      backgroundColor: brandTheme ? brandTheme.color : storeThemeColor,
+                      color: brandTheme ? brandTheme.textColor : '#ffffff',
+                    }}
                   >
                     <span>{activeStore.name.slice(0, 2).toUpperCase()}</span>
                     <span className="text-[9px] font-normal opacity-80 uppercase tracking-wider">3Fácil</span>
@@ -238,7 +256,10 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
               }`}>
                 {activeStore.city && (
                   <span className="flex items-center gap-1">
-                    <MapPin className="h-3.5 w-3.5 text-blue-500" />
+                    <MapPin
+                      className={`h-3.5 w-3.5 ${brandAccentText ? '' : 'text-blue-500'}`}
+                      style={brandAccentText ? { color: brandAccentText } : undefined}
+                    />
                     {activeStore.neighborhood ? `${activeStore.neighborhood}, ` : ''}{activeStore.city} - {activeStore.state}
                   </span>
                 )}
@@ -327,7 +348,10 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
                 }`}
                 title="Consultar andamento do seu pedido pelo código"
               >
-                <PackageCheck className="h-4 w-4 text-blue-500" />
+                <PackageCheck
+                  className={`h-4 w-4 ${brandAccentText ? '' : 'text-blue-500'}`}
+                  style={brandAccentText ? { color: brandAccentText } : undefined}
+                />
                 <span>Acompanhar Pedido</span>
               </button>
             )}
@@ -343,7 +367,10 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
                 }`}
                 title="Ver e Imprimir QR Code da Loja"
               >
-                <QrCode className="h-4 w-4 text-blue-500" />
+                <QrCode
+                  className={`h-4 w-4 ${brandAccentText ? '' : 'text-blue-500'}`}
+                  style={brandAccentText ? { color: brandAccentText } : undefined}
+                />
                 <span className="hidden sm:inline text-xs font-semibold">QR Code</span>
               </button>
             )}

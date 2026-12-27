@@ -221,6 +221,14 @@ router.put(
         }
       }
 
+      if (
+        typeof updates.themeColor === 'string' &&
+        updates.themeColor.trim().toLowerCase() !== (existing.themeColor || '').trim().toLowerCase() &&
+        updates.themeColorCustomized === undefined
+      ) {
+        updates.themeColorCustomized = true;
+      }
+
       const merged: StoreProfile = { ...existing, ...updates };
 
       // 3. PostgreSQL é a fonte da verdade

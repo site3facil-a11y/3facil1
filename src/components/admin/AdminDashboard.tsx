@@ -59,6 +59,10 @@ import {
 } from '../../data/belemAddresses';
 
 import { AdminPanelTab } from '../../utils/urlRouting';
+import { apiService } from '../../services/apiService';
+import { normalizeHexColor } from '../../utils/brandTheme';
+import { BrandLivePreview } from './BrandLivePreview';
+import { StoreLogoUploadField } from './StoreLogoUploadField';
 
 const CRMKanban = lazy(() =>
   import('./CRMKanban').then((m) => ({ default: m.CRMKanban }))
@@ -140,8 +144,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [storeLogoUrl, setStoreLogoUrl] = useState(activeStore?.logoUrl || '');
   const [storeBannerUrl, setStoreBannerUrl] = useState(activeStore?.bannerUrl || '');
   const [storeThemeColor, setStoreThemeColor] = useState(activeStore?.themeColor || '#2563eb');
+  const [storeThemeColorDirty, setStoreThemeColorDirty] = useState(false);
   const [storeOwnerName, setStoreOwnerName] = useState(activeStore?.ownerName || '');
   const [storeOwnerDocument, setStoreOwnerDocument] = useState(activeStore?.ownerDocument || '');
+  const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
+  const [pendingLogoPreviewUrl, setPendingLogoPreviewUrl] = useState<string | null>(null);
+  const [logoMarkedForRemoval, setLogoMarkedForRemoval] = useState(false);
+  const [logoUploadError, setLogoUploadError] = useState<string | null>(null);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [settingsSaveError, setSettingsSaveError] = useState<string | null>(null);
   const [settingsSavedSuccess, setSettingsSavedSuccess] = useState(false);
 
   // Sincroniza estados caso a loja ativa mude
@@ -161,41 +172,116 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setStoreLogoUrl(activeStore.logoUrl || '');
       setStoreBannerUrl(activeStore.bannerUrl || '');
       setStoreThemeColor(activeStore.themeColor || '#2563eb');
+      setStoreThemeColorDirty(false);
       setStoreOwnerName(activeStore.ownerName || '');
       setStoreOwnerDocument(activeStore.ownerDocument || '');
+      setPendingLogoFile(null);
+      setPendingLogoPreviewUrl(null);
+      setLogoMarkedForRemoval(false);
+      setLogoUploadError(null);
+      setSettingsSaveError(null);
     }
   }, [activeStore]);
 
-  const handleSaveStoreSettings = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeStore) return;
-    const updatedStore: StoreProfile = {
-      ...activeStore,
-      name: storeName.trim(),
-      slogan: storeSlogan.trim(),
-      description: storeDescription.trim(),
-      phone: storePhone.trim(),
-      whatsapp: storeWhatsapp.replace(/\D/g, ''),
-      email: storeEmail.trim(),
-      neighborhood: storeNeighborhood.trim(),
-      city: storeCity.trim(),
-      state: storeState.trim(),
-      address: storeAddress.trim(),
-      instagram: storeInstagram.trim(),
-      logoUrl: storeLogoUrl.trim(),
-      bannerUrl: storeBannerUrl.trim(),
-      themeColor: storeThemeColor,
-      ownerName: storeOwnerName.trim(),
-      ownerDocument: storeOwnerDocument.trim(),
-      ownerEmail: storeEmail.trim(),
-      ownerPhone: storeWhatsapp.trim()
+  const handleSelectLogoFile = (file: File) => {
+    setLogoUploadError(null);
+    setLogoMarkedForRemoval(false);
+    setPendingLogoFile(file);
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      if (typeof ev.target?.result === 'string') {
+        setPendingLogoPreviewUrl(ev.target.result);
+      }
     };
+    reader.readAsDataURL(file);
+  };
 
-    updateStore(updatedStore);
-    setSettingsSavedSuccess(true);
-    setTimeout(() => {
-      setSettingsSavedSuccess(false);
-    }, 4000);
+  const handleRemoveLogo = () => {
+    setLogoUploadError(null);
+    if (pendingLogoFile) {
+      setPendingLogoFile(null);
+      setPendingLogoPreviewUrl(null);
+      return;
+    }
+    setLogoMarkedForRemoval(true);
+  };
+
+  const handleCancelPendingLogo = () => {
+    setPendingLogoFile(null);
+    setPendingLogoPreviewUrl(null);
+    setLogoUploadError(null);
+  };
+
+  const handleSaveStoreSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeStore || settingsSaving) return;
+
+    setSettingsSaving(true);
+    setSettingsSaveError(null);
+    setLogoUploadError(null);
+    setSettingsSavedSuccess(false);
+
+    try {
+      let nextLogoUrl = logoMarkedForRemoval ? '' : storeLogoUrl.trim();
+
+      if (pendingLogoFile) {
+        const uploadRes = await apiService.uploadStoreImage(pendingLogoFile, activeStore.id);
+        if (!uploadRes.success || !uploadRes.url) {
+          const errMsg = uploadRes.error || 'Não foi possível enviar o logotipo. O logotipo atual foi mantido.';
+          setLogoUploadError(errMsg);
+          setSettingsSaveError(errMsg);
+          return;
+        }
+        nextLogoUrl = uploadRes.url;
+      }
+
+      const normalizedNext = normalizeHexColor(storeThemeColor);
+      const normalizedPrev = normalizeHexColor(activeStore.themeColor);
+      const colorChanged = Boolean(normalizedNext && normalizedNext !== normalizedPrev);
+      const nextThemeColorCustomized =
+        Boolean(activeStore.themeColorCustomized) || storeThemeColorDirty || colorChanged;
+
+      const updatedStore: StoreProfile = {
+        ...activeStore,
+        name: storeName.trim(),
+        slogan: storeSlogan.trim(),
+        description: storeDescription.trim(),
+        phone: storePhone.trim(),
+        whatsapp: storeWhatsapp.replace(/\D/g, ''),
+        email: storeEmail.trim(),
+        neighborhood: storeNeighborhood.trim(),
+        city: storeCity.trim(),
+        state: storeState.trim(),
+        address: storeAddress.trim(),
+        instagram: storeInstagram.trim(),
+        logoUrl: nextLogoUrl,
+        bannerUrl: storeBannerUrl.trim(),
+        themeColor: normalizedNext || storeThemeColor,
+        themeColorCustomized: nextThemeColorCustomized,
+        ownerName: storeOwnerName.trim(),
+        ownerDocument: storeOwnerDocument.trim(),
+        ownerEmail: storeEmail.trim(),
+        ownerPhone: storeWhatsapp.trim()
+      };
+
+      const saved = await updateStore(updatedStore);
+      if (!saved) {
+        setSettingsSaveError('Não foi possível salvar as configurações da loja no servidor. Tente novamente.');
+        return;
+      }
+
+      setStoreLogoUrl(nextLogoUrl);
+      setPendingLogoFile(null);
+      setPendingLogoPreviewUrl(null);
+      setLogoMarkedForRemoval(false);
+      setStoreThemeColorDirty(false);
+      setSettingsSavedSuccess(true);
+      setTimeout(() => {
+        setSettingsSavedSuccess(false);
+      }, 4000);
+    } finally {
+      setSettingsSaving(false);
+    }
   };
 
   // Cálculos de Métricas
@@ -972,11 +1058,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </div>
           </div>
 
-          {/* Notificação de Sucesso */}
+          {/* Notificação de Sucesso / Erro */}
           {settingsSavedSuccess && (
             <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center space-x-2 animate-in fade-in duration-200">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>✅ Informações, senha e dados da loja salvos e sincronizados com sucesso!</span>
+            </div>
+          )}
+          {settingsSaveError && (
+            <div
+              role="alert"
+              className={`p-4 rounded-2xl border text-xs font-bold flex items-center space-x-2 ${
+                isDark
+                  ? 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                  : 'bg-rose-50 border-rose-200 text-rose-700'
+              }`}
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>{settingsSaveError}</span>
             </div>
           )}
 
@@ -1230,45 +1329,65 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   />
                 </div>
 
-                <div>
-                  <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                    URL do Logotipo (Imagem)
-                  </label>
-                  <input
-                    type="text"
-                    value={storeLogoUrl}
-                    onChange={(e) => setStoreLogoUrl(e.target.value)}
-                    placeholder="https://..."
-                    className={`w-full px-3.5 py-2.5 rounded-xl text-xs border transition outline-none ${
-                      isDark 
-                        ? 'bg-slate-900 border-slate-800 text-white focus:border-blue-500' 
-                        : 'bg-white border-slate-300 text-slate-900 focus:border-blue-500'
-                    }`}
+                <div className="sm:col-span-2 lg:col-span-2">
+                  <StoreLogoUploadField
+                    currentLogoUrl={storeLogoUrl}
+                    pendingPreviewUrl={pendingLogoPreviewUrl}
+                    isMarkedForRemoval={logoMarkedForRemoval}
+                    storeName={storeName}
+                    isDark={isDark}
+                    disabled={settingsSaving}
+                    onSelectFile={handleSelectLogoFile}
+                    onRemoveLogo={handleRemoveLogo}
+                    onCancelNewFile={handleCancelPendingLogo}
+                    errorMessage={logoUploadError}
+                    onValidationError={setLogoUploadError}
                   />
                 </div>
 
-                <div>
-                  <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-                    Cor Primária da Marca
-                  </label>
-                  <div className="flex items-center space-x-2">
-                    <input
-                      type="color"
-                      value={storeThemeColor}
-                      onChange={(e) => setStoreThemeColor(e.target.value)}
-                      className="w-10 h-9 rounded-xl cursor-pointer border-0 bg-transparent p-0"
-                    />
-                    <input
-                      type="text"
-                      value={storeThemeColor}
-                      onChange={(e) => setStoreThemeColor(e.target.value)}
-                      className={`flex-1 px-3.5 py-2 rounded-xl text-xs font-mono border transition outline-none ${
-                        isDark 
-                          ? 'bg-slate-900 border-slate-800 text-white focus:border-blue-500' 
-                          : 'bg-white border-slate-300 text-slate-900 focus:border-blue-500'
-                      }`}
-                    />
+                <div className="sm:col-span-2 lg:col-span-1 space-y-3">
+                  <div>
+                    <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                      Cor Primária da Marca
+                    </label>
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="color"
+                        aria-label="Cor Primária da Marca"
+                        value={normalizeHexColor(storeThemeColor) || '#2563eb'}
+                        onChange={(e) => {
+                          setStoreThemeColor(e.target.value);
+                          setStoreThemeColorDirty(true);
+                        }}
+                        className="w-10 h-9 rounded-xl cursor-pointer border-0 bg-transparent p-0"
+                      />
+                      <input
+                        type="text"
+                        aria-label="Código hexadecimal da cor primária"
+                        value={storeThemeColor}
+                        onChange={(e) => {
+                          setStoreThemeColor(e.target.value);
+                          setStoreThemeColorDirty(true);
+                        }}
+                        className={`flex-1 px-3.5 py-2 rounded-xl text-xs font-mono border transition outline-none ${
+                          isDark 
+                            ? 'bg-slate-900 border-slate-800 text-white focus:border-blue-500' 
+                            : 'bg-white border-slate-300 text-slate-900 focus:border-blue-500'
+                        }`}
+                      />
+                    </div>
                   </div>
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <BrandLivePreview
+                    storeName={storeName}
+                    themeColor={storeThemeColor}
+                    logoPreviewUrl={
+                      pendingLogoPreviewUrl || (logoMarkedForRemoval ? null : storeLogoUrl || null)
+                    }
+                    isDark={isDark}
+                  />
                 </div>
               </div>
             </div>
@@ -1405,10 +1524,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <button
                 type="submit"
-                className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs shadow-xl shadow-blue-600/30 transition active:scale-95 flex items-center justify-center space-x-2"
+                disabled={settingsSaving}
+                className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-60 text-white font-bold text-xs shadow-xl shadow-blue-600/30 transition active:scale-95 flex items-center justify-center space-x-2"
               >
                 <Save className="h-4 w-4" />
-                <span>Salvar Todas as Configurações</span>
+                <span>{settingsSaving ? 'Salvando...' : 'Salvar Todas as Configurações'}</span>
               </button>
             </div>
 
