@@ -310,7 +310,7 @@ export const itemRepository = {
           im.description || '', JSON.stringify(im.images || []), im.featured || false, im.status || 'disponivel',
           im.propertyType || 'apartamento', im.transactionType || 'venda', im.areaUtil || 80, im.areaTotal || 100,
           im.bedrooms || 2, im.suites || 1, im.bathrooms || 2, im.garageSpots || 1,
-          im.condoFee || 0, im.iptu || 0, im.neighborhood || '', im.city || 'São Paulo', im.state || 'SP',
+          im.condoFee || 0, im.iptu || 0, im.neighborhood || '', im.city || 'Belém', im.state || 'PA',
           im.address || '', JSON.stringify(im.amenities || []), JSON.stringify(im), createdAt
         ]);
       } else if (type === 'produto') {

@@ -15,7 +15,6 @@ import {
   Zap, 
   Layers, 
   DollarSign, 
-  Star, 
   ExternalLink,
   ChevronRight,
   TrendingUp,
@@ -362,59 +361,6 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             );
           })}
         </div>
-
-        {/* 2.1 VITRINE DE CORRETORES & LOJAS PARCEIRAS CADASTRADAS */}
-        {stores.filter(s => ![demoVeiculo?.id, demoImovel?.id, demoProduto?.id, demoServico?.id].includes(s.id)).length > 0 && (
-          <div className="mt-12 pt-8 border-t border-dashed border-slate-200 dark:border-slate-800">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h3 className="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                  <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
-                  <span>Outras Vitrines e Corretores Ativos na Plataforma</span>
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Acesse os catálogos reais já cadastrados na plataforma:
-                </p>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {stores
-                .filter(s => ![demoVeiculo?.id, demoImovel?.id, demoProduto?.id, demoServico?.id].includes(s.id))
-                .map((store) => {
-                  const itemCount = getStoreItemsCount(store.id);
-                  return (
-                    <div
-                      key={store.id}
-                      className={`p-3.5 rounded-2xl border transition flex items-center justify-between gap-3 ${
-                        isDark ? 'bg-slate-900/60 border-slate-800 hover:border-slate-700' : 'bg-white border-slate-200 hover:border-slate-300 shadow-sm'
-                      }`}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold text-xs truncate">{store.name}</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-500/10 text-blue-500 dark:text-blue-400 capitalize">
-                            {store.type}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {store.city && store.state ? `${store.city} - ${store.state} • ` : ''}{itemCount} {itemCount === 1 ? 'item' : 'itens'}
-                        </p>
-                      </div>
-
-                      <button
-                        onClick={() => onSelectStoreAndGoToPublic(store.id)}
-                        className="px-3 py-1.5 rounded-xl bg-blue-600/10 hover:bg-blue-600 text-blue-600 hover:text-white dark:text-blue-400 dark:hover:text-white text-xs font-semibold transition shrink-0 flex items-center gap-1"
-                      >
-                        <span>Ver</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </button>
-                    </div>
-                  );
-                })}
-            </div>
-          </div>
-        )}
       </section>
 
       {/* 3. RECURSOS QUE IMPULSIONAM VENDAS */}

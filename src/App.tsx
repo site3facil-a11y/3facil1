@@ -106,6 +106,9 @@ const MainApp: React.FC = () => {
 
   const resolvedInitialUrlRef = useRef(false);
   const checkedInitialAuthModalRef = useRef(false);
+  const prevRouteKeyRef = useRef<string | null>(null);
+  const isPopStateNavRef = useRef(false);
+  const popStateResetTimerRef = useRef<number | null>(null);
 
   // Abre a janela de login na carga inicial apenas se a rota exigir sessão e não houver usuário autenticado
   useEffect(() => {
@@ -154,6 +157,16 @@ const MainApp: React.FC = () => {
   // Suporte à navegação do histórico do navegador (botão Voltar/Avançar)
   useEffect(() => {
     const handlePopState = () => {
+      // Preserva a restauração de rolagem do navegador ao voltar/avançar no histórico
+      isPopStateNavRef.current = true;
+      if (popStateResetTimerRef.current !== null) {
+        window.clearTimeout(popStateResetTimerRef.current);
+      }
+      popStateResetTimerRef.current = window.setTimeout(() => {
+        isPopStateNavRef.current = false;
+        popStateResetTimerRef.current = null;
+      }, 0);
+
       const parsed = parseAppUrl();
       if (parsed.isMasterRoute) {
         setViewMode('master');
@@ -182,8 +195,56 @@ const MainApp: React.FC = () => {
     };
 
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      if (popStateResetTimerRef.current !== null) {
+        window.clearTimeout(popStateResetTimerRef.current);
+        popStateResetTimerRef.current = null;
+      }
+    };
   }, [stores, selectStore]);
+
+  // Rola para o topo ao abrir uma loja/vitrine ou trocar de rota (sem afetar Voltar/Avançar ou modais internos)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const storeSegment = viewMode === 'public' || viewMode === 'admin' ? (activeStore?.id || '') : '';
+    const routeKey = `${viewMode}:${storeSegment}`;
+
+    if (prevRouteKeyRef.current === routeKey) return;
+    const isInitialMount = prevRouteKeyRef.current === null;
+    prevRouteKeyRef.current = routeKey;
+
+    if (isPopStateNavRef.current) {
+      isPopStateNavRef.current = false;
+      if (popStateResetTimerRef.current !== null) {
+        window.clearTimeout(popStateResetTimerRef.current);
+        popStateResetTimerRef.current = null;
+      }
+      return;
+    }
+
+    if (isInitialMount && viewMode === 'landing') return;
+
+    const scrollToTop = () => {
+      if (typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      }
+      if (document.documentElement) document.documentElement.scrollTop = 0;
+      if (document.body) document.body.scrollTop = 0;
+    };
+
+    scrollToTop();
+    // Garante topo mesmo após o chunk lazy terminar de montar no próximo quadro
+    const rafId = typeof window.requestAnimationFrame === 'function'
+      ? window.requestAnimationFrame(scrollToTop)
+      : null;
+
+    return () => {
+      if (rafId !== null && typeof window.cancelAnimationFrame === 'function') {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, [viewMode, activeStore?.id]);
 
   // Interceptar expiração de sessão / 401 / 403 e redirecionar ao login
   useEffect(() => {

@@ -100,7 +100,7 @@ export const mapRegisterError = (result: ApiErrorPayload): string => {
 export const parseCityAndState = (rawValue: string): { city: string; state: string } => {
   const cleaned = String(rawValue || '').trim().replace(/\s+/g, ' ');
   if (!cleaned) {
-    return { city: 'São Paulo', state: 'SP' };
+    return { city: 'Belém', state: 'PA' };
   }
 
   // Aceita formatos: "Cidade/UF", "Cidade / UF", "Cidade - UF", "Cidade, UF"
@@ -109,8 +109,8 @@ export const parseCityAndState = (rawValue: string): { city: string; state: stri
     const cityPart = sepMatch[1].trim();
     const statePart = sepMatch[2].toUpperCase();
     return {
-      city: cityPart || 'São Paulo',
-      state: statePart || 'SP',
+      city: cityPart || 'Belém',
+      state: statePart || 'PA',
     };
   }
 
@@ -118,14 +118,14 @@ export const parseCityAndState = (rawValue: string): { city: string; state: stri
   const spaceMatch = cleaned.match(/^(.+?)\s+([a-zA-Z]{2})$/);
   if (spaceMatch) {
     return {
-      city: spaceMatch[1].trim() || 'São Paulo',
+      city: spaceMatch[1].trim() || 'Belém',
       state: spaceMatch[2].toUpperCase(),
     };
   }
 
   return {
     city: cleaned,
-    state: 'SP',
+    state: 'PA',
   };
 };
 
@@ -163,7 +163,7 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
   const [whatsapp, setWhatsapp] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
-  const [cityState, setCityState] = useState('São Paulo/SP');
+  const [cityState, setCityState] = useState('Belém/PA');
   const [bannerUrl, setBannerUrl] = useState('');
   const [password, setPassword] = useState('');
 
@@ -510,7 +510,7 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
     setWhatsapp('');
     setEmail('');
     setAddress('');
-    setCityState('São Paulo/SP');
+    setCityState('Belém/PA');
     setBannerUrl('');
     setPassword('');
     onClose();
@@ -915,7 +915,7 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
                   <input
                     type="text"
                     maxLength={105}
-                    placeholder="Ex: São Paulo/SP"
+                    placeholder="Ex: Belém/PA"
                     value={cityState}
                     onChange={(e) => setCityState(e.target.value)}
                     className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${

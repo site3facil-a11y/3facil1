@@ -147,7 +147,7 @@ export const storeRepository = {
         store.email || store.ownerEmail || '',
         safePhone,
         safeInstagram,
-        store.city || 'São Paulo',
+        store.city || 'Belém',
         normalizedState,
         store.address || null,
         safePlan,

@@ -107,7 +107,7 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
       expect(parseCityAndState('Belo Horizonte - mg')).toEqual({ city: 'Belo Horizonte', state: 'MG' });
       expect(parseCityAndState('Florianópolis, sc')).toEqual({ city: 'Florianópolis', state: 'SC' });
       expect(parseCityAndState('Porto Alegre RS')).toEqual({ city: 'Porto Alegre', state: 'RS' });
-      expect(parseCityAndState('')).toEqual({ city: 'São Paulo', state: 'SP' });
+      expect(parseCityAndState('')).toEqual({ city: 'Belém', state: 'PA' });
     });
   });
 
@@ -330,7 +330,8 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
           expect.objectContaining({
             name: 'Prestação Ágil',
             type: 'servico',
-            state: 'SP',
+            city: 'Belém',
+            state: 'PA',
           })
         );
         expect(mockUpsertStoreInState).not.toHaveBeenCalled();
@@ -381,7 +382,8 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
             name: 'Serviços & Manutenção Ótima',
             slug: 'servicos_manutencao_otima',
             type: 'servico',
-            state: 'SP',
+            city: 'Belém',
+            state: 'PA',
           })
         );
         expect(mockUpsertStoreInState).toHaveBeenCalledWith(
@@ -422,7 +424,7 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
       fireEvent.change(screen.getByPlaceholderText(/Rua das Flores, 120/i), {
         target: { value: 'Av. Brasil, 500 - Centro' }
       });
-      fireEvent.change(screen.getByPlaceholderText(/São Paulo\/SP/i), {
+      fireEvent.change(screen.getByPlaceholderText(/Belém\/PA/i), {
         target: { value: 'Campinas/SP' }
       });
 
@@ -447,7 +449,8 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
       render(<StoreCreatorModal isOpen={true} onClose={onCloseMock} />);
 
       expect(screen.getByPlaceholderText(/Rua das Flores, 120/i)).not.toBeNull();
-      expect(screen.getByPlaceholderText(/São Paulo\/SP/i)).not.toBeNull();
+      expect(screen.getByPlaceholderText(/Belém\/PA/i)).not.toBeNull();
+      expect((screen.getByPlaceholderText(/Belém\/PA/i) as HTMLInputElement).value).toBe('Belém/PA');
       expect(screen.queryByPlaceholderText(/^Ex: SP$/i)).toBeNull();
 
       fireEvent.change(screen.getByPlaceholderText(/Elite Motors/i), {

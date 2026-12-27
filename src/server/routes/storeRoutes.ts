@@ -71,7 +71,7 @@ router.post(
         ownerName: rawStore.ownerName || rawStore.name,
         ownerEmail: cleanEmail,
         ownerPhone: rawStore.ownerPhone || rawStore.whatsapp,
-        city: rawStore.city || 'São Paulo',
+        city: rawStore.city || 'Belém',
         state: normalizedState,
         plan: rawStore.plan || 'pro',
         planName: rawStore.planName || 'Profissional',

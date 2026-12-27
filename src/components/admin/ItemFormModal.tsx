@@ -67,8 +67,16 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   store,
   onItemSaved,
 }) => {
-  const { addItem, updateItem, currentStoreItems } = useStoreContext();
+  const { addItem, updateItem, currentStoreItems, theme } = useStoreContext();
+  const isDark = theme === 'dark';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const labelCls = isDark ? 'text-slate-300' : 'text-slate-700';
+  const fieldBaseCls = isDark
+    ? 'bg-slate-950 text-slate-200 border-slate-800 placeholder:text-slate-500'
+    : 'bg-white text-slate-900 border-slate-300 placeholder:text-slate-400';
+  const sectionDividerCls = isDark ? 'border-slate-800' : 'border-slate-200';
+  const softCardCls = isDark ? 'bg-slate-950/60 border-slate-800/80' : 'bg-slate-50 border-slate-200';
 
   // Campos Básicos Comuns
   const [title, setTitle] = useState('');
@@ -108,7 +116,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   const [bathrooms, setBathrooms] = useState<number>(2);
   const [garageSpots, setGarageSpots] = useState<number>(1);
   const [neighborhood, setNeighborhood] = useState('');
-  const [cityProperty, setCityProperty] = useState(store.city || 'São Paulo');
+  const [cityProperty, setCityProperty] = useState(store.city || 'Belém');
   const [amenitiesText, setAmenitiesText] = useState('');
 
   // 3. Produto
@@ -181,7 +189,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
         setBathrooms(itemToEdit.bathrooms || 1);
         setGarageSpots(itemToEdit.garageSpots || 0);
         setNeighborhood(itemToEdit.neighborhood || '');
-        setCityProperty(itemToEdit.city || store.city || 'São Paulo');
+        setCityProperty(itemToEdit.city || store.city || 'Belém');
         setAmenitiesText((itemToEdit.amenities || []).join('\n'));
       } else if (itemToEdit.itemType === 'produto') {
         const cat = itemToEdit.category || 'Geral';
@@ -229,6 +237,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       setPromotionalPrice(0);
       setPriceService(0);
       setNeighborhood('');
+      setCityProperty(store.city || 'Belém');
       setAmenitiesText('');
       setAccessoriesText('');
       setIncludedText('');
@@ -396,8 +405,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
         bathrooms: Number(bathrooms) || 1,
         garageSpots: Number(garageSpots) || 0,
         neighborhood: neighborhood.trim() || 'Centro',
-        city: cityProperty.trim() || store.city || 'São Paulo',
-        state: store.state || 'SP',
+        city: cityProperty.trim() || store.city || 'Belém',
+        state: store.state || 'PA',
         amenities: amenitiesText.split('\n').map((s) => s.trim()).filter(Boolean),
         status: (itemToEdit?.status as any) || 'disponivel',
       };
@@ -461,32 +470,51 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 bg-slate-950/85 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200">
+    <div
+      data-testid="item-form-modal-overlay"
+      data-theme={isDark ? 'dark' : 'light'}
+      className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 md:p-6 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200 ${
+        isDark ? 'bg-slate-950/85' : 'bg-slate-900/45'
+      }`}
+    >
       
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-3xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden my-auto">
+      <div
+        data-testid="item-form-modal-panel"
+        className={`rounded-3xl w-full max-w-3xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden my-auto border transition-colors ${
+          isDark ? 'bg-slate-900 border-slate-800 text-slate-100' : 'bg-white border-slate-200 text-slate-900'
+        }`}
+      >
         
         {/* Header */}
-        <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/80">
+        <div className={`px-6 py-4 border-b flex items-center justify-between transition-colors ${
+          isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-slate-50 border-slate-200'
+        }`}>
           <div className="flex items-center space-x-2.5">
-            <div className="p-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
+            <div className={`p-2 rounded-xl border ${
+              isDark ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' : 'bg-blue-50 text-blue-600 border-blue-200'
+            }`}>
               {store.type === 'veiculo' && <Car className="h-4 w-4" />}
-              {store.type === 'imovel' && <Home className="h-4 w-4 text-emerald-400" />}
+              {store.type === 'imovel' && <Home className={`h-4 w-4 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />}
               {store.type === 'produto' && <ShoppingBag className="h-4 w-4" />}
               {store.type === 'servico' && <Briefcase className="h-4 w-4" />}
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-semibold text-white">
+              <h3 className={`text-sm sm:text-base font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {itemToEdit ? 'Editar Anúncio' : 'Publicar Novo Item'}
               </h3>
-              <p className="text-xs text-slate-400">
-                Modelo: <span className="text-slate-200 font-medium capitalize">{store.type}</span> ({store.name})
+              <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                Modelo: <span className={`font-medium capitalize ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{store.type}</span> ({store.name})
               </p>
             </div>
           </div>
 
           <button
             onClick={onClose}
-            className="p-2 rounded-xl bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700 transition"
+            className={`p-2 rounded-xl transition ${
+              isDark
+                ? 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700'
+                : 'bg-white border border-slate-200 text-slate-500 hover:text-slate-900 hover:bg-slate-100'
+            }`}
           >
             <X className="h-4 w-4" />
           </button>
@@ -499,15 +527,17 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           {/* CASO SEJA IMÓVEL: INICIA DIRETO COM TIPO DE NEGÓCIO E TIPO DO IMÓVEL */}
           {/* ========================================================================= */}
           {store.type === 'imovel' && (
-            <div className="space-y-4 bg-slate-950/60 p-4 sm:p-5 rounded-2xl border border-slate-800/80">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+            <div className={`space-y-4 p-4 sm:p-5 rounded-2xl border ${softCardCls}`}>
+              <h4 className={`text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 ${
+                isDark ? 'text-emerald-400' : 'text-emerald-700'
+              }`}>
                 <Building2 className="h-4 w-4" />
                 1. Tipo de Negócio & Tipo do Imóvel
               </h4>
 
               {/* TIPO DE NEGÓCIO: VENDA OU ALUGUEL */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-2">
+                <label className={`block text-xs font-semibold mb-2 ${labelCls}`}>
                   Tipo de Negócio (Finalidade) *
                 </label>
                 <div className="grid grid-cols-2 gap-3">
@@ -516,8 +546,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     onClick={() => setTransactionType('venda')}
                     className={`flex items-center justify-center space-x-2 py-3 px-4 rounded-xl border text-xs sm:text-sm font-bold transition-all ${
                       transactionType === 'venda'
-                        ? 'bg-emerald-600 border-emerald-500 text-white shadow-lg shadow-emerald-950/50'
-                        : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                        ? 'bg-emerald-600 border-emerald-500 text-white shadow-lg shadow-emerald-950/20'
+                        : isDark
+                          ? 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                          : 'bg-white border-slate-300 text-slate-600 hover:text-slate-900 hover:border-slate-400'
                     }`}
                   >
                     <Tag className="h-4 w-4" />
@@ -529,8 +561,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     onClick={() => setTransactionType('aluguel')}
                     className={`flex items-center justify-center space-x-2 py-3 px-4 rounded-xl border text-xs sm:text-sm font-bold transition-all ${
                       transactionType === 'aluguel'
-                        ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-950/50'
-                        : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                        ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-950/20'
+                        : isDark
+                          ? 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                          : 'bg-white border-slate-300 text-slate-600 hover:text-slate-900 hover:border-slate-400'
                     }`}
                   >
                     <KeyRound className="h-4 w-4" />
@@ -541,7 +575,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
               {/* TIPO DO IMÓVEL: APARTAMENTO, CASA, PONTO COMERCIAL, TERRENO */}
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-2">
+                <label className={`block text-xs font-semibold mb-2 ${labelCls}`}>
                   Tipo do Imóvel *
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -557,8 +591,12 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                       onClick={() => setPropertyType(t.id as any)}
                       className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-semibold transition-all ${
                         propertyType === t.id
-                          ? 'bg-slate-800 border-emerald-500 text-emerald-300 ring-1 ring-emerald-500'
-                          : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                          ? isDark
+                            ? 'bg-slate-800 border-emerald-500 text-emerald-300 ring-1 ring-emerald-500'
+                            : 'bg-emerald-50 border-emerald-500 text-emerald-800 ring-1 ring-emerald-500'
+                          : isDark
+                            ? 'bg-slate-900 border-slate-800 text-slate-400 hover:text-slate-200 hover:border-slate-700'
+                            : 'bg-white border-slate-300 text-slate-600 hover:text-slate-900 hover:border-slate-400'
                       }`}
                     >
                       <span className="text-xl mb-1">{t.icon}</span>
@@ -580,6 +618,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     colorTheme="emerald"
                     showPresets={true}
                     presetsType="imovel"
+                    isDark={isDark}
                   />
                 </div>
 
@@ -590,6 +629,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     value={condoFee}
                     onChange={setCondoFee}
                     colorTheme="slate"
+                    isDark={isDark}
                   />
                 </div>
 
@@ -600,6 +640,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     value={iptu}
                     onChange={setIptu}
                     colorTheme="slate"
+                    isDark={isDark}
                   />
                 </div>
               </div>
@@ -607,45 +648,45 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
               {/* DETALHES: ÁREA, QUARTOS, BANHEIROS, VAGAS */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Área Útil (m²)</label>
+                  <label className={`block text-xs mb-1 ${labelCls}`}>Área Útil (m²)</label>
                   <input
                     type="number"
                     value={areaUtil || ''}
                     onChange={(e) => setAreaUtil(Number(e.target.value))}
-                    className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
+                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Quartos</label>
+                  <label className={`block text-xs mb-1 ${labelCls}`}>Quartos</label>
                   <input
                     type="number"
                     value={bedrooms}
                     onChange={(e) => setBedrooms(Number(e.target.value))}
-                    className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
+                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1 flex items-center gap-1">
-                    <Bath className="h-3 w-3 text-emerald-400" />
+                  <label className={`block text-xs mb-1 flex items-center gap-1 ${labelCls}`}>
+                    <Bath className={`h-3 w-3 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />
                     <span>Nº Banheiros</span>
                   </label>
                   <input
                     type="number"
                     value={bathrooms}
                     onChange={(e) => setBathrooms(Number(e.target.value))}
-                    className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
+                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Vagas de Garagem</label>
+                  <label className={`block text-xs mb-1 ${labelCls}`}>Vagas de Garagem</label>
                   <input
                     type="number"
                     value={garageSpots}
                     onChange={(e) => setGarageSpots(Number(e.target.value))}
-                    className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
+                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   />
                 </div>
               </div>
@@ -653,30 +694,30 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
               {/* LOCALIZAÇÃO: BAIRRO E CIDADE */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Bairro *</label>
+                  <label className={`block text-xs mb-1 ${labelCls}`}>Bairro *</label>
                   <input
                     type="text"
                     required
-                    placeholder="Ex: Morumbi, Jardins, Centro"
+                    placeholder="Ex: Umarizal, Nazaré, Marco"
                     value={neighborhood}
                     onChange={(e) => setNeighborhood(e.target.value)}
-                    className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
+                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Cidade</label>
+                  <label className={`block text-xs mb-1 ${labelCls}`}>Cidade</label>
                   <input
                     type="text"
                     value={cityProperty}
                     onChange={(e) => setCityProperty(e.target.value)}
-                    className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
+                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs text-slate-300 mb-1">
+                <label className={`block text-xs mb-1 ${labelCls}`}>
                   Comodidades & Lazer (um por linha)
                 </label>
                 <textarea
@@ -684,7 +725,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   placeholder="Piscina Aquecida&#10;Varanda Gourmet&#10;Academia&#10;Portaria 24h"
                   value={amenitiesText}
                   onChange={(e) => setAmenitiesText(e.target.value)}
-                  className="w-full bg-slate-950 text-slate-200 text-xs p-3 rounded-xl border border-slate-800 resize-none"
+                  className={`w-full text-xs p-3 rounded-xl border resize-none ${fieldBaseCls}`}
                 />
               </div>
             </div>
@@ -692,12 +733,12 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
           {/* Informações Principais (Título e Descrição) */}
           <div className="space-y-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <h4 className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {store.type === 'imovel' ? '2. Título & Descrição do Anúncio' : '1. Título & Descrição Geral'}
             </h4>
 
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Título do Anúncio *</label>
+              <label className={`block text-xs mb-1 ${labelCls}`}>Título do Anúncio *</label>
               <input
                 type="text"
                 required
@@ -705,25 +746,25 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   store.type === 'veiculo'
                     ? 'Ex: Toyota Corolla 2.0 XEi Flex Automático'
                     : store.type === 'imovel'
-                    ? 'Ex: Apartamento 3 Quartos com Varanda Gourmet no Morumbi'
+                    ? 'Ex: Apartamento 3 Quartos com Varanda Gourmet no Umarizal'
                     : store.type === 'produto'
                     ? 'Ex: Headphone Bluetooth Pro 850 ANC'
                     : 'Ex: Projeto Completo de Arquitetura de Interiores'
                 }
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border border-slate-800 focus:outline-none focus:border-blue-500"
+                className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${fieldBaseCls}`}
               />
             </div>
 
             <div>
-              <label className="block text-xs text-slate-300 mb-1">Descrição Completa</label>
+              <label className={`block text-xs mb-1 ${labelCls}`}>Descrição Completa</label>
               <textarea
                 rows={3}
                 placeholder="Detalhes, diferenciais, histórico, condições de entrega ou documentação..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm p-3 rounded-xl border border-slate-800 focus:outline-none focus:border-blue-500 resize-none"
+                className={`w-full text-xs sm:text-sm p-3 rounded-xl border focus:outline-none focus:border-blue-500 resize-none ${fieldBaseCls}`}
               />
             </div>
 
@@ -732,8 +773,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
             {/* ========================================================================= */}
             <div className="space-y-3 pt-2">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                  <ImageIcon className="h-4 w-4 text-blue-400" />
+                <label className={`text-xs font-semibold flex items-center gap-1.5 ${labelCls}`}>
+                  <ImageIcon className={`h-4 w-4 ${isDark ? 'text-blue-400' : 'text-blue-600'}`} />
                   <span>Fotos do Item ({imagesList.length}/20)</span>
                 </label>
 
@@ -751,7 +792,11 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isUploading || imagesList.length >= 20}
-                  className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white disabled:opacity-40 border border-blue-500/30 text-xs font-semibold transition"
+                  className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl disabled:opacity-40 border text-xs font-semibold transition ${
+                    isDark
+                      ? 'bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white border-blue-500/30'
+                      : 'bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white border-blue-200'
+                  }`}
                 >
                   {isUploading ? (
                     <>
@@ -767,16 +812,24 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                 </button>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/90 text-[11px] text-slate-400 leading-relaxed space-y-1">
-                <p className="font-semibold text-slate-200">Como escolher boas fotos:</p>
+              <div className={`p-3 rounded-xl border text-[11px] leading-relaxed space-y-1 ${
+                isDark
+                  ? 'bg-slate-950/70 border-slate-800/90 text-slate-400'
+                  : 'bg-slate-50 border-slate-200 text-slate-600'
+              }`}>
+                <p className={`font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>Como escolher boas fotos:</p>
                 <p>
-                  Prefira fotos claras e de frente para o item (JPG, PNG ou WebP até 5MB). A imagem marcada como <strong className="text-blue-400">Capa (#1)</strong> aparece primeiro na vitrine. Se você ainda não tiver foto, o anúncio ficará com um aviso limpo de “Sem foto cadastrada”.
+                  Prefira fotos claras e de frente para o item (JPG, PNG ou WebP até 5MB). A imagem marcada como <strong className={isDark ? 'text-blue-400' : 'text-blue-600'}>Capa (#1)</strong> aparece primeiro na vitrine. Se você ainda não tiver foto, o anúncio ficará com um aviso limpo de “Sem foto cadastrada”.
                 </p>
               </div>
 
               {/* Alerta de Progresso */}
               {uploadProgress && (
-                <div className="flex items-center space-x-2 p-2.5 rounded-xl bg-blue-950/60 border border-blue-800/80 text-blue-300 text-xs animate-pulse">
+                <div className={`flex items-center space-x-2 p-2.5 rounded-xl border text-xs animate-pulse ${
+                  isDark
+                    ? 'bg-blue-950/60 border-blue-800/80 text-blue-300'
+                    : 'bg-blue-50 border-blue-200 text-blue-700'
+                }`}>
                   <Loader2 className="h-4 w-4 animate-spin shrink-0" />
                   <span>{uploadProgress}</span>
                 </div>
@@ -784,16 +837,20 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
               {/* Alerta de Erro */}
               {uploadError && (
-                <div className="flex items-start space-x-2 p-3 rounded-xl bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs">
-                  <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+                <div className={`flex items-start space-x-2 p-3 rounded-xl border text-xs ${
+                  isDark
+                    ? 'bg-rose-950/60 border-rose-800/80 text-rose-300'
+                    : 'bg-rose-50 border-rose-200 text-rose-700'
+                }`}>
+                  <AlertCircle className={`h-4 w-4 shrink-0 mt-0.5 ${isDark ? 'text-rose-400' : 'text-rose-600'}`} />
                   <div className="flex-1">
                     <p className="font-semibold">Erro no envio</p>
-                    <p className="text-[11px] text-rose-300/90">{uploadError}</p>
+                    <p className={`text-[11px] ${isDark ? 'text-rose-300/90' : 'text-rose-600'}`}>{uploadError}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setUploadError(null)}
-                    className="text-rose-400 hover:text-rose-200"
+                    className={isDark ? 'text-rose-400 hover:text-rose-200' : 'text-rose-600 hover:text-rose-800'}
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -802,9 +859,13 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
               {/* Pré-visualização das fotos com reordenação e remoção */}
               {imagesList.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 p-3 rounded-2xl bg-slate-950 border border-slate-800">
+                <div className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 p-3 rounded-2xl border ${
+                  isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-200'
+                }`}>
                   {imagesList.map((imgUrl, idx) => (
-                    <div key={idx} className="relative group aspect-square rounded-xl overflow-hidden border border-slate-800 bg-slate-900 flex flex-col justify-between">
+                    <div key={idx} className={`relative group aspect-square rounded-xl overflow-hidden border flex flex-col justify-between ${
+                      isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
+                    }`}>
                       <SafeImage
                         src={imgUrl}
                         alt={`Foto ${idx + 1}`}
@@ -872,29 +933,39 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                       handleAddImageUrl();
                     }
                   }}
-                  className="flex-1 bg-slate-950 text-slate-200 text-xs px-3 py-2 rounded-xl border border-slate-800 focus:outline-none focus:border-blue-500"
+                  className={`flex-1 text-xs px-3 py-2 rounded-xl border focus:outline-none focus:border-blue-500 ${fieldBaseCls}`}
                 />
                 <button
                   type="button"
                   onClick={handleAddImageUrl}
                   disabled={!newImageUrl.trim()}
-                  className="px-3 py-2 bg-slate-800 text-slate-200 hover:bg-slate-700 disabled:opacity-40 rounded-xl text-xs font-medium transition"
+                  className={`px-3 py-2 disabled:opacity-40 rounded-xl text-xs font-medium transition ${
+                    isDark
+                      ? 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+                      : 'bg-slate-100 text-slate-800 hover:bg-slate-200 border border-slate-200'
+                  }`}
                 >
                   Adicionar Link
                 </button>
               </div>
               {/* Pré-visualização de como o card aparece na vitrine pública */}
-              <div className="p-3.5 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-2.5">
+              <div className={`p-3.5 rounded-2xl border space-y-2.5 ${
+                isDark ? 'bg-slate-950/90 border-slate-800' : 'bg-slate-50 border-slate-200'
+              }`}>
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  <span className={`text-[11px] font-bold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                     Pré-visualização na Vitrine
                   </span>
                   <span className="text-[10px] text-slate-500">
                     Atualiza em tempo real antes de salvar
                   </span>
                 </div>
-                <div className="max-w-xs rounded-2xl overflow-hidden border border-slate-800 bg-slate-900 shadow-sm">
-                  <div className="relative aspect-[16/10] bg-slate-950 flex items-center justify-center overflow-hidden">
+                <div className={`max-w-xs rounded-2xl overflow-hidden border shadow-sm ${
+                  isDark ? 'border-slate-800 bg-slate-900' : 'border-slate-200 bg-white'
+                }`}>
+                  <div className={`relative aspect-[16/10] flex items-center justify-center overflow-hidden ${
+                    isDark ? 'bg-slate-950' : 'bg-slate-100'
+                  }`}>
                     {imagesList[0] ? (
                       <SafeImage
                         src={imagesList[0]}
@@ -914,7 +985,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     )}
                   </div>
                   <div className="p-3 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wide text-blue-400">
+                    <span className={`text-[10px] font-bold uppercase tracking-wide ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>
                       {store.type === 'produto'
                         ? categoryProduct || 'Geral'
                         : store.type === 'servico'
@@ -923,10 +994,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                         ? `${brand || 'Marca'} ${model || ''}`.trim()
                         : neighborhood || 'Imóvel'}
                     </span>
-                    <p className="text-xs font-bold text-white truncate">
+                    <p className={`text-xs font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
                       {title.trim() || 'Título do anúncio aparecerá aqui'}
                     </p>
-                    <p className="text-xs font-extrabold text-emerald-400">
+                    <p className={`text-xs font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
                       {store.type === 'servico' && priceType === 'sob_consulta'
                         ? 'Sob Consulta'
                         : store.type === 'produto'
@@ -948,13 +1019,15 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   type="checkbox"
                   checked={featured}
                   onChange={(e) => setFeatured(e.target.checked)}
-                  className="w-4 h-4 rounded bg-slate-950 border-slate-800 text-blue-600 focus:ring-0"
+                  className={`w-4 h-4 rounded text-blue-600 focus:ring-0 ${
+                    isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-300'
+                  }`}
                 />
-                <span className="text-xs text-slate-200 font-semibold">
+                <span className={`text-xs font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
                   ⭐ Destacar este item na vitrine
                 </span>
               </label>
-              <p className="text-[11px] text-slate-400 pl-6 leading-relaxed">
+              <p className={`text-[11px] pl-6 leading-relaxed ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                 Itens marcados como Destaque recebem um selo dourado no card e são filtrados quando o visitante clica em “Apenas Destaques” na vitrine.
               </p>
             </div>
@@ -964,76 +1037,76 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           {/* CAMPOS ESPECÍFICOS: MODELO VEÍCULO (VENDA) */}
           {/* ========================================================================= */}
           {store.type === 'veiculo' && (
-            <div className="space-y-4 pt-4 border-t border-slate-800">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-red-400">
+            <div className={`space-y-4 pt-4 border-t ${sectionDividerCls}`}>
+              <h4 className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-red-400' : 'text-red-600'}`}>
                 2. Ficha Técnica do Veículo
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Marca *</label>
+                  <label className={`block text-xs mb-1 ${labelCls}`}>Marca *</label>
                   <input
                     type="text"
                     required
                     placeholder="Ex: Toyota, Honda, BMW"
                     value={brand}
                     onChange={(e) => setBrand(e.target.value)}
-                    className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
+                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Modelo *</label>
+                  <label className={`block text-xs mb-1 ${labelCls}`}>Modelo *</label>
                   <input
                     type="text"
                     required
                     placeholder="Ex: Corolla, Civic, 320i"
                     value={model}
                     onChange={(e) => setModel(e.target.value)}
-                    className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
+                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Versão / Motor</label>
+                  <label className={`block text-xs mb-1 ${labelCls}`}>Versão / Motor</label>
                   <input
                     type="text"
                     placeholder="Ex: 2.0 XEi Flex Aut."
                     value={version}
                     onChange={(e) => setVersion(e.target.value)}
-                    className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
+                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Ano Fab.</label>
+                  <label className={`block text-xs mb-1 ${labelCls}`}>Ano Fab.</label>
                   <input
                     type="number"
                     value={yearFab}
                     onChange={(e) => setYearFab(Number(e.target.value))}
-                    className="w-full bg-slate-950 text-slate-200 text-xs px-3 py-2 rounded-xl border border-slate-800"
+                    className={`w-full text-xs px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Ano Mod.</label>
+                  <label className={`block text-xs mb-1 ${labelCls}`}>Ano Mod.</label>
                   <input
                     type="number"
                     value={yearModel}
                     onChange={(e) => setYearModel(Number(e.target.value))}
-                    className="w-full bg-slate-950 text-slate-200 text-xs px-3 py-2 rounded-xl border border-slate-800"
+                    className={`w-full text-xs px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Quilometragem (KM)</label>
+                  <label className={`block text-xs mb-1 ${labelCls}`}>Quilometragem (KM)</label>
                   <input
                     type="number"
                     value={mileage}
                     onChange={(e) => setMileage(Number(e.target.value))}
-                    className="w-full bg-slate-950 text-slate-200 text-xs px-3 py-2 rounded-xl border border-slate-800"
+                    className={`w-full text-xs px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   />
                 </div>
 
@@ -1047,12 +1120,13 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     colorTheme="blue"
                     showPresets={true}
                     presetsType="veiculo"
+                    isDark={isDark}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs text-slate-300 mb-1">
+                <label className={`block text-xs mb-1 ${labelCls}`}>
                   Opcionais e Acessórios (um por linha)
                 </label>
                 <textarea
@@ -1060,7 +1134,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   placeholder="Ar Condicionado Digital&#10;Bancos de Couro&#10;Teto Solar&#10;Câmera de Ré"
                   value={accessoriesText}
                   onChange={(e) => setAccessoriesText(e.target.value)}
-                  className="w-full bg-slate-950 text-slate-200 text-xs p-3 rounded-xl border border-slate-800 resize-none"
+                  className={`w-full text-xs p-3 rounded-xl border resize-none ${fieldBaseCls}`}
                 />
               </div>
             </div>
@@ -1070,14 +1144,14 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           {/* CAMPOS ESPECÍFICOS: MODELO PRODUTO */}
           {/* ========================================================================= */}
           {store.type === 'produto' && (
-            <div className="space-y-4 pt-4 border-t border-slate-800">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-blue-400">
+            <div className={`space-y-4 pt-4 border-t ${sectionDividerCls}`}>
+              <h4 className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>
                 2. Detalhes do Produto
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label htmlFor="product-category-select" className="block text-xs text-slate-300 mb-1">
+                  <label htmlFor="product-category-select" className={`block text-xs mb-1 ${labelCls}`}>
                     Categoria *
                   </label>
                   {!isCustomProductCategory ? (
@@ -1092,7 +1166,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                           setCategoryProduct(e.target.value);
                         }
                       }}
-                      className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
+                      className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                     >
                       {existingCategories.map((cat) => (
                         <option key={cat} value={cat}>
@@ -1110,7 +1184,9 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                         placeholder="Digite a nova categoria (ex: Marmitas)"
                         value={categoryProduct}
                         onChange={(e) => setCategoryProduct(e.target.value)}
-                        className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-blue-500/60 focus:outline-none"
+                        className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border border-blue-500/60 focus:outline-none ${
+                          isDark ? 'bg-slate-950 text-slate-200' : 'bg-white text-slate-900'
+                        }`}
                       />
                       <button
                         type="button"
@@ -1118,7 +1194,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                           setIsCustomProductCategory(false);
                           if (!categoryProduct.trim()) setCategoryProduct(existingCategories[0] || 'Geral');
                         }}
-                        className="text-[11px] text-blue-400 hover:underline"
+                        className={`text-[11px] hover:underline ${isDark ? 'text-blue-400' : 'text-blue-600'}`}
                       >
                         Escolher das sugestões
                       </button>
@@ -1134,6 +1210,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     value={priceProduct}
                     onChange={setPriceProduct}
                     colorTheme="blue"
+                    isDark={isDark}
                   />
                 </div>
 
@@ -1144,6 +1221,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     value={promotionalPrice}
                     onChange={setPromotionalPrice}
                     colorTheme="emerald"
+                    isDark={isDark}
                   />
                 </div>
               </div>
@@ -1154,14 +1232,14 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           {/* CAMPOS ESPECÍFICOS: MODELO SERVIÇO */}
           {/* ========================================================================= */}
           {store.type === 'servico' && (
-            <div className="space-y-4 pt-4 border-t border-slate-800">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-purple-400">
+            <div className={`space-y-4 pt-4 border-t ${sectionDividerCls}`}>
+              <h4 className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>
                 2. Detalhes do Serviço
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label htmlFor="service-category-select" className="block text-xs text-slate-300 mb-1">
+                  <label htmlFor="service-category-select" className={`block text-xs mb-1 ${labelCls}`}>
                     Categoria *
                   </label>
                   {!isCustomServiceCategory ? (
@@ -1176,7 +1254,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                           setCategoryService(e.target.value);
                         }
                       }}
-                      className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
+                      className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                     >
                       {existingCategories.map((cat) => (
                         <option key={cat} value={cat}>
@@ -1194,7 +1272,9 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                         placeholder="Digite a nova categoria (ex: Elétrica)"
                         value={categoryService}
                         onChange={(e) => setCategoryService(e.target.value)}
-                        className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-purple-500/60 focus:outline-none"
+                        className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border border-purple-500/60 focus:outline-none ${
+                          isDark ? 'bg-slate-950 text-slate-200' : 'bg-white text-slate-900'
+                        }`}
                       />
                       <button
                         type="button"
@@ -1202,7 +1282,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                           setIsCustomServiceCategory(false);
                           if (!categoryService.trim()) setCategoryService(existingCategories[0] || 'Consultoria');
                         }}
-                        className="text-[11px] text-purple-400 hover:underline"
+                        className={`text-[11px] hover:underline ${isDark ? 'text-purple-400' : 'text-purple-600'}`}
                       >
                         Escolher das sugestões
                       </button>
@@ -1211,11 +1291,11 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs text-slate-300 mb-1">Tipo de Preço</label>
+                  <label className={`block text-xs mb-1 ${labelCls}`}>Tipo de Preço</label>
                   <select
                     value={priceType}
                     onChange={(e) => setPriceType(e.target.value as any)}
-                    className="w-full bg-slate-950 text-slate-200 text-xs sm:text-sm px-3 py-2 rounded-xl border border-slate-800"
+                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   >
                     <option value="fixo">Preço Fixo</option>
                     <option value="a_partir_de">A partir de</option>
@@ -1230,12 +1310,13 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     value={priceService}
                     onChange={setPriceService}
                     colorTheme="purple"
+                    isDark={isDark}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs text-slate-300 mb-1">
+                <label className={`block text-xs mb-1 ${labelCls}`}>
                   Itens Inclusos no Pacote (um por linha)
                 </label>
                 <textarea
@@ -1243,18 +1324,22 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   placeholder="Briefing inicial&#10;Plantas Baixas e 3D&#10;Lista de Fornecedores"
                   value={includedText}
                   onChange={(e) => setIncludedText(e.target.value)}
-                  className="w-full bg-slate-950 text-slate-200 text-xs p-3 rounded-xl border border-slate-800 resize-none"
+                  className={`w-full text-xs p-3 rounded-xl border resize-none ${fieldBaseCls}`}
                 />
               </div>
             </div>
           )}
 
           {/* Footer com Botões */}
-          <div className="pt-4 border-t border-slate-800 flex items-center justify-end space-x-3">
+          <div className={`pt-4 border-t flex items-center justify-end space-x-3 ${sectionDividerCls}`}>
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition"
+              className={`px-4 py-2.5 rounded-xl text-xs font-medium transition ${
+                isDark
+                  ? 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
+              }`}
             >
               Cancelar
             </button>

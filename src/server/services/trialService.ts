@@ -46,7 +46,7 @@ function mapPgStoreRow(r: any): StoreProfile {
     email: r.email || r.owner_email || '',
     phone: r.telefone || '',
     address: r.endereco || config.address || '',
-    city: r.cidade || 'São Paulo',
+    city: r.cidade || 'Belém',
     state: normalizeStateUF(r.estado || config.state),
     plan: r.plano || r.plano_tier || 'starter',
     monthlyFee: parseFloat(r.mensalidade) || 30,

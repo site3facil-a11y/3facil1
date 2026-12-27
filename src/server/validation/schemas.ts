@@ -53,7 +53,7 @@ const BR_STATE_MAP: Record<string, string> = {
 
 export function normalizeStateUF(rawState?: string | null): string {
   const trimmed = (rawState || '').trim();
-  if (!trimmed) return 'SP';
+  if (!trimmed) return 'PA';
   const asciiLower = trimmed
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -63,7 +63,7 @@ export function normalizeStateUF(rawState?: string | null): string {
     return BR_STATE_MAP[asciiLower];
   }
   const letters = asciiLower.replace(/[^a-z]/g, '').toUpperCase();
-  return (letters.slice(0, 2) || 'SP');
+  return (letters.slice(0, 2) || 'PA');
 }
 
 // ==========================================
@@ -127,8 +127,8 @@ export const createStoreSchema = z.object({
   ownerEmail: z.string().trim().email().max(255).optional(),
   ownerPhone: z.string().trim().max(30).optional(),
   address: z.string().trim().max(255).optional().default(''),
-  city: z.string().trim().max(100).optional().default('São Paulo'),
-  state: z.string().trim().max(50).optional().default('SP'),
+  city: z.string().trim().max(100).optional().default('Belém'),
+  state: z.string().trim().max(50).optional().default('PA'),
   plan: z.enum(['starter', 'pro', 'enterprise', 'personalizado']).optional().default('pro'),
   planName: z.string().trim().max(100).optional(),
   monthlyFee: z.number().min(0).max(100000).optional().default(30),

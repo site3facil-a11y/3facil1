@@ -472,8 +472,8 @@ export async function initDatabase(force: boolean = false) {
           whatsapp VARCHAR(30) NOT NULL,
           phone VARCHAR(30) DEFAULT '',
           address VARCHAR(255) DEFAULT '',
-          city VARCHAR(100) DEFAULT 'São Paulo',
-          state VARCHAR(10) DEFAULT 'SP',
+          city VARCHAR(100) DEFAULT 'Belém',
+          state VARCHAR(10) DEFAULT 'PA',
           expires_at TIMESTAMPTZ NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
@@ -889,8 +889,8 @@ export async function seedDatabase(clientParam?: any) {
           im.condoFee || 0,
           im.iptu || 0,
           im.neighborhood || '',
-          im.city || 'São Paulo',
-          im.state || 'SP',
+          im.city || 'Belém',
+          im.state || 'PA',
           im.address || '',
           JSON.stringify(im.amenities || []),
           JSON.stringify(im),
