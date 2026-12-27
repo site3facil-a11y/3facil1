@@ -121,17 +121,12 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
     : undefined;
 
   return (
-    <div className={`relative rounded-3xl overflow-hidden mb-8 shadow-sm transition-colors border ${
-      isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-slate-100'
-    }`} style={brandTheme ? { borderColor: brandTheme.softBorder } : undefined}>
-      {/* Faixa da cor da marca no topo da loja (somente para lojas que personalizaram a cor) */}
-      {brandTheme && (
-        <div
-          data-testid="store-brand-strip"
-          className="h-2 w-full"
-          style={{ backgroundColor: brandTheme.color }}
-        />
-      )}
+    <div
+      data-testid="store-hero-card"
+      className={`relative rounded-3xl overflow-hidden mb-8 shadow-sm transition-colors border ${
+        isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-slate-100'
+      }`}
+    >
       
       {/* Background Banner com Gradiente Suave */}
       <div 

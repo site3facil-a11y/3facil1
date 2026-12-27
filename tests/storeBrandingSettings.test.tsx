@@ -154,9 +154,9 @@ describe('Cor Primária da Marca & Logotipo por Upload', () => {
       </div>
     );
 
-    // Faixa do topo da loja na cor escolhida
-    const strip = screen.getByTestId('store-brand-strip');
-    expect(strip.style.backgroundColor).toBe('rgb(253, 224, 71)');
+    // Cartão principal da loja limpo: SEM faixa e SEM borda colorida
+    expect(screen.queryByTestId('store-brand-strip')).toBeNull();
+    expect(screen.getByTestId('store-hero-card').style.borderColor).toBe('');
 
     // Selo de destaque e botão principal com texto escuro automático sobre amarelo claro
     const featuredBadge = screen.getByTestId('item-featured-badge');
@@ -180,12 +180,19 @@ describe('Cor Primária da Marca & Logotipo por Upload', () => {
     const waLinks = screen.getAllByText(/WhatsApp/i).map((el) => el.closest('a, button'));
     expect(waLinks.some((el) => el?.className.includes('bg-emerald-600'))).toBe(true);
 
-    // Também valida cor escura -> texto branco
+    // Também valida cor escura: sem faixa e sem borda colorida no cartão principal, texto branco nos botões/selos
     const darkStore = makeStore({ themeColor: '#7c2d12', themeColorCustomized: true });
     mockActiveStore = darkStore;
     rerender(
-      <ItemCard item={item} store={darkStore} onClickDetails={() => {}} onOpenProposal={() => {}} />
+      <div>
+        <StoreHero searchTerm="" onSearchChange={() => {}} totalItemsCount={1} />
+        <ItemCard item={item} store={darkStore} onClickDetails={() => {}} onOpenProposal={() => {}} />
+      </div>
     );
+    expect(screen.queryByTestId('store-brand-strip')).toBeNull();
+    expect(screen.getByTestId('store-hero-card').style.borderColor).toBe('');
+    expect(screen.getByTestId('item-featured-badge').style.backgroundColor).toBe('rgb(124, 45, 18)');
+    expect(screen.getByTestId('item-featured-badge').style.color).toBe('rgb(255, 255, 255)');
     expect(screen.getByTestId('item-primary-button').style.backgroundColor).toBe('rgb(124, 45, 18)');
     expect(screen.getByTestId('item-primary-button').style.color).toBe('rgb(255, 255, 255)');
   });
@@ -216,11 +223,13 @@ describe('Cor Primária da Marca & Logotipo por Upload', () => {
     expect(screen.getByRole('button', { name: /Enviar logotipo/i })).toBeTruthy();
     expect(screen.getByText(LOGO_UPLOAD_HELPER_TEXT)).toBeTruthy();
 
-    // Troca a cor e verifica que a prévia ao vivo muda ANTES de salvar
+    // Troca a cor e verifica que a prévia ao vivo muda ANTES de salvar (sem faixa superior)
     const colorInput = screen.getByLabelText('Cor Primária da Marca') as HTMLInputElement;
     fireEvent.change(colorInput, { target: { value: '#dc2626' } });
-    expect(screen.getByTestId('brand-preview-strip').style.backgroundColor).toBe('rgb(220, 38, 38)');
+    expect(screen.queryByTestId('brand-preview-strip')).toBeNull();
+    expect(screen.getByTestId('brand-preview-badge').style.backgroundColor).toBe('rgb(220, 38, 38)');
     expect(screen.getByTestId('brand-preview-primary-btn').style.backgroundColor).toBe('rgb(220, 38, 38)');
+    expect(screen.getByTestId('brand-preview-proposal-btn').style.backgroundColor).toBe('rgb(220, 38, 38)');
     expect(screen.getByTestId('brand-preview-whatsapp-btn').className).toContain('bg-emerald-600');
 
     // Seleciona um arquivo PNG válido e verifica prévia antes de salvar
@@ -309,8 +318,9 @@ describe('Cor Primária da Marca & Logotipo por Upload', () => {
     const imgs = screen.getAllByAltText(oldStore.name) as HTMLImageElement[];
     expect(imgs.some((img) => img.getAttribute('src') === 'https://cdn.exemplo.com/logo-antiga.png')).toBe(true);
 
-    // Sem faixa da cor da marca e botões/selos com estilo padrão de hoje
+    // Sem faixa da cor da marca, sem borda colorida e botões/selos com estilo padrão de hoje
     expect(screen.queryByTestId('store-brand-strip')).toBeNull();
+    expect(screen.getByTestId('store-hero-card').style.borderColor).toBe('');
     expect(screen.getByTestId('item-featured-badge').style.backgroundColor).toBe('');
     expect(screen.getByTestId('item-primary-button').style.backgroundColor).toBe('');
   });

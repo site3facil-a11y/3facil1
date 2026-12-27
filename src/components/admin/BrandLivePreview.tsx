@@ -19,7 +19,6 @@ export const BrandLivePreview: React.FC<BrandLivePreviewProps> = ({
   const displayName = storeName.trim() || 'Sua Loja';
   const initials = displayName.slice(0, 2).toUpperCase();
 
-  const barStyle = tokens ? { backgroundColor: tokens.color } : undefined;
   const badgeStyle = getBrandBadgeStyle(tokens);
   const buttonStyle = getBrandButtonStyle(tokens);
 
@@ -30,13 +29,6 @@ export const BrandLivePreview: React.FC<BrandLivePreviewProps> = ({
         isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-xs'
       }`}
     >
-      {/* Faixa superior da vitrine */}
-      <div
-        data-testid="brand-preview-strip"
-        className="h-2.5 w-full transition-colors"
-        style={barStyle || { backgroundColor: '#2563eb' }}
-      />
-
       <div className="p-3.5 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <span
