@@ -616,12 +616,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   <CurrencyInput
                     label={transactionType === 'venda' ? 'Valor de Venda (R$) *' : 'Valor do Aluguel (R$) *'}
                     required
-                    placeholder="Ex: 1.200.000,00"
+                    placeholder={transactionType === 'venda' ? 'Ex: 1.200.000,00' : 'Ex: 2.500,00'}
                     value={priceProperty}
                     onChange={setPriceProperty}
                     colorTheme="emerald"
-                    showPresets={true}
-                    presetsType="imovel"
                     isDark={isDark}
                   />
                 </div>
@@ -1139,8 +1137,6 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     value={priceCar}
                     onChange={setPriceCar}
                     colorTheme="blue"
-                    showPresets={true}
-                    presetsType="veiculo"
                     isDark={isDark}
                   />
                 </div>

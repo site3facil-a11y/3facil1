@@ -239,7 +239,7 @@ export const createItemSchema = z.object({
 
   // Atributos de Imóveis
   propertyType: z.string().trim().max(50).optional(),
-  transactionType: z.enum(['venda', 'locacao', 'temporada']).optional(),
+  transactionType: z.enum(['venda', 'aluguel', 'locacao', 'temporada']).optional(),
   areaUtil: z.number().nonnegative().finite().optional(),
   areaTotal: z.number().nonnegative().finite().optional(),
   bedrooms: z.number().int().nonnegative().optional(),

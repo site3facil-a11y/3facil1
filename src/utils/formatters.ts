@@ -105,22 +105,39 @@ export const getOrderStageInfo = (status?: string, storeType?: string) => {
   };
 };
 
-// Faz o parsing de valores em reais digitados pelo usuário (ex: "1.500,00", "50000")
+// Faz o parsing de valores em reais digitados pelo usuário (ex: "2.500", "1.500,00", "50000")
 export const parseCurrencyInput = (input: string | number): number => {
-  if (typeof input === 'number') return isNaN(input) ? 0 : input;
+  if (typeof input === 'number') {
+    if (!Number.isFinite(input) || input < 0) return 0;
+    return Number(input.toFixed(2));
+  }
   if (!input || typeof input !== 'string') return 0;
-  
+
   let clean = input.replace(/[^\d.,]/g, '').trim();
   if (!clean) return 0;
 
-  if (clean.includes('.') && clean.includes(',')) {
-    clean = clean.replace(/\./g, '').replace(',', '.');
-  } else if (clean.includes(',')) {
-    clean = clean.replace(',', '.');
+  const hasDot = clean.includes('.');
+  const hasComma = clean.includes(',');
+
+  if (hasDot && hasComma) {
+    if (clean.lastIndexOf(',') > clean.lastIndexOf('.')) {
+      clean = clean.replace(/\./g, '').replace(',', '.');
+    } else {
+      clean = clean.replace(/,/g, '');
+    }
+  } else if (hasComma) {
+    const lastComma = clean.lastIndexOf(',');
+    clean = `${clean.slice(0, lastComma).replace(/,/g, '')}.${clean.slice(lastComma + 1)}`;
+  } else if (hasDot) {
+    const dotCount = (clean.match(/\./g) || []).length;
+    if (dotCount > 1 || /^\d{1,3}(\.\d{3})+$/.test(clean)) {
+      clean = clean.replace(/\./g, '');
+    }
   }
-  
+
   const num = parseFloat(clean);
-  return isNaN(num) ? 0 : num;
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Number(num.toFixed(2));
 };
 
 // Formata valores por extenso / abreviados (ex: "1.5 milhão de reais", "250 mil reais")
