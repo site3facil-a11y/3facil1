@@ -136,7 +136,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   ];
 
   return (
-    <div className="space-y-16 sm:space-y-24 pb-16 animate-in fade-in duration-300">
+    <div className="space-y-14 sm:space-y-16 pb-8 animate-in fade-in duration-300">
       
       {/* 1. HERO SECTION */}
       <section className="relative pt-6 sm:pt-12 text-center max-w-4xl mx-auto px-4">

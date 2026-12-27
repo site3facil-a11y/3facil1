@@ -17,8 +17,8 @@ export const StoreNotFoundView: React.FC<StoreNotFoundViewProps> = ({
   const isDark = theme === 'dark';
 
   return (
-    <div className="py-12 px-4 max-w-3xl mx-auto text-center">
-      <div className={`rounded-3xl border p-8 sm:p-12 shadow-sm ${
+    <div className="py-6 sm:py-8 px-4 max-w-3xl mx-auto text-center">
+      <div className={`rounded-3xl border p-6 sm:p-8 shadow-sm ${
         isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
       }`}>
         <div className="w-16 h-16 rounded-2xl bg-blue-500/10 text-blue-500 flex items-center justify-center mx-auto mb-4">

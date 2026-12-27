@@ -407,7 +407,7 @@ const MainApp: React.FC = () => {
       />
 
       {/* Conteúdo Principal com Error Boundary Individual */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-6">
+      <main className="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 pt-6">
         <ErrorBoundary>
           {viewMode === 'landing' && (
             <Suspense fallback={<PageViewSkeleton isDark={isDark} label="Carregando plataforma..." />}>
@@ -459,7 +459,7 @@ const MainApp: React.FC = () => {
           )}
 
           {(viewMode === 'admin' || viewMode === 'master') && !currentUser && (
-            <div className={`max-w-md mx-auto my-16 p-8 rounded-3xl border text-center space-y-4 ${
+            <div className={`max-w-md mx-auto my-8 p-8 rounded-3xl border text-center space-y-4 ${
               isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
             }`}>
               <h2 className="text-lg font-bold">Autenticação Necessária</h2>
@@ -505,7 +505,7 @@ const MainApp: React.FC = () => {
                 />
               </Suspense>
             ) : isHydrating ? (
-              <div className="py-24 flex flex-col items-center justify-center gap-3 text-slate-400">
+              <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-400">
                 <div className="h-8 w-8 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" />
                 <span className="text-sm font-medium">Carregando vitrine...</span>
               </div>

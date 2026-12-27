@@ -120,7 +120,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   // Se por algum motivo a loja ativa ainda estiver sendo carregada
   if (!activeStore) {
     return (
-      <div className="py-24 flex flex-col items-center justify-center text-center">
+      <div className="py-12 flex flex-col items-center justify-center text-center">
         <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mb-4"></div>
         <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Carregando dados da vitrine...</p>
       </div>
@@ -283,10 +283,15 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     });
   }, [currentStoreItems, searchQuery, filters]);
 
+  const activeItemsCount = useMemo(
+    () => currentStoreItems.filter((item) => (item.status as string) !== 'inativo' && item.status !== 'pausado').length,
+    [currentStoreItems]
+  );
+
   const generalWaUrl = activeStore.whatsapp ? generateGeneralWhatsAppLink(activeStore) : '#';
 
   return (
-    <div className="space-y-6 pb-40 sm:pb-36">
+    <div className="space-y-6 pb-8 sm:pb-6">
       
       {/* 1. Hero da Loja com Busca */}
       <StoreHero
@@ -314,28 +319,42 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
 
       {/* 3. Grid de Anúncios */}
       {filteredItems.length === 0 ? (
-        <div className={`border rounded-3xl p-12 text-center shadow-sm ${
-          isDark ? 'bg-slate-900 border-slate-800 text-slate-400' : 'bg-white border-slate-200 text-slate-600'
-        }`}>
-          <PackageSearch className="h-12 w-12 mx-auto text-slate-400 mb-3" />
-          <h3 className={`text-base font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>Nenhum anúncio encontrado</h3>
-          <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
-            Não encontramos resultados para a sua busca ou filtros selecionados. Tente limpar os filtros ou buscar por outros termos.
-          </p>
-          <button
-            onClick={() => {
-              setFilters(initialFilters);
-              setSearchQuery('');
-            }}
-            className={`mt-4 px-4 py-2 rounded-xl text-xs font-medium transition border ${
-              isDark 
-                ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700' 
-                : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200'
-            }`}
-          >
-            Limpar Filtros e Ver Todos
-          </button>
-        </div>
+        activeItemsCount === 0 ? (
+          <div className={`border rounded-3xl p-6 sm:p-8 text-center shadow-sm ${
+            isDark ? 'bg-slate-900 border-slate-800 text-slate-400' : 'bg-white border-slate-200 text-slate-600'
+          }`}>
+            <PackageSearch className="h-9 w-9 mx-auto text-slate-400 mb-2" />
+            <h3 className={`text-sm sm:text-base font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              Vitrine em preparação
+            </h3>
+            <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+              Esta loja ainda está cadastrando seus itens. Enquanto isso, você pode falar diretamente com nossa equipe logo abaixo.
+            </p>
+          </div>
+        ) : (
+          <div className={`border rounded-3xl p-8 sm:p-10 text-center shadow-sm ${
+            isDark ? 'bg-slate-900 border-slate-800 text-slate-400' : 'bg-white border-slate-200 text-slate-600'
+          }`}>
+            <PackageSearch className="h-10 w-10 mx-auto text-slate-400 mb-2.5" />
+            <h3 className={`text-base font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>Nenhum anúncio encontrado</h3>
+            <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+              Não encontramos resultados para a sua busca ou filtros selecionados. Tente limpar os filtros ou buscar por outros termos.
+            </p>
+            <button
+              onClick={() => {
+                setFilters(initialFilters);
+                setSearchQuery('');
+              }}
+              className={`mt-4 px-4 py-2 rounded-xl text-xs font-medium transition border ${
+                isDark 
+                  ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700' 
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200'
+              }`}
+            >
+              Limpar Filtros e Ver Todos
+            </button>
+          </div>
+        )
       ) : (
         <div>
           <div className="flex items-center justify-between mb-4">
@@ -369,7 +388,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       )}
 
       {/* 4. Rodapé Informativo da Loja com Conversão Direta */}
-      <div className={`mt-12 border rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm ${
+      <div className={`border rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm ${
         isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
       }`}>
         <div className="space-y-1.5 text-center md:text-left">
@@ -413,7 +432,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       </div>
 
       {/* 5. Barra de Confiança e Conformidade Legal */}
-      <div className={`mt-8 pt-6 border-t flex flex-col sm:flex-row items-center justify-between gap-4 text-xs ${
+      <div className={`pt-5 border-t flex flex-col sm:flex-row items-center justify-between gap-4 text-xs ${
         isDark ? 'border-slate-800/80 text-slate-500' : 'border-slate-200 text-slate-500'
       }`}>
         <div className="flex items-center gap-2">
@@ -454,13 +473,6 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
             <Lock className="h-3.5 w-3.5" />
             <span>Privacidade & LGPD</span>
           </button>
-
-          <a
-            href="/"
-            className="text-blue-500 hover:text-blue-400 font-semibold"
-          >
-            Criar Minha Loja Grátis
-          </a>
         </div>
       </div>
 
