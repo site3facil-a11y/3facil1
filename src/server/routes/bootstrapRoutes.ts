@@ -6,6 +6,7 @@ import { DEFAULT_PLATFORM_SETTINGS } from '../../data/demoStores.js';
 import { StoreProfile, StoreItem, ProposalLead } from '../../types/store.js';
 import { normalizeStoreType, normalizeStateUF } from '../validation/schemas.js';
 import { normalizeYmdDate } from '../../utils/trial.js';
+import { normalizeBillingHistory } from '../../utils/billing.js';
 
 const router = Router();
 
@@ -119,6 +120,10 @@ router.get('/bootstrap', authenticateToken, async (req: Request, res: Response) 
             trialContractEmailLastAttemptAt: safeIsoDate(r.trial_contract_email_last_attempt_at) || config.trialContractEmailLastAttemptAt || null,
             trialContractEmailNextRetryAt: safeIsoDate(r.trial_contract_email_next_retry_at) || config.trialContractEmailNextRetryAt || null,
             trialContractAcceptedAt: safeIsoDate(r.trial_contract_accepted_at) || config.trialContractAcceptedAt || null,
+            billingStatus: r.billing_status ?? config.billingStatus ?? null,
+            billingDueDate: normalizeYmdDate(r.billing_due_date) || normalizeYmdDate(config.billingDueDate) || null,
+            amountDue: r.amount_due !== null && r.amount_due !== undefined ? Number(r.amount_due) : (config.amountDue ?? null),
+            billingHistory: normalizeBillingHistory(r.billing_history ?? config.billingHistory),
             createdAt: safeIsoDate(r.created_at, new Date().toISOString())!
           } as StoreProfile;
         });
@@ -262,9 +267,12 @@ router.get('/bootstrap', authenticateToken, async (req: Request, res: Response) 
       return res.status(403).json({ error: { code: 'FORBIDDEN', message: 'Acesso negado.' } });
     }
 
-    // Sanitizar credenciais
+    // Sanitizar credenciais e histórico financeiro restrito ao superadmin
     const sanitizedStores = filteredStores.map(s => {
       const { password, password_hash, ...safeStore } = s as any;
+      if (userRole !== 'superadmin') {
+        delete safeStore.billingHistory;
+      }
       return safeStore;
     });
 

@@ -421,7 +421,7 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
       fireEvent.change(screen.getByPlaceholderText(/Mínimo 8 caracteres/i), {
         target: { value: 'Senha123' }
       });
-      fireEvent.change(screen.getByPlaceholderText(/Rua das Flores, 120/i), {
+      fireEvent.change(screen.getByPlaceholderText(/Av\. Nazaré, 1200/i), {
         target: { value: 'Av. Brasil, 500 - Centro' }
       });
       fireEvent.change(screen.getByPlaceholderText(/Belém\/PA/i), {
@@ -448,7 +448,7 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
     it('exibe campos Endereço e Cidade/UF e valida senha com mínimo de 8 caracteres', async () => {
       render(<StoreCreatorModal isOpen={true} onClose={onCloseMock} />);
 
-      expect(screen.getByPlaceholderText(/Rua das Flores, 120/i)).not.toBeNull();
+      expect(screen.getByPlaceholderText(/Av\. Nazaré, 1200/i)).not.toBeNull();
       expect(screen.getByPlaceholderText(/Belém\/PA/i)).not.toBeNull();
       expect((screen.getByPlaceholderText(/Belém\/PA/i) as HTMLInputElement).value).toBe('Belém/PA');
       expect(screen.queryByPlaceholderText(/^Ex: SP$/i)).toBeNull();

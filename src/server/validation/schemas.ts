@@ -189,6 +189,21 @@ export const updateStoreSchema = z.object({
   configuracoes: z.record(z.string(), z.any()).optional()
 }).strict();
 
+export const billingActionSchema = z.object({
+  action: z.enum([
+    'pagamento',
+    'zerar_aberto',
+    'marcar_cortesia',
+    'voltar_cobrar',
+    'pausar',
+    'reativar'
+  ]),
+  amount: z.number().nonnegative().finite().max(100000).optional(),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'Data de vencimento inválida (use AAAA-MM-DD).' }).optional(),
+  referenceMonth: z.string().regex(/^\d{4}-\d{2}$/, { message: 'Mês de referência inválido (use AAAA-MM).' }).optional(),
+  note: z.string().trim().max(500).optional()
+}).strict();
+
 // ==========================================
 // 3. SCHEMAS DE ITENS DO CATÁLOGO
 // ==========================================

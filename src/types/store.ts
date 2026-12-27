@@ -2,6 +2,26 @@ export type StoreType = 'veiculo' | 'imovel' | 'produto' | 'servico';
 export type SaaSPlanTier = 'starter' | 'pro' | 'enterprise' | 'personalizado';
 export type SubscriptionStatus = 'ativo' | 'pendente' | 'trial' | 'suspenso';
 export type TrialStatus = 'em_degustacao' | 'aguardando_decisao' | 'ativo_pago' | 'encerrado';
+export type BillingStatus = 'degustacao' | 'pagante' | 'cortesia' | 'pausada' | 'inadimplente';
+export type BillingHistoryAction =
+  | 'pagamento'
+  | 'zerar_aberto'
+  | 'marcar_cortesia'
+  | 'voltar_cobrar'
+  | 'pausar'
+  | 'reativar';
+
+export interface BillingHistoryEntry {
+  id: string;
+  action: BillingHistoryAction;
+  label: string;
+  amount?: number;
+  date: string; // ISO timestamp
+  dueDate?: string; // YYYY-MM-DD
+  referenceMonth?: string; // YYYY-MM
+  performedBy?: string;
+  note?: string;
+}
 
 export interface CurrentUser {
   id: string;
@@ -43,12 +63,18 @@ export interface StoreProfile {
   ownerDocument?: string; // CPF ou CNPJ
   plan: SaaSPlanTier; // Plano contratado
   planName?: string; // Nome exibido do plano, ex: 'Plano Profissional'
-  monthlyFee: number; // Valor da Mensalidade em R$, ex: 99.00
+  monthlyFee: number; // Valor da Mensalidade em R$, ex: 30.00
   subscriptionStatus: SubscriptionStatus; // Status da assinatura
   nextDueDate: string; // Próximo Vencimento (YYYY-MM-DD ou formato amigável)
   lastPaymentDate?: string; // Data do último pagamento confirmado
   isPublished: boolean; // Se a vitrine está ativa online ou suspensa pelo Super Admin
   internalNotes?: string; // Anotações internas do Administrador da Plataforma
+
+  // Controle de cobrança (Painel Master — null/undefined para clientes antigos até classificação manual)
+  billingStatus?: BillingStatus | null;
+  billingDueDate?: string | null; // Vencimento do mês (YYYY-MM-DD)
+  amountDue?: number | null; // Valor em aberto (R$)
+  billingHistory?: BillingHistoryEntry[]; // Histórico de ações e pagamentos
 
   // Degustação gratuita de 3 meses (null/undefined para clientes antigos)
   trialStartedAt?: string | null;

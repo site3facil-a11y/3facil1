@@ -441,6 +441,37 @@ export const apiService = {
     }
   },
 
+  async applyStoreBillingAction(
+    storeId: string,
+    payload: {
+      action: 'pagamento' | 'zerar_aberto' | 'marcar_cortesia' | 'voltar_cobrar' | 'pausar' | 'reativar';
+      amount?: number;
+      dueDate?: string;
+      referenceMonth?: string;
+      note?: string;
+    }
+  ): Promise<{ success: boolean; store?: StoreProfile; error?: string }> {
+    try {
+      const res = await apiFetch(`/api/stores/${encodeURIComponent(storeId)}/billing`, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        return {
+          success: false,
+          error: data?.error?.message || data?.error || `Erro ao registrar ação de cobrança (HTTP ${res.status}).`
+        };
+      }
+      return { success: true, store: data.store };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Erro de conexão ao registrar ação de cobrança.'
+      };
+    }
+  },
+
   async updateStorePartial(
     storeId: string,
     updates: Partial<Pick<StoreProfile, 'bannerUrl' | 'logoUrl' | 'name' | 'slogan' | 'description' | 'themeColor'>>

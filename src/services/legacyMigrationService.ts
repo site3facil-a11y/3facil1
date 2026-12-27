@@ -79,7 +79,7 @@ export function migrateLegacy3FacilData(legacyJsonPath: string, targetDbPath?: s
         id: `imv_${id}`,
         legacy_id: id,
         codigo: imv.codigo || imv.referencia || `3F-${id.padStart(4, '0')}`,
-        title: imv.titulo || `${imv.tipo || 'Imóvel'} em ${imv.bairro || 'Localização Nobre'}, ${imv.cidade || 'São Paulo'}`,
+        title: imv.titulo || `${imv.tipo || 'Imóvel'} em ${imv.bairro || 'Localização Nobre'}, ${imv.cidade || 'Belém'}`,
         description: imv.descricao || imv.observacoes || 'Excelente oportunidade anunciada no portal 3Fácil.',
         category: 'imoveis',
         tipo: imv.tipo || 'Apartamento',
@@ -101,8 +101,8 @@ export function migrateLegacy3FacilData(legacyJsonPath: string, targetDbPath?: s
           numero: imv.numero || '',
           complemento: imv.complemento || '',
           bairro: imv.bairro || '',
-          cidade: imv.cidade || 'São Paulo',
-          estado: imv.estado || imv.uf || 'SP'
+          cidade: imv.cidade || 'Belém',
+          estado: imv.estado || imv.uf || 'PA'
         },
         image: fotoPrincipal || '/uploads/demo/photo-1560518883-ce09059eeffa.jpg',
         images: imvFotos.length > 0 ? imvFotos : (fotoPrincipal ? [fotoPrincipal] : []),

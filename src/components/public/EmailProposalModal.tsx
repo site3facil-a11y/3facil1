@@ -31,6 +31,12 @@ import {
 } from 'lucide-react';
 import { StoreItem, StoreProfile, ProposalLead } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
+import {
+  getAddressSuggestions,
+  getMetroNeighborhoodPlaceholder,
+  getMetroStreetPlaceholder,
+  getNeighborhoodSuggestions,
+} from '../../data/belemAddresses';
 import { 
   formatCurrency, 
   generateMailtoLink, 
@@ -532,11 +538,18 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
                           <input
                             type="text"
                             required
-                            placeholder="Ex: Av. Paulista, 1500"
+                            autoComplete="off"
+                            list="proposal-delivery-street-suggestions"
+                            placeholder={getMetroStreetPlaceholder(store.city)}
                             value={deliveryStreet}
                             onChange={(e) => setDeliveryStreet(e.target.value)}
                             className={inputClass}
                           />
+                          <datalist id="proposal-delivery-street-suggestions">
+                            {getAddressSuggestions(store.city, store.state).map((suggestion) => (
+                              <option key={suggestion} value={suggestion} />
+                            ))}
+                          </datalist>
                         </div>
 
                         <div>
@@ -544,11 +557,18 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
                           <input
                             type="text"
                             required
-                            placeholder="Ex: Bela Vista"
+                            autoComplete="off"
+                            list="proposal-delivery-neighborhood-suggestions"
+                            placeholder={getMetroNeighborhoodPlaceholder(store.city)}
                             value={deliveryNeighborhood}
                             onChange={(e) => setDeliveryNeighborhood(e.target.value)}
                             className={inputClass}
                           />
+                          <datalist id="proposal-delivery-neighborhood-suggestions">
+                            {getNeighborhoodSuggestions(store.city, store.state).map((suggestion) => (
+                              <option key={suggestion} value={suggestion} />
+                            ))}
+                          </datalist>
                         </div>
 
                         <div>

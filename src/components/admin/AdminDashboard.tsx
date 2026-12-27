@@ -51,6 +51,12 @@ import { SafeImage } from '../common/SafeImage';
 import { PanelSkeleton, ModalSkeleton } from '../common/SuspenseFallbacks';
 import { formatCurrency, formatNumber, generateProposalWhatsAppLink } from '../../utils/formatters';
 import { formatTrialDateBr } from '../../utils/trial';
+import {
+  getAddressSuggestions,
+  getMetroNeighborhoodPlaceholder,
+  getMetroStreetPlaceholder,
+  getNeighborhoodSuggestions,
+} from '../../data/belemAddresses';
 
 import { AdminPanelTab } from '../../utils/urlRouting';
 
@@ -1285,15 +1291,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </label>
                   <input
                     type="text"
+                    autoComplete="off"
+                    list="admin-store-address-suggestions"
                     value={storeAddress}
                     onChange={(e) => setStoreAddress(e.target.value)}
-                    placeholder="Ex: Av. Nazaré, 1200 - Sala 402"
+                    placeholder={getMetroStreetPlaceholder(storeCity)}
                     className={`w-full px-3.5 py-2.5 rounded-xl text-xs border transition outline-none ${
                       isDark 
                         ? 'bg-slate-900 border-slate-800 text-white focus:border-blue-500' 
                         : 'bg-white border-slate-300 text-slate-900 focus:border-blue-500'
                     }`}
                   />
+                  <datalist id="admin-store-address-suggestions">
+                    {getAddressSuggestions(storeCity, storeState).map((suggestion) => (
+                      <option key={suggestion} value={suggestion} />
+                    ))}
+                  </datalist>
                 </div>
 
                 <div>
@@ -1302,15 +1315,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </label>
                   <input
                     type="text"
+                    autoComplete="off"
+                    list="admin-store-neighborhood-suggestions"
                     value={storeNeighborhood}
                     onChange={(e) => setStoreNeighborhood(e.target.value)}
-                    placeholder="Ex: Nazaré"
+                    placeholder={getMetroNeighborhoodPlaceholder(storeCity)}
                     className={`w-full px-3.5 py-2.5 rounded-xl text-xs border transition outline-none ${
                       isDark 
                         ? 'bg-slate-900 border-slate-800 text-white focus:border-blue-500' 
                         : 'bg-white border-slate-300 text-slate-900 focus:border-blue-500'
                     }`}
                   />
+                  <datalist id="admin-store-neighborhood-suggestions">
+                    {getNeighborhoodSuggestions(storeCity, storeState).map((suggestion) => (
+                      <option key={suggestion} value={suggestion} />
+                    ))}
+                  </datalist>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2">
@@ -1320,6 +1340,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     </label>
                     <input
                       type="text"
+                      autoComplete="off"
+                      list="admin-store-city-suggestions"
                       value={storeCity}
                       onChange={(e) => setStoreCity(e.target.value)}
                       placeholder="Belém"
@@ -1329,6 +1351,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           : 'bg-white border-slate-300 text-slate-900 focus:border-blue-500'
                       }`}
                     />
+                    <datalist id="admin-store-city-suggestions">
+                      <option value="Belém" />
+                      <option value="Ananindeua" />
+                      <option value="Icoaraci" />
+                      <option value="Marituba" />
+                      <option value="Benevides" />
+                    </datalist>
                   </div>
                   <div>
                     <label className={`block text-xs font-semibold mb-1.5 ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>

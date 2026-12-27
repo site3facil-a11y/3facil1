@@ -315,6 +315,18 @@ export async function runMigrations(client: any): Promise<void> {
             WHERE trial_status IS NOT NULL;
         `);
       }
+    },
+    {
+      id: '009_client_billing_control',
+      description: 'Adiciona colunas de controle de cobrança e histórico de pagamentos em usuarios.lojas (sem alterar cadastros existentes)',
+      up: async (dbClient: any) => {
+        await dbClient.query(`
+          ALTER TABLE usuarios.lojas ADD COLUMN IF NOT EXISTS billing_status VARCHAR(30) NULL;
+          ALTER TABLE usuarios.lojas ADD COLUMN IF NOT EXISTS billing_due_date DATE NULL;
+          ALTER TABLE usuarios.lojas ADD COLUMN IF NOT EXISTS amount_due NUMERIC(10, 2) NULL;
+          ALTER TABLE usuarios.lojas ADD COLUMN IF NOT EXISTS billing_history JSONB NOT NULL DEFAULT '[]'::jsonb;
+        `);
+      }
     }
   ];
 
@@ -418,6 +430,10 @@ export async function initDatabase(force: boolean = false) {
           trial_contract_email_last_attempt_at TIMESTAMPTZ NULL,
           trial_contract_email_next_retry_at TIMESTAMPTZ NULL,
           trial_contract_accepted_at TIMESTAMPTZ NULL,
+          billing_status VARCHAR(30) NULL,
+          billing_due_date DATE NULL,
+          amount_due NUMERIC(10, 2) NULL,
+          billing_history JSONB NOT NULL DEFAULT '[]'::jsonb,
           created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
         );

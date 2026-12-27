@@ -29,6 +29,10 @@ import { useStoreContext } from '../../context/StoreContext';
 import { formatCurrency } from '../../utils/formatters';
 import { CurrencyInput } from '../common/CurrencyInput';
 import { SafeImage } from '../common/SafeImage';
+import {
+  getMetroNeighborhoodPlaceholder,
+  getNeighborhoodSuggestions,
+} from '../../data/belemAddresses';
 
 const DEFAULT_PRODUCT_CATEGORIES = [
   'Geral',
@@ -698,21 +702,38 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="Ex: Umarizal, Nazaré, Marco"
+                    autoComplete="off"
+                    list="item-form-neighborhood-suggestions"
+                    placeholder={getMetroNeighborhoodPlaceholder(cityProperty)}
                     value={neighborhood}
                     onChange={(e) => setNeighborhood(e.target.value)}
                     className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   />
+                  <datalist id="item-form-neighborhood-suggestions">
+                    {getNeighborhoodSuggestions(cityProperty, store.state).map((suggestion) => (
+                      <option key={suggestion} value={suggestion} />
+                    ))}
+                  </datalist>
                 </div>
 
                 <div>
                   <label className={`block text-xs mb-1 ${labelCls}`}>Cidade</label>
                   <input
                     type="text"
+                    autoComplete="off"
+                    list="item-form-city-suggestions"
+                    placeholder="Belém"
                     value={cityProperty}
                     onChange={(e) => setCityProperty(e.target.value)}
                     className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   />
+                  <datalist id="item-form-city-suggestions">
+                    <option value="Belém" />
+                    <option value="Ananindeua" />
+                    <option value="Icoaraci" />
+                    <option value="Marituba" />
+                    <option value="Benevides" />
+                  </datalist>
                 </div>
               </div>
 

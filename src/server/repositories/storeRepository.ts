@@ -3,6 +3,7 @@ import { pool } from '../../../server/postgres.js';
 import { StoreProfile } from '../../types/store.js';
 import { normalizeStoreType, normalizeStateUF } from '../validation/schemas.js';
 import { normalizeYmdDate } from '../../utils/trial.js';
+import { normalizeBillingHistory } from '../../utils/billing.js';
 
 export const storeRepository = {
   async slugExists(slug: string, existingClient?: PoolClient): Promise<boolean> {
@@ -61,6 +62,10 @@ export const storeRepository = {
         trialContractEmailLastAttemptAt: r.trial_contract_email_last_attempt_at ? new Date(r.trial_contract_email_last_attempt_at).toISOString() : (config.trialContractEmailLastAttemptAt ?? null),
         trialContractEmailNextRetryAt: r.trial_contract_email_next_retry_at ? new Date(r.trial_contract_email_next_retry_at).toISOString() : (config.trialContractEmailNextRetryAt ?? null),
         trialContractAcceptedAt: r.trial_contract_accepted_at ? new Date(r.trial_contract_accepted_at).toISOString() : (config.trialContractAcceptedAt ?? null),
+        billingStatus: r.billing_status ?? config.billingStatus ?? null,
+        billingDueDate: normalizeYmdDate(r.billing_due_date) || normalizeYmdDate(config.billingDueDate) || null,
+        amountDue: r.amount_due !== null && r.amount_due !== undefined ? Number(r.amount_due) : (config.amountDue ?? null),
+        billingHistory: normalizeBillingHistory(r.billing_history ?? config.billingHistory),
       } as StoreProfile;
     } finally {
       if (shouldRelease) {
@@ -92,6 +97,7 @@ export const storeRepository = {
           plano_tier, mensalidade, status_assinatura, vencimento_mensalidade, data_ultimo_pagamento,
           owner_name, owner_email, owner_phone, configuracoes, is_published,
           trial_started_at, trial_ends_at, trial_status, trial_contract_email_sent_at, trial_contract_email_attempts,
+          billing_status, billing_due_date, amount_due, billing_history,
           created_at, updated_at
         ) VALUES (
           $1, $2, $3, $4, $5, $6, $7, $8, $9,
@@ -99,7 +105,8 @@ export const storeRepository = {
           $17, $18, $19, $20, $21,
           $22, $23, $24, $25::jsonb, $26,
           $27, $28, $29, $30, $31,
-          $32, CURRENT_TIMESTAMP
+          $32, $33, $34, $35::jsonb,
+          $36, CURRENT_TIMESTAMP
         )
         ON CONFLICT (id) DO UPDATE SET
           nome = EXCLUDED.nome,
@@ -132,6 +139,10 @@ export const storeRepository = {
           trial_status = EXCLUDED.trial_status,
           trial_contract_email_sent_at = EXCLUDED.trial_contract_email_sent_at,
           trial_contract_email_attempts = EXCLUDED.trial_contract_email_attempts,
+          billing_status = EXCLUDED.billing_status,
+          billing_due_date = EXCLUDED.billing_due_date,
+          amount_due = EXCLUDED.amount_due,
+          billing_history = EXCLUDED.billing_history,
           updated_at = CURRENT_TIMESTAMP
       `, [
         store.id,
@@ -165,6 +176,10 @@ export const storeRepository = {
         store.trialStatus ?? null,
         store.trialContractEmailSentAt ? new Date(store.trialContractEmailSentAt) : null,
         store.trialContractEmailAttempts ?? 0,
+        store.billingStatus ?? null,
+        normalizeYmdDate(store.billingDueDate),
+        store.amountDue !== null && store.amountDue !== undefined ? Number(store.amountDue) : null,
+        JSON.stringify(normalizeBillingHistory(store.billingHistory)),
         store.createdAt ? new Date(store.createdAt) : new Date()
       ]);
 
@@ -217,6 +232,11 @@ export const storeRepository = {
           vencimento_mensalidade = COALESCE($22, vencimento_mensalidade),
           data_ultimo_pagamento = COALESCE($23, data_ultimo_pagamento),
           is_published = COALESCE($24, is_published),
+          billing_status = CASE WHEN $27::boolean THEN $28 ELSE billing_status END,
+          billing_due_date = CASE WHEN $29::boolean THEN $30::date ELSE billing_due_date END,
+          amount_due = CASE WHEN $31::boolean THEN $32::numeric ELSE amount_due END,
+          billing_history = CASE WHEN $33::boolean THEN $34::jsonb ELSE billing_history END,
+          trial_status = CASE WHEN $35::boolean THEN $36 ELSE trial_status END,
           configuracoes = CASE 
             WHEN configuracoes IS NULL THEN $25::jsonb 
             ELSE configuracoes || $25::jsonb 
@@ -254,7 +274,17 @@ export const storeRepository = {
           ...(normalizedType ? { type: normalizedType } : {}),
           ...(normalizedState ? { state: normalizedState } : {})
         }),
-        id
+        id,
+        Object.prototype.hasOwnProperty.call(updates, 'billingStatus'),
+        updates.billingStatus ?? null,
+        Object.prototype.hasOwnProperty.call(updates, 'billingDueDate'),
+        normalizeYmdDate(updates.billingDueDate),
+        Object.prototype.hasOwnProperty.call(updates, 'amountDue'),
+        updates.amountDue !== null && updates.amountDue !== undefined ? Number(updates.amountDue) : null,
+        Object.prototype.hasOwnProperty.call(updates, 'billingHistory'),
+        JSON.stringify(normalizeBillingHistory(updates.billingHistory)),
+        Object.prototype.hasOwnProperty.call(updates, 'trialStatus'),
+        updates.trialStatus ?? null
       ]);
 
       if (res.rows.length === 0) return null;

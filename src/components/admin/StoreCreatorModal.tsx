@@ -22,6 +22,11 @@ import { StoreType, StoreProfile } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
 import { apiService } from '../../services/apiService';
 import { sanitizeStoreSlug, isReservedStoreSlug } from '../../utils/urlRouting';
+import {
+  METRO_BELEM_CITIES,
+  getAddressSuggestions,
+  getMetroStreetPlaceholder,
+} from '../../data/belemAddresses';
 
 export interface ApiErrorPayload {
   status?: number;
@@ -901,13 +906,20 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
                   <input
                     type="text"
                     maxLength={255}
-                    placeholder="Ex: Rua das Flores, 120 - Centro"
+                    autoComplete="off"
+                    list="store-creator-address-suggestions"
+                    placeholder={getMetroStreetPlaceholder(cityState)}
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${
                       isDark ? 'bg-slate-950 text-slate-200 border-slate-800' : 'bg-slate-50 text-slate-900 border-slate-300'
                     }`}
                   />
+                  <datalist id="store-creator-address-suggestions">
+                    {getAddressSuggestions(cityState).map((suggestion) => (
+                      <option key={suggestion} value={suggestion} />
+                    ))}
+                  </datalist>
                 </div>
 
                 <div>
@@ -915,6 +927,8 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
                   <input
                     type="text"
                     maxLength={105}
+                    autoComplete="off"
+                    list="store-creator-city-suggestions"
                     placeholder="Ex: Belém/PA"
                     value={cityState}
                     onChange={(e) => setCityState(e.target.value)}
@@ -922,6 +936,11 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
                       isDark ? 'bg-slate-950 text-slate-200 border-slate-800' : 'bg-slate-50 text-slate-900 border-slate-300'
                     }`}
                   />
+                  <datalist id="store-creator-city-suggestions">
+                    {METRO_BELEM_CITIES.map((cityOption) => (
+                      <option key={cityOption} value={cityOption} />
+                    ))}
+                  </datalist>
                 </div>
               </div>
             </div>

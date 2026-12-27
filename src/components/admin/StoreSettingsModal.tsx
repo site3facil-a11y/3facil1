@@ -2,6 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { X, Save, Store, Trash2, Eye, EyeOff, ShieldCheck, Phone, Mail, MapPin, Palette } from 'lucide-react';
 import { StoreProfile } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
+import {
+  getMetroNeighborhoodPlaceholder,
+  getNeighborhoodSuggestions,
+} from '../../data/belemAddresses';
 
 interface StoreSettingsModalProps {
   isOpen: boolean;
@@ -235,10 +239,18 @@ export const StoreSettingsModal: React.FC<StoreSettingsModalProps> = ({
               <label className="block text-xs text-slate-300 mb-1">Bairro</label>
               <input
                 type="text"
+                autoComplete="off"
+                list="store-settings-neighborhood-suggestions"
+                placeholder={getMetroNeighborhoodPlaceholder(city)}
                 value={neighborhood}
                 onChange={(e) => setNeighborhood(e.target.value)}
                 className="w-full bg-slate-950 text-slate-200 text-xs px-3.5 py-2.5 rounded-xl border border-slate-800 focus:outline-none focus:border-blue-500"
               />
+              <datalist id="store-settings-neighborhood-suggestions">
+                {getNeighborhoodSuggestions(city, state).map((suggestion) => (
+                  <option key={suggestion} value={suggestion} />
+                ))}
+              </datalist>
             </div>
 
             <div>
@@ -246,15 +258,26 @@ export const StoreSettingsModal: React.FC<StoreSettingsModalProps> = ({
               <div className="grid grid-cols-3 gap-2">
                 <input
                   type="text"
+                  autoComplete="off"
+                  list="store-settings-city-suggestions"
+                  placeholder="Belém"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   className="col-span-2 bg-slate-950 text-slate-200 text-xs px-3.5 py-2.5 rounded-xl border border-slate-800 focus:outline-none focus:border-blue-500"
                 />
+                <datalist id="store-settings-city-suggestions">
+                  <option value="Belém" />
+                  <option value="Ananindeua" />
+                  <option value="Icoaraci" />
+                  <option value="Marituba" />
+                  <option value="Benevides" />
+                </datalist>
                 <input
                   type="text"
                   value={state}
                   onChange={(e) => setState(e.target.value.toUpperCase())}
                   maxLength={2}
+                  placeholder="PA"
                   className="col-span-1 bg-slate-950 text-slate-200 text-xs uppercase text-center px-2 py-2.5 rounded-xl border border-slate-800 focus:outline-none focus:border-blue-500"
                 />
               </div>

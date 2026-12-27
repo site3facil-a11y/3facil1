@@ -54,6 +54,7 @@ import { StoreProfile, StoreType, SaaSPlanTier, SubscriptionStatus } from '../..
 import { useStoreContext } from '../../context/StoreContext';
 import { formatCurrency } from '../../utils/formatters';
 import { apiService, EmailStatusResponse, DiagnosticResponse, ConfigSource } from '../../services/apiService';
+import { BillingControlPanel } from './BillingControlPanel';
 
 
 interface MasterPlatformManagerProps {
@@ -85,6 +86,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
     getDatabaseStats,
     exportDatabaseJSON,
     resetDatabase,
+    upsertStoreInState,
     theme
   } = useStoreContext();
 
@@ -751,7 +753,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
         sql += `  tipo_imovel, tipo_transacao, area_util_m2, area_total_m2, quartos, suites, banheiros, vagas_garagem, valor_condominio, valor_iptu, bairro, cidade, estado, caracteristicas, dados_extras\n`;
         sql += `) VALUES (\n`;
         sql += `  ${escapeUuid(im.id)}, ${escapeUuid(im.storeId)}, ${escape(im.title)}, 'imovel', ${Number(im.price) || 0}, ${escape(im.description || '')}, ${escapeJson(im.images || [])}, ${Boolean(im.featured)}, ${escape(im.status || 'disponivel')},\n`;
-        sql += `  ${escape(im.propertyType || 'apartamento')}, ${escape(im.transactionType || 'venda')}, ${Number(im.areaUtil) || 80}, ${Number(im.areaTotal) || 100}, ${Number(im.bedrooms) || 2}, ${Number(im.suites) || 1}, ${Number(im.bathrooms) || 2}, ${Number(im.garageSpots) || 1}, ${Number(im.condoFee) || 0}, ${Number(im.iptu) || 0}, ${escape(im.neighborhood || '')}, ${escape(im.city || 'São Paulo')}, ${escape(im.state || 'SP')}, ${escapeJson(im.amenities || [])}, ${escapeJson(im)}\n`;
+        sql += `  ${escape(im.propertyType || 'apartamento')}, ${escape(im.transactionType || 'venda')}, ${Number(im.areaUtil) || 80}, ${Number(im.areaTotal) || 100}, ${Number(im.bedrooms) || 2}, ${Number(im.suites) || 1}, ${Number(im.bathrooms) || 2}, ${Number(im.garageSpots) || 1}, ${Number(im.condoFee) || 0}, ${Number(im.iptu) || 0}, ${escape(im.neighborhood || '')}, ${escape(im.city || 'Belém')}, ${escape(im.state || 'PA')}, ${escapeJson(im.amenities || [])}, ${escapeJson(im)}\n`;
         sql += `) ON CONFLICT (id) DO UPDATE SET titulo = EXCLUDED.titulo, preco = EXCLUDED.preco, status = EXCLUDED.status;\n\n`;
       } else if (item.itemType === 'produto') {
         const pr = item as any;
@@ -1132,7 +1134,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
           }`}
         >
           <CreditCard className="h-4 w-4" />
-          <span>Tabela de Planos SaaS & Preços</span>
+          <span>Clientes & Mensalidades</span>
         </button>
 
         <button
@@ -1762,70 +1764,19 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
         </div>
       )}
 
-      {/* ABA 2: TABELA DE PLANOS SAAS */}
+      {/* ABA 2: CONTROLE DE CLIENTES E MENSALIDADES (PLANO ÚNICO R$ 30,00/MÊS) */}
       {activeTab === 'plans' && (
         <div className="space-y-6">
           
-          <div className="bg-slate-900 border border-slate-800 p-6 rounded-3xl">
-            <div className="max-w-2xl">
-              <h2 className="text-lg font-bold text-white">Planos de Assinatura Recomendados para seus Clientes</h2>
-              <p className="text-xs text-slate-400 mt-1">
-                Estruture suas mensalidades de manutenção e suporte recorrente para cada tipo de cliente na sua plataforma.
-              </p>
-            </div>
-
-            {/* Grid dos Planos */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-6">
-              {plans.map((plan) => (
-                <div
-                  key={plan.id}
-                  className={`bg-slate-950 rounded-2xl p-5 border flex flex-col justify-between relative ${
-                    plan.highlighted
-                      ? 'border-blue-500 shadow-xl shadow-blue-500/10'
-                      : 'border-slate-800'
-                  }`}
-                >
-                  {plan.badge && (
-                    <span className="absolute -top-3 right-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full shadow-md">
-                      {plan.badge}
-                    </span>
-                  )}
-
-                  <div>
-                    <h3 className="text-base font-bold text-white">{plan.name}</h3>
-                    <p className="text-xs text-slate-400 mt-1 min-h-[32px]">{plan.description}</p>
-                    
-                    <div className="mt-4 pt-4 border-t border-slate-800/80">
-                      <div className="text-2xl font-black text-white">
-                        {formatCurrency(plan.price)}
-                        <span className="text-xs font-normal text-slate-400">/mês</span>
-                      </div>
-                      <div className="text-[11px] text-blue-400 font-medium mt-0.5">
-                        {plan.maxItems >= 9999 ? 'Itens Ilimitados' : `Até ${plan.maxItems} itens ativos`}
-                      </div>
-                    </div>
-
-                    <ul className="mt-4 space-y-2 text-xs text-slate-300">
-                      {plan.features.map((feat, idx) => (
-                        <li key={idx} className="flex items-start space-x-2">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="mt-6 pt-4 border-t border-slate-800/80">
-                    <button
-                      onClick={onOpenNewStoreModal}
-                      className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-semibold transition"
-                    >
-                      Cadastrar Cliente neste Plano
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+          <div className={`border p-6 rounded-3xl ${
+            isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
+          }`}>
+            <BillingControlPanel
+              stores={stores}
+              isDark={isDark}
+              onStoreUpdated={upsertStoreInState}
+              onOpenNewStoreModal={onOpenNewStoreModal}
+            />
 
             {/* Simulador de Faturamento SaaS */}
             <div className="mt-8 bg-slate-950 border border-slate-800/90 rounded-2xl p-5">

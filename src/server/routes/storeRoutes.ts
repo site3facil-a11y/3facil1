@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import { authenticateToken, requireSuperAdmin, requireStoreOwner } from '../../middlewares/auth.js';
 import { validateBody } from '../validation/validate.js';
-import { createStoreSchema, updateStoreSchema, normalizeStoreType, normalizeStateUF } from '../validation/schemas.js';
+import { createStoreSchema, updateStoreSchema, billingActionSchema, normalizeStoreType, normalizeStateUF } from '../validation/schemas.js';
 import { storeRepository } from '../repositories/storeRepository.js';
 import { isPostgresAvailable } from '../../../server/postgres.js';
 import { diskStorage, hashTokenSha256 } from '../../../server/diskStorage.js';
@@ -11,6 +11,7 @@ import { StoreProfile } from '../../types/store.js';
 import { sendStoreInviteEmail } from '../../../server/emailService.js';
 import { getTrustedAppUrl } from '../config/env.js';
 import { tokenRepository } from '../repositories/tokenRepository.js';
+import { applyBillingAction } from '../../utils/billing.js';
 
 const router = Router();
 
@@ -182,6 +183,14 @@ router.put(
         delete (updates as any).vencimento_mensalidade;
         delete (updates as any).data_ultimo_pagamento;
         delete (updates as any).is_published;
+        delete (updates as any).billing_status;
+        delete (updates as any).billing_due_date;
+        delete (updates as any).amount_due;
+        delete (updates as any).billing_history;
+        delete (updates as any).billingStatus;
+        delete (updates as any).billingDueDate;
+        delete (updates as any).amountDue;
+        delete (updates as any).billingHistory;
 
         updates.monthlyFee = existing.monthlyFee;
         updates.subscriptionStatus = existing.subscriptionStatus;
@@ -189,6 +198,10 @@ router.put(
         updates.nextDueDate = existing.nextDueDate;
         updates.lastPaymentDate = existing.lastPaymentDate;
         updates.isPublished = existing.isPublished;
+        updates.billingStatus = existing.billingStatus;
+        updates.billingDueDate = existing.billingDueDate;
+        updates.amountDue = existing.amountDue;
+        updates.billingHistory = existing.billingHistory;
       }
 
       if (updates.type) {
@@ -260,6 +273,66 @@ router.delete(
       diskStorage.deleteStore(id);
 
       res.json({ success: true, message: 'Loja e todos os seus itens associados foram removidos com sucesso.' });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
+ * POST /api/stores/:id/billing
+ * Restrito estritamente ao Super Admin. Registra ações de cobrança e histórico imutável no cliente.
+ */
+router.post(
+  '/stores/:id/billing',
+  authenticateToken,
+  requireSuperAdmin,
+  validateBody(billingActionSchema),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { id } = req.params;
+      const pgReady = await isPostgresAvailable();
+
+      let existing: StoreProfile | null | undefined = null;
+      if (pgReady) {
+        existing = await storeRepository.findById(id);
+      }
+      if (!existing) {
+        existing = diskStorage.getStores().find(s => s.id === id) || null;
+      }
+      if (!existing) {
+        throw AppError.notFound('Loja não encontrada.');
+      }
+
+      const { updatedStore, entry } = applyBillingAction(existing, req.body, {
+        performedBy: req.user?.userId || req.user?.sub || 'superadmin',
+      });
+
+      let dbUpdated: StoreProfile | null = null;
+      if (pgReady) {
+        dbUpdated = await storeRepository.updateStore(id, {
+          billingStatus: updatedStore.billingStatus,
+          billingDueDate: updatedStore.billingDueDate,
+          amountDue: updatedStore.amountDue,
+          billingHistory: updatedStore.billingHistory,
+          subscriptionStatus: updatedStore.subscriptionStatus,
+          nextDueDate: updatedStore.nextDueDate,
+          lastPaymentDate: updatedStore.lastPaymentDate,
+          isPublished: updatedStore.isPublished,
+          trialStatus: updatedStore.trialStatus,
+        });
+      } else if (process.env.NODE_ENV === 'production') {
+        throw new AppError(503, 'DB_UNAVAILABLE', 'Banco de dados PostgreSQL indisponível para registrar cobrança.');
+      }
+
+      const finalStore = dbUpdated || updatedStore;
+      diskStorage.saveStore(finalStore);
+
+      res.json({
+        success: true,
+        store: finalStore,
+        entry,
+      });
     } catch (err) {
       next(err);
     }
