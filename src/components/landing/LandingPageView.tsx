@@ -363,6 +363,71 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </div>
       </section>
 
+      {/* 2.5. FAIXA DISCRETA: APLICATIVO ANDROID DO LOJISTA */}
+      <section
+        data-testid="merchant-app-band"
+        aria-labelledby="merchant-app-band-title"
+        className="max-w-7xl mx-auto px-4 sm:px-6"
+      >
+        <div
+          className={`rounded-3xl border p-6 sm:p-7 flex flex-col md:flex-row md:items-center md:justify-between gap-5 transition-colors ${
+            isDark
+              ? 'bg-slate-900/90 border-slate-800'
+              : 'bg-white border-slate-200 shadow-sm'
+          }`}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
+            <div
+              className={`w-fit p-2.5 rounded-2xl border shrink-0 ${
+                isDark
+                  ? 'bg-slate-950 border-slate-800'
+                  : 'bg-slate-50 border-slate-200'
+              }`}
+            >
+              <BrandLogo className="h-10 w-10" alt="Aplicativo 3facil.com" />
+            </div>
+
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2
+                  id="merchant-app-band-title"
+                  className={`text-lg sm:text-xl font-bold tracking-tight ${
+                    isDark ? 'text-white' : 'text-slate-900'
+                  }`}
+                >
+                  Aplicativo do lojista
+                </h2>
+                <div className="flex items-center gap-1" aria-hidden="true">
+                  <span className="h-2 w-2 rounded-full bg-red-500" />
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  <span className="h-2 w-2 rounded-full bg-blue-500" />
+                  <span className="h-2 w-2 rounded-full bg-purple-500" />
+                </div>
+              </div>
+
+              <p
+                className={`text-sm mt-1.5 leading-relaxed max-w-2xl ${
+                  isDark ? 'text-slate-300' : 'text-slate-600'
+                }`}
+              >
+                A proposta nova chega no seu celular, mesmo com o aplicativo fechado. Gerencie sua loja, seus anúncios e seus clientes de onde estiver.
+              </p>
+            </div>
+          </div>
+
+          <a
+            href="https://site3facil-a11y.github.io/3facil-download/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full md:w-auto shrink-0 min-h-[48px] py-3.5 px-6 rounded-2xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2 text-center"
+          >
+            <Smartphone className="h-4 w-4 shrink-0" />
+            <span>Baixar aplicativo Android</span>
+            <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-85" />
+          </a>
+        </div>
+      </section>
+
       {/* 3. RECURSOS QUE IMPULSIONAM VENDAS */}
       <section className={`py-12 sm:py-16 rounded-3xl border ${
         isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-slate-100/70 border-slate-200'
