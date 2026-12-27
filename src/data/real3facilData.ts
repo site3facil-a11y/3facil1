@@ -6,7 +6,7 @@ export const REAL_STORES: StoreProfile[] = [
     id: 'store-imoveis',
     slug: '3facil-imoveis',
     type: 'imovel',
-    name: '3Fácil Imóveis',
+    name: 'Imóveis Certo',
     slogan: 'A plataforma inteligente de compra, venda e locação de imóveis no Pará',
     description: 'Encontre os melhores imóveis residenciais e comerciais em Belém, Ananindeua, Castanhal, Salinópolis e toda a Região Metropolitana.',
     logoUrl: '/uploads/demo/photo-1560518883-ce09059eeffa.jpg',
@@ -35,7 +35,9 @@ export const REAL_STORES: StoreProfile[] = [
     nextDueDate: '2026-10-01',
     lastPaymentDate: '2026-08-01',
     isPublished: true,
-    internalNotes: 'Portal Matriz 3Fácil.',
+    billingStatus: 'teste',
+    amountDue: 0,
+    internalNotes: 'Loja de demonstração de Imóveis.',
   },
   {
     id: 'c4d1fabe-9fd4-55ab-a98a-1919deaf773d',
@@ -273,6 +275,8 @@ export const REAL_STORES: StoreProfile[] = [
     nextDueDate: '2026-09-10',
     lastPaymentDate: '2026-08-10',
     isPublished: true,
+    billingStatus: 'teste',
+    amountDue: 0,
   },
   {
     id: 'store-produtos',
@@ -306,6 +310,8 @@ export const REAL_STORES: StoreProfile[] = [
     nextDueDate: '2026-09-15',
     lastPaymentDate: '2026-08-15',
     isPublished: true,
+    billingStatus: 'teste',
+    amountDue: 0,
   },
   {
     id: 'store-servicos',
@@ -339,6 +345,8 @@ export const REAL_STORES: StoreProfile[] = [
     nextDueDate: '2026-09-25',
     lastPaymentDate: '2026-08-25',
     isPublished: true,
+    billingStatus: 'teste',
+    amountDue: 0,
   },
 ];
 

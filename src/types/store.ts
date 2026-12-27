@@ -2,11 +2,12 @@ export type StoreType = 'veiculo' | 'imovel' | 'produto' | 'servico';
 export type SaaSPlanTier = 'starter' | 'pro' | 'enterprise' | 'personalizado';
 export type SubscriptionStatus = 'ativo' | 'pendente' | 'trial' | 'suspenso';
 export type TrialStatus = 'em_degustacao' | 'aguardando_decisao' | 'ativo_pago' | 'encerrado';
-export type BillingStatus = 'degustacao' | 'pagante' | 'cortesia' | 'pausada' | 'inadimplente';
+export type BillingStatus = 'degustacao' | 'pagante' | 'cortesia' | 'pausada' | 'inadimplente' | 'teste';
 export type BillingHistoryAction =
   | 'pagamento'
   | 'zerar_aberto'
   | 'marcar_cortesia'
+  | 'marcar_teste'
   | 'voltar_cobrar'
   | 'pausar'
   | 'reativar';

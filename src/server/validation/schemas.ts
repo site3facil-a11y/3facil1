@@ -194,6 +194,7 @@ export const billingActionSchema = z.object({
     'pagamento',
     'zerar_aberto',
     'marcar_cortesia',
+    'marcar_teste',
     'voltar_cobrar',
     'pausar',
     'reativar'

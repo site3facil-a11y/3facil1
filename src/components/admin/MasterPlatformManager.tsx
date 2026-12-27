@@ -48,13 +48,23 @@ import {
   Lock,
   Key,
   EyeOff,
-  RotateCcw
+  RotateCcw,
+  ChevronDown,
+  ChevronUp,
+  FlaskConical
 } from 'lucide-react';
 import { StoreProfile, StoreType, SaaSPlanTier, SubscriptionStatus } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
 import { formatCurrency } from '../../utils/formatters';
 import { apiService, EmailStatusResponse, DiagnosticResponse, ConfigSource } from '../../services/apiService';
 import { BillingControlPanel } from './BillingControlPanel';
+import {
+  SINGLE_PLAN_FEE,
+  computeBillingSummary,
+  getBelemCurrentMonth,
+  getBelemMonthFromDate,
+  isDemoOrTestStore,
+} from '../../utils/billing';
 
 
 interface MasterPlatformManagerProps {
@@ -122,6 +132,40 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
     onConfirm: () => Promise<void> | void;
   } | null>(null);
   const [isRunningConfirmDialog, setIsRunningConfirmDialog] = useState(false);
+  const [isDemoSectionExpanded, setIsDemoSectionExpanded] = useState(false);
+  const [unmarkingDemoStoreId, setUnmarkingDemoStoreId] = useState<string | null>(null);
+  const [demoActionFeedback, setDemoActionFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+
+  // Separação entre lojas reais (exibidas nos controles) e lojas de demonstração/teste
+  const realStores = stores.filter((s) => !isDemoOrTestStore(s));
+  const demoStores = stores.filter((s) => isDemoOrTestStore(s));
+  const demoStoreIds = new Set(demoStores.map((s) => s.id));
+  const realItems = items.filter((item) => !demoStoreIds.has(item.storeId));
+  const realLeads = leads.filter((lead) => !demoStoreIds.has(lead.storeId));
+  const realSystemAccounts = systemAccounts.filter((acc) => !acc.loja_id || !demoStoreIds.has(acc.loja_id));
+
+  const handleUnmarkDemoStore = async (store: StoreProfile) => {
+    setUnmarkingDemoStoreId(store.id);
+    setDemoActionFeedback(null);
+    try {
+      const res = await apiService.applyStoreBillingAction(store.id, { action: 'voltar_cobrar' });
+      if (res.success && res.store) {
+        upsertStoreInState(res.store);
+        setDemoActionFeedback({
+          type: 'success',
+          message: `A loja "${store.name}" foi desmarcada como demonstração e voltou aos controles.`,
+        });
+      } else {
+        setDemoActionFeedback({
+          type: 'error',
+          message: res.error || 'Não foi possível desmarcar a loja de demonstração.',
+        });
+      }
+    } finally {
+      setUnmarkingDemoStoreId(null);
+      setTimeout(() => setDemoActionFeedback(null), 5000);
+    }
+  };
 
   const fetchSystemAccounts = async () => {
     setIsLoadingAccounts(true);
@@ -253,7 +297,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
   };
 
   const handleCopyAllEmails = () => {
-    const emails = Array.from(new Set(systemAccounts.map(a => a.email).filter(Boolean)));
+    const emails = Array.from(new Set(realSystemAccounts.map(a => a.email).filter(Boolean)));
     if (emails.length === 0) return;
     navigator.clipboard.writeText(emails.join(', '));
     setAccountActionMessage(`📋 ${emails.length} e-mails copiados para a área de transferência!`);
@@ -262,7 +306,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
 
   const handleExportAccountsCsv = () => {
     const headers = 'Email,Nome,Perfil,Loja,Status Email,Data Cadastro\n';
-    const rows = systemAccounts.map(a => 
+    const rows = realSystemAccounts.map(a => 
       `"${a.email}","${a.nome || ''}","${a.role || ''}","${a.loja_nome || ''}","${a.email_verified ? 'Verificado' : 'Pendente'}","${a.created_at || ''}"`
     ).join('\n');
     const blob = new Blob([headers + rows], { type: 'text/csv;charset=utf-8;' });
@@ -826,24 +870,38 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
     });
   };
 
-  // Métricas Globais da Plataforma Mãe
-  const totalStores = stores.length;
-  const activeStoresCount = stores.filter((s) => s.subscriptionStatus === 'ativo' && s.isPublished).length;
-  const pendingStoresCount = stores.filter((s) => s.subscriptionStatus === 'pendente').length;
-  const trialStoresCount = stores.filter((s) => s.subscriptionStatus === 'trial').length;
-  const suspendedStoresCount = stores.filter((s) => s.subscriptionStatus === 'suspenso' || !s.isPublished).length;
+  // Métricas Globais da Plataforma Mãe (excluindo lojas de demonstração/teste)
+  const totalStores = realStores.length;
+  const activeStoresCount = realStores.filter((s) => s.subscriptionStatus === 'ativo' && s.isPublished).length;
+  const pendingStoresCount = realStores.filter((s) => s.subscriptionStatus === 'pendente').length;
+  const trialStoresCount = realStores.filter((s) => s.subscriptionStatus === 'trial').length;
+  const suspendedStoresCount = realStores.filter((s) => s.subscriptionStatus === 'suspenso' || !s.isPublished).length;
 
-  // Faturamento Recorrente Mensal (MRR) - Soma das lojas ativas e pendentes
-  const currentMRR = stores
-    .filter((s) => s.subscriptionStatus === 'ativo' || s.subscriptionStatus === 'pendente')
-    .reduce((acc, s) => acc + (s.monthlyFee || 0), 0);
-
+  // Indicadores reais ligados ao Controle de Clientes e Mensalidades (sem lojas demo/teste)
+  const currentMonthBelem = getBelemCurrentMonth();
+  const billingSummary = computeBillingSummary(realStores, currentMonthBelem);
+  const currentMRR = billingSummary.payingStores * SINGLE_PLAN_FEE;
   const projectedARR = currentMRR * 12;
-  const totalItemsCount = items.length;
-  const totalLeadsCount = leads.length;
 
-  // Filtragem de Lojas de Clientes
-  const filteredStores = stores.filter((s) => {
+  // Itens e anúncios ativos distribuídos nos 4 segmentos reais (sem lojas demo/teste)
+  const activeItems = realItems.filter(
+    (item) => (item.status as string) !== 'inativo' && item.status !== 'pausado'
+  );
+  const activeItemsCount = activeItems.length;
+  const activeVehiclesCount = activeItems.filter((item) => item.itemType === 'veiculo').length;
+  const activePropertiesCount = activeItems.filter((item) => item.itemType === 'imovel').length;
+  const activeProductsCount = activeItems.filter((item) => item.itemType === 'produto').length;
+  const activeServicesCount = activeItems.filter((item) => item.itemType === 'servico').length;
+
+  // Propostas do mês atual, novas aguardando resposta e total histórico (sem lojas demo/teste)
+  const totalLeadsCount = realLeads.length;
+  const currentMonthLeadsCount = realLeads.filter(
+    (lead) => getBelemMonthFromDate(lead.createdAt) === currentMonthBelem
+  ).length;
+  const newLeadsWaitingCount = realLeads.filter((lead) => lead.status === 'novo').length;
+
+  // Filtragem de Lojas de Clientes (apenas lojas reais)
+  const filteredStores = realStores.filter((s) => {
     if (statusFilter !== 'todos' && s.subscriptionStatus !== statusFilter) return false;
     if (typeFilter !== 'todos' && s.type !== typeFilter) return false;
 
@@ -1003,7 +1061,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
       {/* Grid de Métricas Financeiras e Operacionais (MRR) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
-        {/* Card 1: MRR (Faturamento Recorrente Mensal) */}
+        {/* Card 1: MRR (Faturamento Recorrente Mensal real) */}
         <div className={`p-5 rounded-2xl relative overflow-hidden group border transition ${
           isDark 
             ? 'bg-slate-900 border-slate-800 hover:border-emerald-500/40' 
@@ -1016,13 +1074,18 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
             </div>
           </div>
           <div className="mt-3">
-            <div className={`text-2xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
+            <div className={`text-2xl font-black tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>
               {formatCurrency(currentMRR)}
               <span className={`text-xs font-medium ml-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>/mês</span>
             </div>
-            <div className="text-xs text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1 font-medium">
-              <TrendingUp className="h-3.5 w-3.5" />
+            <div className="text-xs text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1 font-medium tabular-nums">
+              <TrendingUp className="h-3.5 w-3.5 shrink-0" />
               <span>ARR Projetado: {formatCurrency(projectedARR)}/ano</span>
+            </div>
+            <div className={`text-[11px] mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              <span>Recebido no mês: <strong className="text-emerald-600 dark:text-emerald-400">{formatCurrency(billingSummary.receivedThisMonth)}</strong></span>
+              <span className={isDark ? 'text-slate-600' : 'text-slate-300'}>•</span>
+              <span>Em aberto: <strong className="text-rose-600 dark:text-rose-400">{formatCurrency(billingSummary.openAmount)}</strong></span>
             </div>
           </div>
         </div>
@@ -1040,20 +1103,22 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
             </div>
           </div>
           <div className="mt-3">
-            <div className={`text-2xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
+            <div className={`text-2xl font-black tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>
               {totalStores} <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>lojas cadastradas</span>
             </div>
-            <div className="text-xs mt-1 flex items-center gap-2">
-              <span className="text-emerald-600 dark:text-emerald-400 font-bold">{activeStoresCount} ativas</span>
+            <div className="text-[11px] mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums">
+              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">{billingSummary.payingStores} pagantes</span>
               <span className={isDark ? 'text-slate-600' : 'text-slate-300'}>•</span>
-              <span className="text-amber-600 dark:text-amber-400 font-bold">{pendingStoresCount} pendentes</span>
+              <span className="text-blue-600 dark:text-blue-400 font-semibold">{billingSummary.trialStores} em degustação</span>
               <span className={isDark ? 'text-slate-600' : 'text-slate-300'}>•</span>
-              <span className="text-blue-600 dark:text-blue-400 font-bold">{trialStoresCount} teste</span>
+              <span className="text-purple-600 dark:text-purple-400 font-semibold">{billingSummary.courtesyStores} cortesia</span>
+              <span className={isDark ? 'text-slate-600' : 'text-slate-300'}>•</span>
+              <span className={isDark ? 'text-slate-400 font-semibold' : 'text-slate-600 font-semibold'}>{billingSummary.pausedStores} pausadas</span>
             </div>
           </div>
         </div>
 
-        {/* Card 3: Total de Anúncios / Catálogo Hospedado */}
+        {/* Card 3: Total de Anúncios Ativos / Catálogo Hospedado */}
         <div className={`p-5 rounded-2xl relative overflow-hidden group border transition ${
           isDark 
             ? 'bg-slate-900 border-slate-800 hover:border-purple-500/40' 
@@ -1066,16 +1131,22 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
             </div>
           </div>
           <div className="mt-3">
-            <div className={`text-2xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              {totalItemsCount} <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>itens e anúncios</span>
+            <div className={`text-2xl font-black tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              {activeItemsCount} <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>itens e anúncios ativos</span>
             </div>
-            <div className={`text-xs mt-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              Distribuídos nos 5 modelos de negócios
+            <div className={`text-[11px] mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              <span><strong>{activeVehiclesCount}</strong> veículos</span>
+              <span className={isDark ? 'text-slate-600' : 'text-slate-300'}>•</span>
+              <span><strong>{activePropertiesCount}</strong> imóveis</span>
+              <span className={isDark ? 'text-slate-600' : 'text-slate-300'}>•</span>
+              <span><strong>{activeProductsCount}</strong> produtos</span>
+              <span className={isDark ? 'text-slate-600' : 'text-slate-300'}>•</span>
+              <span><strong>{activeServicesCount}</strong> serviços</span>
             </div>
           </div>
         </div>
 
-        {/* Card 4: Oportunidades & Leads Gerados */}
+        {/* Card 4: Propostas Geradas (Mês Atual vs Novas vs Histórico) */}
         <div className={`p-5 rounded-2xl relative overflow-hidden group border transition ${
           isDark 
             ? 'bg-slate-900 border-slate-800 hover:border-amber-500/40' 
@@ -1088,11 +1159,14 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
             </div>
           </div>
           <div className="mt-3">
-            <div className={`text-2xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
-              {totalLeadsCount} <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>propostas formais</span>
+            <div className={`text-2xl font-black tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>
+              {currentMonthLeadsCount} <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>no mês atual</span>
             </div>
-            <div className="text-xs text-emerald-600 dark:text-emerald-400 mt-1 font-medium">
-              Convertidas para os lojistas
+            <div className="text-xs text-amber-600 dark:text-amber-400 mt-1 font-semibold tabular-nums">
+              {newLeadsWaitingCount} {newLeadsWaitingCount === 1 ? 'nova esperando resposta' : 'novas esperando resposta'}
+            </div>
+            <div className={`text-[11px] mt-1 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              Total histórico: <strong>{totalLeadsCount}</strong>
             </div>
           </div>
         </div>
@@ -1110,7 +1184,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
           }`}
         >
           <Users className="h-4 w-4" />
-          <span>Gestão de Clientes & Mensalidades ({stores.length})</span>
+          <span>Gestão de Clientes & Mensalidades ({realStores.length})</span>
         </button>
 
         <button
@@ -1178,7 +1252,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
           }`}
         >
           <Key className="h-4 w-4 text-purple-400" />
-          <span>Contas de Acesso & E-mails ({systemAccounts.length > 0 ? systemAccounts.length : 'DB'})</span>
+          <span>Contas de Acesso & E-mails ({realSystemAccounts.length > 0 ? realSystemAccounts.length : 'DB'})</span>
         </button>
 
         <button
@@ -1305,7 +1379,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
                     isDark ? 'bg-slate-950 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-300 text-slate-800'
                   }`}
                 >
-                  <option value="todos">Todos os Status ({stores.length})</option>
+                  <option value="todos">Todos os Status ({realStores.length})</option>
                   <option value="ativo">Ativos ({activeStoresCount})</option>
                   <option value="pendente">Vencidos / Pendentes ({pendingStoresCount})</option>
                   <option value="trial">Em Período de Teste ({trialStoresCount})</option>
@@ -1617,7 +1691,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-800/40">
               <div>
                 <h2 className={`text-base sm:text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                  Central Unificada de Propostas & Leads ({leads.length})
+                  Central Unificada de Propostas & Leads ({realLeads.length})
                 </h2>
                 <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
                   Acompanhe todas as cotações, propostas formais geradas e leads recebidos pelos lojistas em toda a plataforma.
@@ -1634,9 +1708,9 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
                     isDark ? 'bg-slate-950 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-300 text-slate-900'
                   }`}
                 >
-                  <option value="todos">Todas as Lojas ({leads.length} leads)</option>
-                  {stores.map((s) => {
-                    const count = leads.filter((l) => l.storeId === s.id).length;
+                  <option value="todos">Todas as Lojas ({realLeads.length} leads)</option>
+                  {realStores.map((s) => {
+                    const count = realLeads.filter((l) => l.storeId === s.id).length;
                     return (
                       <option key={s.id} value={s.id}>
                         {s.name} ({count})
@@ -1650,8 +1724,8 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
             {/* Listagem de Propostas */}
             {(() => {
               const displayLeads = leadStoreFilter === 'todos' 
-                ? leads 
-                : leads.filter((l) => l.storeId === leadStoreFilter);
+                ? realLeads 
+                : realLeads.filter((l) => l.storeId === leadStoreFilter);
 
               if (displayLeads.length === 0) {
                 return (
@@ -1772,7 +1846,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
             isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
           }`}>
             <BillingControlPanel
-              stores={stores}
+              stores={realStores}
               isDark={isDark}
               onStoreUpdated={upsertStoreInState}
               onOpenNewStoreModal={onOpenNewStoreModal}
@@ -3014,12 +3088,12 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
                 </p>
               </div>
               <span className="text-xs font-semibold text-slate-400">
-                {stores.length} lojas registradas
+                {realStores.length} lojas registradas
               </span>
             </div>
 
             <div className="divide-y divide-slate-800/60 overflow-hidden">
-              {stores.map((store) => (
+              {realStores.map((store) => (
                 <div key={store.id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-800/30 px-3 rounded-xl transition">
                   <div className="flex items-center space-x-3">
                     <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-xs shrink-0 shadow-sm" style={{ backgroundColor: store.themeColor || '#2563eb' }}>
@@ -3173,7 +3247,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
                 <Mail className="h-4 w-4 text-purple-400" />
               </div>
               <div className="text-2xl font-black text-white mt-1">
-                {systemAccounts.length}
+                {realSystemAccounts.length}
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5">Contas e lojistas na base</div>
             </div>
@@ -3184,7 +3258,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
                 <CheckCircle2 className="h-4 w-4 text-emerald-400" />
               </div>
               <div className="text-2xl font-black text-emerald-400 mt-1">
-                {systemAccounts.filter(a => a.email_verified).length}
+                {realSystemAccounts.filter(a => a.email_verified).length}
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5">Aptos e liberados para publicação</div>
             </div>
@@ -3195,7 +3269,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
                 <Clock className="h-4 w-4 text-amber-400" />
               </div>
               <div className="text-2xl font-black text-amber-400 mt-1">
-                {systemAccounts.filter(a => !a.email_verified).length}
+                {realSystemAccounts.filter(a => !a.email_verified).length}
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5">Aguardando ativação por e-mail</div>
             </div>
@@ -3207,10 +3281,10 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
               </div>
               <div className="text-sm font-bold text-white mt-2 flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 text-xs">
-                  {systemAccounts.filter(a => a.role === 'superadmin').length} Admin
+                  {realSystemAccounts.filter(a => a.role === 'superadmin').length} Admin
                 </span>
                 <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-xs">
-                  {systemAccounts.filter(a => a.role !== 'superadmin').length} Lojistas
+                  {realSystemAccounts.filter(a => a.role !== 'superadmin').length} Lojistas
                 </span>
               </div>
               <div className="text-[11px] text-slate-500 mt-1">Distribuição de permissões</div>
@@ -3265,7 +3339,7 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
 
           {/* Tabela de Contas e E-mails */}
           {(() => {
-            const filtered = systemAccounts.filter(acc => {
+            const filtered = realSystemAccounts.filter(acc => {
               const q = accountSearch.toLowerCase().trim();
               const matchQuery = !q || 
                 (acc.email && acc.email.toLowerCase().includes(q)) ||
@@ -3768,6 +3842,108 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
 
         </div>
       )}
+
+      {/* Área recolhida para visualizar e desmarcar lojas de demonstração / teste (fora das listas e totais principais) */}
+      <section className={`mt-6 border rounded-2xl overflow-hidden transition ${
+        isDark ? 'bg-slate-900/60 border-slate-800/80' : 'bg-slate-50/80 border-slate-200'
+      }`}>
+        <button
+          type="button"
+          onClick={() => setIsDemoSectionExpanded((prev) => !prev)}
+          aria-expanded={isDemoSectionExpanded}
+          className={`w-full flex items-center justify-between px-4 py-3 text-left text-xs font-semibold transition ${
+            isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/40' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
+          }`}
+        >
+          <span className="inline-flex items-center gap-2">
+            <FlaskConical className="h-3.5 w-3.5 text-amber-500" />
+            <span>Lojas de demonstração / teste</span>
+          </span>
+          {isDemoSectionExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </button>
+
+        {isDemoSectionExpanded && (
+          <div className={`px-4 pb-4 pt-3 border-t space-y-3 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+            <p className={`text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+              As lojas nesta área ficam ocultas de todos os controles, e-mails e indicadores principais do Painel Master, mas suas vitrines públicas continuam no ar.
+            </p>
+
+            {demoActionFeedback && (
+              <div className={`px-3 py-2 rounded-xl border text-xs font-medium ${
+                demoActionFeedback.type === 'success'
+                  ? isDark
+                    ? 'bg-emerald-950/60 border-emerald-700/70 text-emerald-300'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : isDark
+                    ? 'bg-rose-950/60 border-rose-700/70 text-rose-300'
+                    : 'bg-rose-50 border-rose-200 text-rose-800'
+              }`}>
+                {demoActionFeedback.message}
+              </div>
+            )}
+
+            {demoStores.length === 0 ? (
+              <div className={`text-xs py-3 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
+                Nenhuma loja marcada como demonstração ou teste no momento.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {demoStores.map((store) => (
+                  <div
+                    key={store.id}
+                    className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3 rounded-xl border ${
+                      isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className={`text-xs font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                          {store.name}
+                        </span>
+                        <span className={`inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-md border ${
+                          isDark ? 'bg-slate-900 border-slate-800 text-slate-300' : 'bg-slate-50 border-slate-200 text-slate-700'
+                        }`}>
+                          {getStoreIcon(store.type)}
+                          {getStoreTypeName(store.type)}
+                        </span>
+                        {store.slug && (
+                          <span className={`text-[10px] font-mono ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+                            /{store.slug}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onSelectStoreAndGoToPublic(store.id)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${
+                          isDark ? 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800' : 'bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        <span>Ver vitrine</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={unmarkingDemoStoreId === store.id}
+                        onClick={() => handleUnmarkDemoStore(store)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition disabled:opacity-50 ${
+                          isDark ? 'bg-amber-950/60 border-amber-700/70 text-amber-300 hover:bg-amber-900/60' : 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100'
+                        }`}
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        <span>{unmarkingDemoStoreId === store.id ? 'Desmarcando...' : 'Desmarcar teste / demo'}</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
 
       {/* MODAL 1: EDITAR ASSINATURA & CLIENTE SAAS */}
       {isEditModalOpen && editingStore && (

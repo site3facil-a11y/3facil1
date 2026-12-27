@@ -20,6 +20,7 @@ import {
   Loader2,
   Plus,
   X,
+  FlaskConical,
 } from 'lucide-react';
 import { BillingHistoryAction, BillingStatus, StoreProfile, StoreType } from '../../types/store';
 import { formatCurrency } from '../../utils/formatters';
@@ -33,6 +34,7 @@ import {
   getBelemCurrentMonth,
   getEffectiveAmountDue,
   getEffectiveBillingDueDate,
+  isDemoOrTestStore,
   normalizeBillingHistory,
 } from '../../utils/billing';
 
@@ -79,11 +81,16 @@ export const BillingControlPanel: React.FC<BillingControlPanelProps> = ({
   const [busyStoreKey, setBusyStoreKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const summary = useMemo(() => computeBillingSummary(stores), [stores]);
+  const billableStores = useMemo(
+    () => stores.filter((store) => !isDemoOrTestStore(store)),
+    [stores]
+  );
+
+  const summary = useMemo(() => computeBillingSummary(billableStores), [billableStores]);
 
   const filteredStores = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return stores.filter((store) => {
+    return billableStores.filter((store) => {
       const derived = deriveStoreBillingStatus(store);
       if (statusFilter === 'legado' && derived !== null) return false;
       if (statusFilter !== 'todos' && statusFilter !== 'legado' && derived !== statusFilter) return false;
@@ -97,7 +104,7 @@ export const BillingControlPanel: React.FC<BillingControlPanelProps> = ({
         (store.ownerEmail || store.email || '').toLowerCase().includes(q)
       );
     });
-  }, [stores, searchTerm, statusFilter]);
+  }, [billableStores, searchTerm, statusFilter]);
 
   const showFeedback = (type: 'success' | 'error', message: string) => {
     setFeedback({ type, message });
@@ -211,6 +218,15 @@ export const BillingControlPanel: React.FC<BillingControlPanelProps> = ({
           }`}>
             <AlertTriangle className="h-3 w-3" />
             Inadimplente
+          </span>
+        );
+      case 'teste':
+        return (
+          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+            isDark ? 'bg-amber-950/70 text-amber-300 border-amber-800/80' : 'bg-amber-50 text-amber-800 border-amber-200'
+          }`}>
+            <FlaskConical className="h-3 w-3" />
+            Teste / Demo
           </span>
         );
       default:
@@ -332,7 +348,7 @@ export const BillingControlPanel: React.FC<BillingControlPanelProps> = ({
           aria-label="Filtrar por estado de cobrança"
           className={`px-3 py-2 rounded-xl border text-xs outline-none ${inputCls}`}
         >
-          <option value="todos">Todos os estados ({stores.length})</option>
+          <option value="todos">Todos os estados ({billableStores.length})</option>
           <option value="degustacao">Em degustação</option>
           <option value="pagante">Pagante</option>
           <option value="cortesia">Cortesia (sem cobrança)</option>
@@ -353,6 +369,8 @@ export const BillingControlPanel: React.FC<BillingControlPanelProps> = ({
             const derived = deriveStoreBillingStatus(store);
             const isPaused = derived === 'pausada';
             const isCourtesy = derived === 'cortesia';
+            const isTest = derived === 'teste';
+            const isNonBillable = isCourtesy || isTest;
             const dueDate = getEffectiveBillingDueDate(store);
             const openAmount = getEffectiveAmountDue(store);
             const history = normalizeBillingHistory(store.billingHistory).slice().reverse();
@@ -407,7 +425,7 @@ export const BillingControlPanel: React.FC<BillingControlPanelProps> = ({
                       Vencimento do mês
                     </div>
                     <div className={`text-xs font-semibold tabular-nums ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
-                      {isCourtesy ? 'Sem cobrança' : formatDateBrShort(dueDate)}
+                      {isNonBillable ? 'Sem cobrança' : formatDateBrShort(dueDate)}
                     </div>
                   </div>
 
@@ -473,7 +491,7 @@ export const BillingControlPanel: React.FC<BillingControlPanelProps> = ({
                     <span>Zerar valor em aberto</span>
                   </button>
 
-                  {isCourtesy ? (
+                  {isNonBillable ? (
                     <button
                       type="button"
                       disabled={isBusy}
@@ -489,7 +507,9 @@ export const BillingControlPanel: React.FC<BillingControlPanelProps> = ({
                         : <DollarSign className="h-3.5 w-3.5" />}
                       <span>Voltar a cobrar</span>
                     </button>
-                  ) : (
+                  ) : null}
+
+                  {!isCourtesy && (
                     <button
                       type="button"
                       disabled={isBusy}
@@ -504,6 +524,24 @@ export const BillingControlPanel: React.FC<BillingControlPanelProps> = ({
                         ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         : <Gift className="h-3.5 w-3.5" />}
                       <span>Marcar cortesia</span>
+                    </button>
+                  )}
+
+                  {!isTest && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => executeBillingAction(store, 'marcar_teste')}
+                      className={`${btnBase} ${
+                        isDark
+                          ? 'bg-amber-950/60 border-amber-700/70 text-amber-300 hover:bg-amber-900/60'
+                          : 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100'
+                      }`}
+                    >
+                      {busyStoreKey === `${store.id}:marcar_teste`
+                        ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        : <FlaskConical className="h-3.5 w-3.5" />}
+                      <span>Marcar teste / demo</span>
                     </button>
                   )}
 

@@ -22,6 +22,8 @@ export interface BillingSummary {
   trialStores: number;
   payingStores: number;
   courtesyStores: number;
+  pausedStores: number;
+  testStores: number;
   receivedThisMonth: number;
   openAmount: number;
 }
@@ -136,6 +138,10 @@ export function deriveStoreBillingStatus(store: StoreProfile): BillingStatus | n
   return null;
 }
 
+export function isDemoOrTestStore(store: StoreProfile): boolean {
+  return deriveStoreBillingStatus(store) === 'teste';
+}
+
 export function getEffectiveBillingDueDate(store: StoreProfile): string | null {
   return (
     normalizeYmdDate(store.billingDueDate) ||
@@ -147,7 +153,7 @@ export function getEffectiveBillingDueDate(store: StoreProfile): string | null {
 
 export function getEffectiveAmountDue(store: StoreProfile): number {
   const status = deriveStoreBillingStatus(store);
-  if (status === 'cortesia') return 0;
+  if (status === 'cortesia' || status === 'teste') return 0;
   const val = Number(store.amountDue);
   return Number.isFinite(val) && val > 0 ? val : 0;
 }
@@ -160,6 +166,8 @@ export function computeBillingSummary(
   let trialStores = 0;
   let payingStores = 0;
   let courtesyStores = 0;
+  let pausedStores = 0;
+  let testStores = 0;
   let receivedThisMonth = 0;
   let openAmount = 0;
 
@@ -174,9 +182,13 @@ export function computeBillingSummary(
       payingStores += 1;
     } else if (status === 'cortesia') {
       courtesyStores += 1;
+    } else if (status === 'pausada') {
+      pausedStores += 1;
+    } else if (status === 'teste') {
+      testStores += 1;
     }
 
-    if (status !== 'cortesia') {
+    if (status !== 'cortesia' && status !== 'teste') {
       openAmount += getEffectiveAmountDue(store);
     }
 
@@ -198,6 +210,8 @@ export function computeBillingSummary(
     trialStores,
     payingStores,
     courtesyStores,
+    pausedStores,
+    testStores,
     receivedThisMonth: Number(receivedThisMonth.toFixed(2)),
     openAmount: Number(openAmount.toFixed(2)),
   };
@@ -214,6 +228,7 @@ function resolveStatusBeforePause(store: StoreProfile, history: BillingHistoryEn
   for (let i = history.length - 1; i >= 0; i -= 1) {
     const act = history[i].action;
     if (act === 'marcar_cortesia') return 'cortesia';
+    if (act === 'marcar_teste') return 'teste';
     if (act === 'pagamento') return 'pagante';
     if (act === 'voltar_cobrar') return 'inadimplente';
   }
@@ -306,6 +321,24 @@ export function applyBillingAction(
 
       updates = {
         billingStatus: 'cortesia',
+        amountDue: 0,
+        subscriptionStatus: store.isPublished === false ? 'suspenso' : 'ativo',
+      };
+      break;
+    }
+
+    case 'marcar_teste': {
+      entry = {
+        id,
+        action: 'marcar_teste',
+        label: 'Marcada como teste / demonstração',
+        date: nowIso,
+        performedBy: options.performedBy,
+        note,
+      };
+
+      updates = {
+        billingStatus: 'teste',
         amountDue: 0,
         subscriptionStatus: store.isPublished === false ? 'suspenso' : 'ativo',
       };

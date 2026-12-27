@@ -444,7 +444,7 @@ export const apiService = {
   async applyStoreBillingAction(
     storeId: string,
     payload: {
-      action: 'pagamento' | 'zerar_aberto' | 'marcar_cortesia' | 'voltar_cobrar' | 'pausar' | 'reativar';
+      action: 'pagamento' | 'zerar_aberto' | 'marcar_cortesia' | 'marcar_teste' | 'voltar_cobrar' | 'pausar' | 'reativar';
       amount?: number;
       dueDate?: string;
       referenceMonth?: string;

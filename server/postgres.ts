@@ -327,6 +327,36 @@ export async function runMigrations(client: any): Promise<void> {
           ALTER TABLE usuarios.lojas ADD COLUMN IF NOT EXISTS billing_history JSONB NOT NULL DEFAULT '[]'::jsonb;
         `);
       }
+    },
+    {
+      id: '010_demo_stores_and_imoveis_certo',
+      description: 'Marca as 4 lojas de demonstração como teste/demo e renomeia 3Fácil Imóveis para Imóveis Certo (mantendo o slug 3facil-imoveis)',
+      up: async (dbClient: any) => {
+        await dbClient.query(`
+          UPDATE usuarios.lojas
+          SET
+            billing_status = 'teste',
+            amount_due = 0,
+            configuracoes = CASE
+              WHEN jsonb_typeof(configuracoes) = 'object'
+              THEN configuracoes || '{"billingStatus":"teste","amountDue":0}'::jsonb
+              ELSE configuracoes
+            END
+          WHERE id IN ('store-veiculos', 'store-imoveis', 'store-produtos', 'store-servicos')
+            AND billing_status IS NULL;
+
+          UPDATE usuarios.lojas
+          SET
+            nome = 'Imóveis Certo',
+            configuracoes = CASE
+              WHEN jsonb_typeof(configuracoes) = 'object'
+              THEN jsonb_set(configuracoes, '{name}', '"Imóveis Certo"'::jsonb)
+              ELSE configuracoes
+            END
+          WHERE id = 'store-imoveis'
+            AND nome = '3Fácil Imóveis';
+        `);
+      }
     }
   ];
 

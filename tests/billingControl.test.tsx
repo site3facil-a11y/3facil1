@@ -7,7 +7,9 @@ import {
   applyBillingAction,
   computeBillingSummary,
   deriveStoreBillingStatus,
+  isDemoOrTestStore,
 } from '../src/utils/billing';
+import { REAL_STORES } from '../src/data/real3facilData';
 import {
   getAddressSuggestions,
   getNeighborhoodSuggestions,
@@ -89,17 +91,41 @@ describe('Controle de Clientes e Mensalidades (billing utils)', () => {
       subscriptionStatus: 'suspenso',
       amountDue: 30,
     });
+    const testStore = makeStore({
+      id: 's-demo',
+      billingStatus: 'teste',
+      amountDue: 30,
+    });
 
     const summary = computeBillingSummary(
-      [trialStore, payingStore, courtesyStore, overdueStore, pausedStore],
+      [trialStore, payingStore, courtesyStore, overdueStore, pausedStore, testStore],
       '2026-12'
     );
-    expect(summary.activeStores).toBe(4);
+    expect(summary.activeStores).toBe(5);
     expect(summary.trialStores).toBe(1);
     expect(summary.payingStores).toBe(1);
     expect(summary.courtesyStores).toBe(1);
+    expect(summary.pausedStores).toBe(1);
+    expect(summary.testStores).toBe(1);
     expect(summary.receivedThisMonth).toBe(30);
     expect(summary.openAmount).toBe(60);
+    expect(isDemoOrTestStore(testStore)).toBe(true);
+    expect(isDemoOrTestStore(payingStore)).toBe(false);
+  });
+
+  it('marca as 4 lojas de demonstração como teste/demo e renomeia 3Fácil Imóveis para Imóveis Certo', () => {
+    const demoIds = ['store-veiculos', 'store-imoveis', 'store-produtos', 'store-servicos'];
+    const demos = REAL_STORES.filter((s) => demoIds.includes(s.id));
+    expect(demos).toHaveLength(4);
+    for (const demo of demos) {
+      expect(demo.billingStatus).toBe('teste');
+      expect(demo.amountDue).toBe(0);
+      expect(isDemoOrTestStore(demo)).toBe(true);
+      expect(demo.isPublished).toBe(true);
+    }
+    const imoveisDemo = REAL_STORES.find((s) => s.id === 'store-imoveis');
+    expect(imoveisDemo?.name).toBe('Imóveis Certo');
+    expect(imoveisDemo?.slug).toBe('3facil-imoveis');
   });
 
   it('registra todas as ações no histórico com data e valor quando houver', () => {
@@ -120,7 +146,16 @@ describe('Controle de Clientes e Mensalidades (billing utils)', () => {
     expect(courtesy.billingStatus).toBe('cortesia');
     expect(courtesy.amountDue).toBe(0);
 
-    const chargedAgain = applyBillingAction(courtesy, { action: 'voltar_cobrar' }, { now }).updatedStore;
+    const demo = applyBillingAction(courtesy, { action: 'marcar_teste' }, { now }).updatedStore;
+    expect(demo.billingStatus).toBe('teste');
+    expect(demo.amountDue).toBe(0);
+    expect(demo.billingHistory?.at(-1)).toMatchObject({ action: 'marcar_teste', label: 'Marcada como teste / demonstração' });
+
+    const demoPaused = applyBillingAction(demo, { action: 'pausar' }, { now }).updatedStore;
+    const demoReactivated = applyBillingAction(demoPaused, { action: 'reativar' }, { now }).updatedStore;
+    expect(demoReactivated.billingStatus).toBe('teste');
+
+    const chargedAgain = applyBillingAction(demoReactivated, { action: 'voltar_cobrar' }, { now }).updatedStore;
     expect(chargedAgain.billingStatus).toBe('inadimplente');
     expect(chargedAgain.amountDue).toBe(30);
 
@@ -135,12 +170,12 @@ describe('Controle de Clientes e Mensalidades (billing utils)', () => {
     const reactivated = applyBillingAction(paused, { action: 'reativar' }, { now }).updatedStore;
     expect(reactivated.isPublished).toBe(true);
     expect(reactivated.billingStatus).toBe('inadimplente');
-    expect(reactivated.billingHistory).toHaveLength(6);
+    expect(reactivated.billingHistory).toHaveLength(9);
   });
 });
 
 describe('BillingControlPanel UI', () => {
-  it('exibe plano único R$ 30,00/mês, totais, estado em degustação e remove planos antigos', () => {
+  it('exibe plano único R$ 30,00/mês, totais, oculta lojas teste/demo da lista principal e remove planos antigos', () => {
     const stores = [
       makeStore({
         id: 'store-1',
@@ -160,6 +195,15 @@ describe('BillingControlPanel UI', () => {
         state: 'PA',
         billingStatus: 'inadimplente',
         amountDue: 30,
+      }),
+      makeStore({
+        id: 'store-3',
+        name: 'Loja Demo Oculta',
+        type: 'produto',
+        city: 'Belém',
+        state: 'PA',
+        billingStatus: 'teste',
+        amountDue: 0,
       }),
     ];
 
@@ -184,6 +228,10 @@ describe('BillingControlPanel UI', () => {
     expect(screen.getAllByText('Cortesia').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Recebido no mês')).toBeTruthy();
     expect(screen.getAllByText('Valor em aberto').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Todos os estados (2)')).toBeTruthy();
+    expect(screen.queryByText('Loja Demo Oculta')).toBeNull();
+    expect(screen.queryByText('Teste / Demonstração')).toBeNull();
+    expect(screen.getAllByText('Marcar teste / demo').length).toBe(2);
 
     expect(screen.getByText('Auto Norte Belém')).toBeTruthy();
     expect(screen.getByText(/26\/03\/2027/)).toBeTruthy();

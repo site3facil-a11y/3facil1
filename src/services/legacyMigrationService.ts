@@ -110,7 +110,7 @@ export function migrateLegacy3FacilData(legacyJsonPath: string, targetDbPath?: s
         status: imv.status === 'inativo' ? 'inativo' : 'ativo',
         created_at: imv.data_cadastro || imv.created_at || new Date().toISOString(),
         author: {
-          name: '3Fácil Imóveis',
+          name: 'Imóveis Certo',
           email: 'contato@3facil.com',
           phone: imv.telefone_contato || '(11) 98765-4321',
           whatsapp: imv.whatsapp || '(11) 98765-4321'
