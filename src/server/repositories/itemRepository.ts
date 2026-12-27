@@ -63,6 +63,7 @@ function mapRowToStoreItem(row: any, inferredType?: SupportedItemType): StoreIte
     featured: row.destaque !== undefined ? Boolean(row.destaque) : Boolean(extras.featured),
     status: row.status ?? extras.status ?? 'disponivel',
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : extras.createdAt || new Date().toISOString(),
+    updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : extras.updatedAt || (row.created_at ? new Date(row.created_at).toISOString() : extras.createdAt),
   } as StoreItem;
 }
 
@@ -116,7 +117,7 @@ export const itemRepository = {
       if (specificType && ITEM_TABLES[specificType]) {
         const table = ITEM_TABLES[specificType];
         const res = await client.query(
-          `SELECT id, loja_id, titulo, tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM ${table} WHERE id = $1`,
+          `SELECT id, loja_id, titulo, tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at, updated_at FROM ${table} WHERE id = $1`,
           [id]
         );
         if (res.rows.length === 0) return null;
@@ -124,13 +125,13 @@ export const itemRepository = {
       }
 
       const res = await client.query(`
-        SELECT id, loja_id, titulo, 'veiculo' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM autos.estoque WHERE id = $1
+        SELECT id, loja_id, titulo, 'veiculo' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at, updated_at FROM autos.estoque WHERE id = $1
         UNION ALL
-        SELECT id, loja_id, titulo, 'imovel' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM imoveis.catalogo WHERE id = $1
+        SELECT id, loja_id, titulo, 'imovel' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at, updated_at FROM imoveis.catalogo WHERE id = $1
         UNION ALL
-        SELECT id, loja_id, titulo, 'produto' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM loja.produtos WHERE id = $1
+        SELECT id, loja_id, titulo, 'produto' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at, updated_at FROM loja.produtos WHERE id = $1
         UNION ALL
-        SELECT id, loja_id, titulo, 'servico' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM servicos.catalogo WHERE id = $1
+        SELECT id, loja_id, titulo, 'servico' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at, updated_at FROM servicos.catalogo WHERE id = $1
         LIMIT 1
       `, [id]);
 
@@ -175,16 +176,16 @@ export const itemRepository = {
     let sourceSql: string;
     if (filters.itemType && ITEM_TABLES[filters.itemType]) {
       const table = ITEM_TABLES[filters.itemType];
-      sourceSql = `SELECT id, loja_id, titulo, '${filters.itemType}' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM ${table}`;
+      sourceSql = `SELECT id, loja_id, titulo, '${filters.itemType}' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at, updated_at FROM ${table}`;
     } else {
       sourceSql = `
-        SELECT id, loja_id, titulo, 'veiculo' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM autos.estoque
+        SELECT id, loja_id, titulo, 'veiculo' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at, updated_at FROM autos.estoque
         UNION ALL
-        SELECT id, loja_id, titulo, 'imovel' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM imoveis.catalogo
+        SELECT id, loja_id, titulo, 'imovel' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at, updated_at FROM imoveis.catalogo
         UNION ALL
-        SELECT id, loja_id, titulo, 'produto' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM loja.produtos
+        SELECT id, loja_id, titulo, 'produto' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at, updated_at FROM loja.produtos
         UNION ALL
-        SELECT id, loja_id, titulo, 'servico' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at FROM servicos.catalogo
+        SELECT id, loja_id, titulo, 'servico' as tipo, preco, preco_promocional, descricao, fotos, destaque, status, dados_extras, created_at, updated_at FROM servicos.catalogo
       `;
     }
 

@@ -72,8 +72,12 @@ interface StoreContextType {
   toggleStorePublished: (storeId: string) => void;
 
   // Itens
-  addItem: (item: Omit<StoreItem, 'id' | 'storeId' | 'createdAt'>) => StoreItem | null;
-  updateItem: (item: StoreItem) => StoreItem;
+  addItem: (
+    item: Omit<StoreItem, 'id' | 'storeId' | 'createdAt'>
+  ) => Promise<{ success: boolean; item?: StoreItem; error?: string }>;
+  updateItem: (
+    item: StoreItem
+  ) => Promise<{ success: boolean; item?: StoreItem; error?: string }>;
   deleteItem: (itemId: string) => void;
   toggleItemFeatured: (itemId: string) => void;
   updateItemStatus: (itemId: string, status: string) => void;
@@ -515,52 +519,92 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // ---------------------------------------------------------------------
   // Itens
   // ---------------------------------------------------------------------
-  const addItem: StoreContextType['addItem'] = (itemData) => {
-    if (!activeStoreId) return null;
+  const addItem: StoreContextType['addItem'] = async (itemData) => {
+    if (!activeStoreId) {
+      return { success: false, error: 'Nenhuma loja selecionada para publicar o anúncio.' };
+    }
+    const nowIso = new Date().toISOString();
     const fullItem = {
       ...itemData,
       id: generateUUID(),
       storeId: activeStoreId,
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
     } as StoreItem;
 
-    setItems((prev) => [fullItem, ...prev]);
-    apiService.saveItem(fullItem);
-    return fullItem;
+    const res = await apiService.saveItemChecked(fullItem);
+    if (!res.success || !res.item) {
+      console.error('[StoreContext] Falha ao gravar novo anúncio no servidor:', res.error);
+      return {
+        success: false,
+        error: res.error || 'O servidor não confirmou a gravação do anúncio. Tente novamente.',
+      };
+    }
+
+    const confirmedItem = res.item;
+    setItems((prev) => [confirmedItem, ...prev.filter((i) => i.id !== confirmedItem.id)]);
+    return { success: true, item: confirmedItem };
   };
 
-  const updateItem: StoreContextType['updateItem'] = (item) => {
-    setItems((prev) => prev.map((i) => (i.id === item.id ? item : i)));
-    apiService.saveItem(item);
-    return item;
+  const updateItem: StoreContextType['updateItem'] = async (item) => {
+    const payload = {
+      ...item,
+      updatedAt: new Date().toISOString(),
+    } as StoreItem;
+
+    const res = await apiService.saveItemChecked(payload);
+    if (!res.success || !res.item) {
+      console.error('[StoreContext] Falha ao atualizar anúncio no servidor:', res.error);
+      return {
+        success: false,
+        error: res.error || 'O servidor não confirmou a atualização do anúncio. Tente novamente.',
+      };
+    }
+
+    const confirmedItem = res.item;
+    setItems((prev) => prev.map((i) => (i.id === confirmedItem.id ? confirmedItem : i)));
+    return { success: true, item: confirmedItem };
   };
 
   const deleteItem = (itemId: string) => {
+    const previousItem = items.find((i) => i.id === itemId);
     setDeletedItemIds((prev) => [...prev, itemId]);
     setItems((prev) => prev.filter((i) => i.id !== itemId));
-    apiService.deleteItem(itemId);
+    void apiService.deleteItemChecked(itemId).then((res) => {
+      if (!res.success) {
+        console.error('[StoreContext] Falha ao excluir anúncio no servidor, restaurando item:', res.error);
+        setDeletedItemIds((prev) => prev.filter((id) => id !== itemId));
+        if (previousItem) {
+          setItems((prev) => (prev.some((i) => i.id === itemId) ? prev : [previousItem, ...prev]));
+        }
+      }
+    });
   };
 
   const toggleItemFeatured = (itemId: string) => {
-    setItems((prev) =>
-      prev.map((i) => {
-        if (i.id !== itemId) return i;
-        const updated = { ...i, featured: !i.featured };
-        apiService.saveItem(updated);
-        return updated;
-      })
-    );
+    const previousItem = items.find((i) => i.id === itemId);
+    if (!previousItem) return;
+    const updated = { ...previousItem, featured: !previousItem.featured, updatedAt: new Date().toISOString() } as StoreItem;
+    setItems((prev) => prev.map((i) => (i.id === itemId ? updated : i)));
+    void apiService.saveItemChecked(updated).then((res) => {
+      if (!res.success) {
+        console.error('[StoreContext] Falha ao atualizar destaque no servidor, revertendo:', res.error);
+        setItems((prev) => prev.map((i) => (i.id === itemId ? previousItem : i)));
+      }
+    });
   };
 
   const updateItemStatus = (itemId: string, status: string) => {
-    setItems((prev) =>
-      prev.map((i) => {
-        if (i.id !== itemId) return i;
-        const updated = { ...i, status } as StoreItem;
-        apiService.saveItem(updated);
-        return updated;
-      })
-    );
+    const previousItem = items.find((i) => i.id === itemId);
+    if (!previousItem) return;
+    const updated = { ...previousItem, status, updatedAt: new Date().toISOString() } as StoreItem;
+    setItems((prev) => prev.map((i) => (i.id === itemId ? updated : i)));
+    void apiService.saveItemChecked(updated).then((res) => {
+      if (!res.success) {
+        console.error('[StoreContext] Falha ao atualizar status no servidor, revertendo:', res.error);
+        setItems((prev) => prev.map((i) => (i.id === itemId ? previousItem : i)));
+      }
+    });
   };
 
   // ---------------------------------------------------------------------

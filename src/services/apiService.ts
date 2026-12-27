@@ -550,30 +550,78 @@ export const apiService = {
   },
 
   // 4. Salvar / Criar Item (distribuído nos schemas autos, imoveis, loja, servicos)
-  async saveItem(item: StoreItem): Promise<boolean> {
+  async saveItemChecked(
+    item: StoreItem
+  ): Promise<{ success: boolean; item?: StoreItem; error?: string; status?: number; persistedTo?: string }> {
     try {
       const res = await apiFetch('/api/items', {
         method: 'POST',
         body: JSON.stringify(item)
       });
-      return res.ok;
-    } catch (err) {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        const details = Array.isArray(data?.error?.details)
+          ? data.error.details.map((d: any) => d?.message).filter(Boolean).join(' ')
+          : '';
+        const baseError =
+          (typeof data?.error === 'object' ? data?.error?.message : data?.error) ||
+          data?.message ||
+          `Não foi possível salvar o anúncio (HTTP ${res.status}).`;
+        return {
+          success: false,
+          status: res.status,
+          error: details ? `${baseError} ${details}` : baseError
+        };
+      }
+      return {
+        success: true,
+        status: res.status,
+        item: data.item || item,
+        persistedTo: data.persistedTo
+      };
+    } catch (err: any) {
       console.warn('[API Service] Erro ao salvar item na API:', err);
-      return false;
+      return {
+        success: false,
+        status: 0,
+        error: err?.message || 'Erro de conexão ao salvar o anúncio. Tente novamente.'
+      };
     }
   },
 
+  async saveItem(item: StoreItem): Promise<boolean> {
+    const res = await this.saveItemChecked(item);
+    return res.success;
+  },
+
   // Deletar Item
-  async deleteItem(itemId: string): Promise<boolean> {
+  async deleteItemChecked(itemId: string): Promise<{ success: boolean; error?: string; status?: number }> {
     try {
-      const res = await apiFetch(`/api/items/${itemId}`, {
+      const res = await apiFetch(`/api/items/${encodeURIComponent(itemId)}`, {
         method: 'DELETE'
       });
-      return res.ok;
-    } catch (err) {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data?.success === false) {
+        const msg =
+          (typeof data?.error === 'object' ? data?.error?.message : data?.error) ||
+          data?.message ||
+          `Não foi possível excluir o anúncio (HTTP ${res.status}).`;
+        return { success: false, status: res.status, error: msg };
+      }
+      return { success: true, status: res.status };
+    } catch (err: any) {
       console.warn('[API Service] Erro ao deletar item na API:', err);
-      return false;
+      return {
+        success: false,
+        status: 0,
+        error: err?.message || 'Erro de conexão ao excluir o anúncio.'
+      };
     }
+  },
+
+  async deleteItem(itemId: string): Promise<boolean> {
+    const res = await this.deleteItemChecked(itemId);
+    return res.success;
   },
 
   // 5. Salvar / Criar Proposta ou Lead (público)

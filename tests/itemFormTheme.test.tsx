@@ -11,8 +11,11 @@ vi.mock('../src/context/StoreContext', () => ({
   useStoreContext: () => ({
     theme: mockTheme,
     currentStoreItems: [],
-    addItem: vi.fn((item) => ({ ...item, id: 'new-1', storeId: 'store-1', createdAt: new Date().toISOString() })),
-    updateItem: vi.fn((item) => item),
+    addItem: vi.fn(async (item) => ({
+      success: true,
+      item: { ...item, id: 'new-1', storeId: 'store-1', createdAt: new Date().toISOString() },
+    })),
+    updateItem: vi.fn(async (item) => ({ success: true, item })),
   }),
 }));
 

@@ -221,7 +221,7 @@ export const createItemSchema = z.object({
   description: z.string().trim().max(5000).optional().default(''),
   images: z.array(z.string().trim()).max(50).optional().default([]),
   featured: z.boolean().optional().default(false),
-  status: z.enum(['disponivel', 'vendido', 'reservado', 'ativo', 'inativo']).optional().default('disponivel'),
+  status: z.enum(['disponivel', 'vendido', 'reservado', 'alugado', 'ativo', 'esgotado', 'pausado', 'inativo']).optional().default('disponivel'),
   
   // Atributos de Veículos
   brand: z.string().trim().max(100).optional(),
@@ -259,7 +259,7 @@ export const createItemSchema = z.object({
   category: z.string().trim().max(100).optional(),
   stockQuantity: z.number().int().nonnegative().optional(),
   inStock: z.boolean().optional(),
-  condition: z.enum(['novo', 'usado', 'recondicionado']).optional(),
+  condition: z.enum(['novo', 'usado', 'recondicionado', 'reembalado']).optional(),
 
   // Atributos de Serviços
   priceType: z.enum(['fixo', 'a_partir', 'a_partir_de', 'sob_consulta', 'hora']).optional(),

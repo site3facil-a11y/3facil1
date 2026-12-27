@@ -1,20 +1,26 @@
 // @vitest-environment jsdom
 import React, { useState } from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { parseCurrencyInput } from '../src/utils/formatters';
 import { CurrencyInput } from '../src/components/common/CurrencyInput';
 import { ItemFormModal } from '../src/components/admin/ItemFormModal';
 import { createItemSchema } from '../src/server/validation/schemas';
 import { StoreProfile } from '../src/types/store';
 
-const mockAddItem = vi.fn((item) => ({
-  ...item,
-  id: 'new-1',
-  storeId: 'store-1',
-  createdAt: new Date().toISOString(),
+const mockAddItem = vi.fn(async (item) => ({
+  success: true,
+  item: {
+    ...item,
+    id: 'new-1',
+    storeId: 'store-1',
+    createdAt: new Date().toISOString(),
+  },
 }));
-const mockUpdateItem = vi.fn((item) => item);
+const mockUpdateItem = vi.fn(async (item) => ({
+  success: true,
+  item,
+}));
 
 vi.mock('../src/context/StoreContext', () => ({
   useStoreContext: () => ({
@@ -160,7 +166,7 @@ describe('ItemFormModal - sem botões rápidos e gravação exata nos 4 segmento
     cleanup();
   });
 
-  it('imóvel: sem botões rápidos em venda e aluguel, e salva valores exatos', () => {
+  it('imóvel: sem botões rápidos em venda e aluguel, e salva valores exatos', async () => {
     render(
       <ItemFormModal isOpen={true} onClose={vi.fn()} itemToEdit={null} store={makeStore('imovel')} />
     );
@@ -183,7 +189,7 @@ describe('ItemFormModal - sem botões rápidos e gravação exata nos 4 segmento
     fireEvent.change(iptuInput, { target: { value: '120,25' } });
 
     fireEvent.submit(rentInput.closest('form')!);
-    expect(mockAddItem).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mockAddItem).toHaveBeenCalledTimes(1));
     const saved = mockAddItem.mock.calls[0][0];
     expect(saved.transactionType).toBe('aluguel');
     expect(saved.price).toBe(2500.75);
@@ -194,7 +200,7 @@ describe('ItemFormModal - sem botões rápidos e gravação exata nos 4 segmento
     expect(parsed.success).toBe(true);
   });
 
-  it('veículo: sem botões rápidos e salva valor exato em reais e centavos', () => {
+  it('veículo: sem botões rápidos e salva valor exato em reais e centavos', async () => {
     render(
       <ItemFormModal isOpen={true} onClose={vi.fn()} itemToEdit={null} store={makeStore('veiculo')} />
     );
@@ -205,11 +211,11 @@ describe('ItemFormModal - sem botões rápidos e gravação exata nos 4 segmento
     fireEvent.change(priceInput, { target: { value: '85.000,50' } });
     fireEvent.submit(priceInput.closest('form')!);
 
-    expect(mockAddItem).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mockAddItem).toHaveBeenCalledTimes(1));
     expect(mockAddItem.mock.calls[0][0].price).toBe(85000.5);
   });
 
-  it('produto: sem botões rápidos e salva preços exatos', () => {
+  it('produto: sem botões rápidos e salva preços exatos', async () => {
     render(
       <ItemFormModal isOpen={true} onClose={vi.fn()} itemToEdit={null} store={makeStore('produto')} />
     );
@@ -222,12 +228,12 @@ describe('ItemFormModal - sem botões rápidos e gravação exata nos 4 segmento
     fireEvent.change(promoInput, { target: { value: '249,50' } });
     fireEvent.submit(priceInput.closest('form')!);
 
-    expect(mockAddItem).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mockAddItem).toHaveBeenCalledTimes(1));
     expect(mockAddItem.mock.calls[0][0].price).toBe(299.9);
     expect(mockAddItem.mock.calls[0][0].promotionalPrice).toBe(249.5);
   });
 
-  it('serviço: sem botões rápidos e salva preço exato', () => {
+  it('serviço: sem botões rápidos e salva preço exato', async () => {
     render(
       <ItemFormModal isOpen={true} onClose={vi.fn()} itemToEdit={null} store={makeStore('servico')} />
     );
@@ -238,7 +244,7 @@ describe('ItemFormModal - sem botões rápidos e gravação exata nos 4 segmento
     fireEvent.change(priceInput, { target: { value: '1.500,75' } });
     fireEvent.submit(priceInput.closest('form')!);
 
-    expect(mockAddItem).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mockAddItem).toHaveBeenCalledTimes(1));
     expect(mockAddItem.mock.calls[0][0].price).toBe(1500.75);
   });
 });

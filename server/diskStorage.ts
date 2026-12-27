@@ -100,7 +100,16 @@ function readJsonFile<T>(filePath: string, defaultValue: T): T {
       }
     }
   } catch (err) {
-    console.warn(`[DiskStorage] Erro ao ler ${filePath}, usando valor padrão:`, err);
+    console.error(`[DiskStorage] Erro ao ler ${filePath}, preservando backup do arquivo corrompido:`, err);
+    try {
+      if (fs.existsSync(filePath)) {
+        const backupPath = `${filePath}.corrupt.${Date.now()}.bak`;
+        fs.copyFileSync(filePath, backupPath);
+        console.warn(`[DiskStorage] Backup criado em ${backupPath}`);
+      }
+    } catch (backupErr) {
+      console.error(`[DiskStorage] Falha ao criar backup de ${filePath}:`, backupErr);
+    }
   }
   return defaultValue;
 }
@@ -201,6 +210,10 @@ export const diskStorage = {
   },
 
   saveItem(item: StoreItem): StoreItem[] {
+    return this.saveItemChecked(item).items;
+  },
+
+  saveItemChecked(item: StoreItem): { success: boolean; items: StoreItem[] } {
     const items = this.getItems();
     const existingIndex = items.findIndex((i) => i.id === item.id);
     let updatedItems: StoreItem[];
@@ -210,8 +223,8 @@ export const diskStorage = {
     } else {
       updatedItems = [item, ...items];
     }
-    this.saveItems(updatedItems);
-    return updatedItems;
+    const success = this.saveItems(updatedItems);
+    return { success, items: updatedItems };
   },
 
   deleteItem(itemId: string): StoreItem[] {

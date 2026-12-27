@@ -8,6 +8,7 @@ import { optionalAuthenticateToken } from '../../middlewares/auth.js';
 import { storeRepository } from '../repositories/storeRepository.js';
 import { sanitizeStoreSlug, isReservedStoreSlug } from '../../utils/urlRouting.js';
 import { formatOrderCode, formatPaymentMethodLabel, getOrderStageInfo } from '../../utils/formatters.js';
+import { reconcileItems } from '../utils/itemReconciliation.js';
 
 const router = Router();
 
@@ -98,7 +99,8 @@ const mapPgItemRow = (r: any, defaultType: string): StoreItem => {
     city: r.cidade || extra.city,
     state: r.estado || extra.state,
     category: r.categoria || extra.category,
-    createdAt: safeIsoDate(r.created_at, new Date().toISOString())!
+    createdAt: safeIsoDate(r.created_at, new Date().toISOString())!,
+    updatedAt: safeIsoDate(r.updated_at) || extra.updatedAt || safeIsoDate(r.created_at)
   } as unknown as StoreItem;
 };
 
@@ -125,29 +127,36 @@ router.get('/bootstrap', async (req: Request, res: Response) => {
       try {
         client = await pool.connect();
 
-        const safeQuery = (sql: string, params?: any[]) =>
+        const failedQueries = new Set<string>();
+        const safeQuery = (label: string, sql: string, params?: any[]) =>
           client.query(sql, params).catch((qErr: any) => {
-            console.warn('[PublicBootstrap] Falha não fatal na consulta:', sql.slice(0, 60), qErr?.message);
+            failedQueries.add(label);
+            console.error(`[PublicBootstrap] Falha na consulta '${label}':`, sql.slice(0, 60), qErr?.message);
             return { rows: [] as any[] };
           });
 
         const [storesRes, autosRes, imoveisRes, produtosRes, servicosRes, settingsRes] = await Promise.all([
           client.query('SELECT * FROM usuarios.lojas WHERE is_published IS TRUE OR is_published IS NULL'),
-          safeQuery("SELECT * FROM autos.estoque WHERE status != 'inativo'"),
-          safeQuery("SELECT * FROM imoveis.catalogo WHERE status != 'inativo'"),
-          safeQuery("SELECT * FROM loja.produtos WHERE status != 'inativo'"),
-          safeQuery("SELECT * FROM servicos.catalogo WHERE status != 'inativo'"),
-          safeQuery('SELECT * FROM usuarios.configuracoes_gerais WHERE chave = $1', ['platform_settings'])
+          safeQuery('veiculo', "SELECT * FROM autos.estoque WHERE status != 'inativo'"),
+          safeQuery('imovel', "SELECT * FROM imoveis.catalogo WHERE status != 'inativo'"),
+          safeQuery('produto', "SELECT * FROM loja.produtos WHERE status != 'inativo'"),
+          safeQuery('servico', "SELECT * FROM servicos.catalogo WHERE status != 'inativo'"),
+          safeQuery('settings', 'SELECT * FROM usuarios.configuracoes_gerais WHERE chave = $1', ['platform_settings'])
         ]);
 
         rawStores = storesRes.rows.map(mapPgStoreRow);
 
-        rawItems = [
+        const pgItems = [
           ...autosRes.rows.map((r: any) => mapPgItemRow(r, 'veiculo')),
           ...imoveisRes.rows.map((r: any) => mapPgItemRow(r, 'imovel')),
           ...produtosRes.rows.map((r: any) => mapPgItemRow(r, 'produto')),
           ...servicosRes.rows.map((r: any) => mapPgItemRow(r, 'servico'))
         ];
+        const diskItems = diskStorage.getItems().filter(i => (i.status as string) !== 'inativo');
+        if (failedQueries.size > 0) {
+          console.warn(`[PublicBootstrap] Consultas PG falharam (${Array.from(failedQueries).join(', ')}). Reconciliando com disco.`);
+        }
+        rawItems = reconcileItems(pgItems, diskItems, { context: 'PublicBootstrap' });
 
         if (settingsRes.rows.length > 0) {
           rawSettings = safeJsonParse(settingsRes.rows[0].valor, null);
@@ -234,20 +243,32 @@ router.get('/store-by-slug/:slug', optionalAuthenticateToken, async (req: Reques
         );
         if (storeRes.rows.length > 0) {
           matchedStore = mapPgStoreRow(storeRes.rows[0]);
-          const safeQuery = (sql: string, params: any[]) =>
-            client.query(sql, params).catch(() => ({ rows: [] as any[] }));
+          const failedQueries = new Set<string>();
+          const safeQuery = (label: string, sql: string, params: any[]) =>
+            client.query(sql, params).catch((qErr: any) => {
+              failedQueries.add(label);
+              console.error(`[PublicStoreBySlug] Falha na consulta '${label}':`, qErr?.message);
+              return { rows: [] as any[] };
+            });
           const [autosRes, imoveisRes, produtosRes, servicosRes] = await Promise.all([
-            safeQuery("SELECT * FROM autos.estoque WHERE loja_id = $1 AND status != 'inativo'", [matchedStore.id]),
-            safeQuery("SELECT * FROM imoveis.catalogo WHERE loja_id = $1 AND status != 'inativo'", [matchedStore.id]),
-            safeQuery("SELECT * FROM loja.produtos WHERE loja_id = $1 AND status != 'inativo'", [matchedStore.id]),
-            safeQuery("SELECT * FROM servicos.catalogo WHERE loja_id = $1 AND status != 'inativo'", [matchedStore.id])
+            safeQuery('veiculo', "SELECT * FROM autos.estoque WHERE loja_id = $1 AND status != 'inativo'", [matchedStore.id]),
+            safeQuery('imovel', "SELECT * FROM imoveis.catalogo WHERE loja_id = $1 AND status != 'inativo'", [matchedStore.id]),
+            safeQuery('produto', "SELECT * FROM loja.produtos WHERE loja_id = $1 AND status != 'inativo'", [matchedStore.id]),
+            safeQuery('servico', "SELECT * FROM servicos.catalogo WHERE loja_id = $1 AND status != 'inativo'", [matchedStore.id])
           ]);
-          storeItems = [
+          const pgItems = [
             ...autosRes.rows.map((r: any) => mapPgItemRow(r, 'veiculo')),
             ...imoveisRes.rows.map((r: any) => mapPgItemRow(r, 'imovel')),
             ...produtosRes.rows.map((r: any) => mapPgItemRow(r, 'produto')),
             ...servicosRes.rows.map((r: any) => mapPgItemRow(r, 'servico'))
           ];
+          const diskItems = diskStorage
+            .getItems()
+            .filter(i => i.storeId === matchedStore.id && (i.status as string) !== 'inativo');
+          if (failedQueries.size > 0) {
+            console.warn(`[PublicStoreBySlug] Consultas PG falharam (${Array.from(failedQueries).join(', ')}). Reconciliando com disco.`);
+          }
+          storeItems = reconcileItems(pgItems, diskItems, { context: 'PublicStoreBySlug' });
         }
       } catch (pgErr: any) {
         console.warn('[PublicStoreBySlug] Falha ao consultar PG, tentando disco:', pgErr?.message);

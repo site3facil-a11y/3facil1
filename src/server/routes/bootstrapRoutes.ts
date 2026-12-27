@@ -7,6 +7,7 @@ import { StoreProfile, StoreItem, ProposalLead } from '../../types/store.js';
 import { normalizeStoreType, normalizeStateUF } from '../validation/schemas.js';
 import { normalizeYmdDate } from '../../utils/trial.js';
 import { normalizeBillingHistory } from '../../utils/billing.js';
+import { reconcileItems } from '../utils/itemReconciliation.js';
 
 const router = Router();
 
@@ -59,9 +60,11 @@ router.get('/bootstrap', authenticateToken, async (req: Request, res: Response) 
       try {
         client = await pool.connect();
 
-        const safeQuery = (sql: string, params?: any[]) =>
+        const failedQueries = new Set<string>();
+        const safeQuery = (label: string, sql: string, params?: any[]) =>
           client.query(sql, params).catch((qErr: any) => {
-            console.warn('[Bootstrap] Falha não fatal na consulta:', sql.slice(0, 60), qErr?.message);
+            failedQueries.add(label);
+            console.error(`[Bootstrap] Falha na consulta '${label}':`, sql.slice(0, 60), qErr?.message);
             return { rows: [] as any[] };
           });
 
@@ -72,15 +75,15 @@ router.get('/bootstrap', authenticateToken, async (req: Request, res: Response) 
 
         const [storesRes, autosRes, imoveisRes, produtosRes, servicosRes, autosL, imoveisL, produtosL, servicosL, settingsRes] = await Promise.all([
           client.query(`SELECT * FROM usuarios.lojas${storeWhere}`, tenantParams),
-          safeQuery(`SELECT * FROM autos.estoque${itemWhere}`, tenantParams),
-          safeQuery(`SELECT * FROM imoveis.catalogo${itemWhere}`, tenantParams),
-          safeQuery(`SELECT * FROM loja.produtos${itemWhere}`, tenantParams),
-          safeQuery(`SELECT * FROM servicos.catalogo${itemWhere}`, tenantParams),
-          safeQuery(`SELECT * FROM autos.propostas${itemWhere}`, tenantParams),
-          safeQuery(`SELECT * FROM imoveis.propostas${itemWhere}`, tenantParams),
-          safeQuery(`SELECT * FROM loja.pedidos${itemWhere}`, tenantParams),
-          safeQuery(`SELECT * FROM servicos.orcamentos${itemWhere}`, tenantParams),
-          safeQuery('SELECT * FROM usuarios.configuracoes_gerais WHERE chave = $1', ['platform_settings'])
+          safeQuery('veiculo', `SELECT * FROM autos.estoque${itemWhere}`, tenantParams),
+          safeQuery('imovel', `SELECT * FROM imoveis.catalogo${itemWhere}`, tenantParams),
+          safeQuery('produto', `SELECT * FROM loja.produtos${itemWhere}`, tenantParams),
+          safeQuery('servico', `SELECT * FROM servicos.catalogo${itemWhere}`, tenantParams),
+          safeQuery('autos_leads', `SELECT * FROM autos.propostas${itemWhere}`, tenantParams),
+          safeQuery('imoveis_leads', `SELECT * FROM imoveis.propostas${itemWhere}`, tenantParams),
+          safeQuery('produtos_leads', `SELECT * FROM loja.pedidos${itemWhere}`, tenantParams),
+          safeQuery('servicos_leads', `SELECT * FROM servicos.orcamentos${itemWhere}`, tenantParams),
+          safeQuery('settings', 'SELECT * FROM usuarios.configuracoes_gerais WHERE chave = $1', ['platform_settings'])
         ]);
 
         allStores = storesRes.rows.map((r: any) => {
@@ -176,16 +179,25 @@ router.get('/bootstrap', authenticateToken, async (req: Request, res: Response) 
             priceType: r.tipo_preco || extra.priceType,
             estimatedDuration: r.duracao_estimada || extra.estimatedDuration,
             includedItems: Array.isArray(parsedIncluded) ? parsedIncluded : [],
-            createdAt: safeIsoDate(r.created_at, new Date().toISOString())!
+            createdAt: safeIsoDate(r.created_at, new Date().toISOString())!,
+            updatedAt: safeIsoDate(r.updated_at) || extra.updatedAt || safeIsoDate(r.created_at)
           } as StoreItem;
         };
 
-        allItems = [
+        const pgItems: StoreItem[] = [
           ...autosRes.rows.map((r: any) => formatItem(r, 'veiculo')),
           ...imoveisRes.rows.map((r: any) => formatItem(r, 'imovel')),
           ...produtosRes.rows.map((r: any) => formatItem(r, 'produto')),
           ...servicosRes.rows.map((r: any) => formatItem(r, 'servico'))
         ];
+
+        const diskItems = diskStorage.getItems().filter((i) =>
+          isLojista ? i.storeId === userStoreId : true
+        );
+        if (failedQueries.size > 0) {
+          console.warn(`[Bootstrap] Consultas PG falharam (${Array.from(failedQueries).join(', ')}). Reconciliando com disco.`);
+        }
+        allItems = reconcileItems(pgItems, diskItems, { context: 'Bootstrap' });
 
         const formatLead = (r: any, defaultType: string): ProposalLead => ({
           id: r.id,

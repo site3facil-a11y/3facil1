@@ -124,13 +124,16 @@ describe('Melhorias de UX (P0, P1 e P2)', () => {
     expect(screen.getByText('Alimentação & Marmitas')).not.toBeNull();
   });
 
-  it('ItemFormModal oferece categorias sugeridas, nova categoria, guia de fotos com preview e explicação de Destaque', () => {
+  it('ItemFormModal oferece categorias sugeridas, nova categoria, guia de fotos com preview e explicação de Destaque', async () => {
     const onItemSaved = vi.fn();
-    mockAddItem.mockImplementation((payload) => ({
-      id: 'new-item-1',
-      storeId: prodStore.id,
-      createdAt: new Date().toISOString(),
-      ...payload,
+    mockAddItem.mockImplementation(async (payload) => ({
+      success: true,
+      item: {
+        id: 'new-item-1',
+        storeId: prodStore.id,
+        createdAt: new Date().toISOString(),
+        ...payload,
+      },
     }));
 
     render(
@@ -161,16 +164,18 @@ describe('Melhorias de UX (P0, P1 e P2)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Publicar Anúncio/i }));
 
-    expect(mockAddItem).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: 'Pudim Caseiro',
-        category: 'Sobremesas Artesanais',
-      })
-    );
-    expect(onItemSaved).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'new-item-1', title: 'Pudim Caseiro' }),
-      false
-    );
+    await waitFor(() => {
+      expect(mockAddItem).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Pudim Caseiro',
+          category: 'Sobremesas Artesanais',
+        })
+      );
+      expect(onItemSaved).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'new-item-1', title: 'Pudim Caseiro' }),
+        false
+      );
+    });
   });
 
   it('AdminDashboard exibe confirmação pós-publicação com botões Ver na vitrine e Editar anúncio', () => {

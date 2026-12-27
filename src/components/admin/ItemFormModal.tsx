@@ -91,6 +91,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // 1. Veículo (Venda)
   const [brand, setBrand] = useState('');
@@ -157,6 +159,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    setSaveError(null);
+    setIsSaving(false);
     const knownCategories = existingCategoriesRef.current;
 
     if (itemToEdit) {
@@ -355,122 +359,133 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     setImagesList((prev) => prev.filter((_, idx) => idx !== indexToRemove));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return;
 
-    const finalImages = imagesList;
-    let savedItem: StoreItem | null = null;
+    setSaveError(null);
+    setIsSaving(true);
 
-    if (store.type === 'veiculo') {
-      const vehiclePayload = {
-        itemType: 'veiculo' as const,
-        title: title.trim() || `${brand} ${model} ${version}`.trim(),
-        description: description.trim(),
-        images: finalImages,
-        featured,
-        brand: brand.trim(),
-        model: model.trim(),
-        version: version.trim(),
-        yearFab: Number(yearFab) || 2023,
-        yearModel: Number(yearModel) || 2024,
-        mileage: Number(mileage) || 0,
-        transmission,
-        fuel,
-        color: color.trim(),
-        plateEnd: plateEnd.trim(),
-        price: Number(priceCar) || 0,
-        fipePrice: Number(fipePrice) > 0 ? Number(fipePrice) : undefined,
-        uniqueOwner,
-        inspectionsDone,
-        accessories: accessoriesText.split('\n').map((s) => s.trim()).filter(Boolean),
-        status: (itemToEdit?.status as any) || 'disponivel',
-      };
+    try {
+      const finalImages = imagesList;
+      let result: { success: boolean; item?: StoreItem; error?: string } | null = null;
 
-      if (itemToEdit) {
-        savedItem = updateItem({ ...itemToEdit, ...vehiclePayload });
-      } else {
-        savedItem = addItem(vehiclePayload);
+      if (store.type === 'veiculo') {
+        const vehiclePayload = {
+          itemType: 'veiculo' as const,
+          title: title.trim() || `${brand} ${model} ${version}`.trim(),
+          description: description.trim(),
+          images: finalImages,
+          featured,
+          brand: brand.trim(),
+          model: model.trim(),
+          version: version.trim(),
+          yearFab: Number(yearFab) || 2023,
+          yearModel: Number(yearModel) || 2024,
+          mileage: Number(mileage) || 0,
+          transmission,
+          fuel,
+          color: color.trim(),
+          plateEnd: plateEnd.trim(),
+          price: Number(priceCar) || 0,
+          fipePrice: Number(fipePrice) > 0 ? Number(fipePrice) : undefined,
+          uniqueOwner,
+          inspectionsDone,
+          accessories: accessoriesText.split('\n').map((s) => s.trim()).filter(Boolean),
+          status: (itemToEdit?.status as any) || 'disponivel',
+        };
+
+        result = itemToEdit
+          ? await updateItem({ ...itemToEdit, ...vehiclePayload })
+          : await addItem(vehiclePayload);
+      } else if (store.type === 'imovel') {
+        const propertyPayload = {
+          itemType: 'imovel' as const,
+          title: title.trim() || `${propertyType === 'apartamento' ? 'Apartamento' : propertyType === 'casa' ? 'Casa' : propertyType === 'ponto_comercial' ? 'Ponto Comercial' : propertyType === 'terreno' ? 'Terreno' : 'Cobertura'} para ${transactionType === 'venda' ? 'Venda' : 'Aluguel'}${neighborhood ? ` em ${neighborhood}` : ''}`,
+          description: description.trim(),
+          images: finalImages,
+          featured,
+          propertyType: (propertyType === 'ponto_comercial' ? 'comercial' : propertyType) as any,
+          transactionType,
+          price: Number(priceProperty) || 0,
+          condoFee: Number(condoFee) > 0 ? Number(condoFee) : undefined,
+          iptu: Number(iptu) > 0 ? Number(iptu) : undefined,
+          areaUtil: Number(areaUtil) || 50,
+          bedrooms: Number(bedrooms) || 0,
+          suites: 0,
+          bathrooms: Number(bathrooms) || 1,
+          garageSpots: Number(garageSpots) || 0,
+          neighborhood: neighborhood.trim() || 'Centro',
+          city: cityProperty.trim() || store.city || 'Belém',
+          state: store.state || 'PA',
+          amenities: amenitiesText.split('\n').map((s) => s.trim()).filter(Boolean),
+          status: (itemToEdit?.status as any) || 'disponivel',
+        };
+
+        result = itemToEdit
+          ? await updateItem({ ...itemToEdit, ...propertyPayload })
+          : await addItem(propertyPayload);
+      } else if (store.type === 'produto') {
+        const productPayload = {
+          itemType: 'produto' as const,
+          title: title.trim(),
+          description: description.trim(),
+          images: finalImages,
+          featured,
+          category: categoryProduct.trim() || 'Geral',
+          price: Number(priceProduct) || 0,
+          promotionalPrice: Number(promotionalPrice) > 0 ? Number(promotionalPrice) : undefined,
+          sku: sku.trim(),
+          brand: brandProduct.trim(),
+          inStock,
+          stockQuantity: Number(stockQuantity) || 0,
+          condition: conditionProduct,
+          colors: colorsText.split('\n').map((s) => s.trim()).filter(Boolean),
+          status: (itemToEdit?.status as any) || 'ativo',
+        };
+
+        result = itemToEdit
+          ? await updateItem({ ...itemToEdit, ...productPayload })
+          : await addItem(productPayload);
+      } else if (store.type === 'servico') {
+        const servicePayload = {
+          itemType: 'servico' as const,
+          title: title.trim(),
+          description: description.trim(),
+          images: finalImages,
+          featured,
+          category: categoryService.trim() || 'Geral',
+          price: Number(priceService) || 0,
+          priceType,
+          estimatedDuration: estimatedDuration.trim(),
+          includedItems: includedText.split('\n').map((s) => s.trim()).filter(Boolean),
+          status: (itemToEdit?.status as any) || 'ativo',
+        };
+
+        result = itemToEdit
+          ? await updateItem({ ...itemToEdit, ...servicePayload })
+          : await addItem(servicePayload);
       }
-    } else if (store.type === 'imovel') {
-      const propertyPayload = {
-        itemType: 'imovel' as const,
-        title: title.trim() || `${propertyType === 'apartamento' ? 'Apartamento' : propertyType === 'casa' ? 'Casa' : propertyType === 'ponto_comercial' ? 'Ponto Comercial' : propertyType === 'terreno' ? 'Terreno' : 'Cobertura'} para ${transactionType === 'venda' ? 'Venda' : 'Aluguel'}${neighborhood ? ` em ${neighborhood}` : ''}`,
-        description: description.trim(),
-        images: finalImages,
-        featured,
-        propertyType: (propertyType === 'ponto_comercial' ? 'comercial' : propertyType) as any,
-        transactionType,
-        price: Number(priceProperty) || 0,
-        condoFee: Number(condoFee) > 0 ? Number(condoFee) : undefined,
-        iptu: Number(iptu) > 0 ? Number(iptu) : undefined,
-        areaUtil: Number(areaUtil) || 50,
-        bedrooms: Number(bedrooms) || 0,
-        suites: 0,
-        bathrooms: Number(bathrooms) || 1,
-        garageSpots: Number(garageSpots) || 0,
-        neighborhood: neighborhood.trim() || 'Centro',
-        city: cityProperty.trim() || store.city || 'Belém',
-        state: store.state || 'PA',
-        amenities: amenitiesText.split('\n').map((s) => s.trim()).filter(Boolean),
-        status: (itemToEdit?.status as any) || 'disponivel',
-      };
 
-      if (itemToEdit) {
-        savedItem = updateItem({ ...itemToEdit, ...propertyPayload });
-      } else {
-        savedItem = addItem(propertyPayload);
+      if (!result || !result.success || !result.item) {
+        setSaveError(
+          result?.error || 'Não foi possível confirmar a gravação do anúncio no servidor. Seus dados foram mantidos; tente novamente.'
+        );
+        return;
       }
-    } else if (store.type === 'produto') {
-      const productPayload = {
-        itemType: 'produto' as const,
-        title: title.trim(),
-        description: description.trim(),
-        images: finalImages,
-        featured,
-        category: categoryProduct.trim() || 'Geral',
-        price: Number(priceProduct) || 0,
-        promotionalPrice: Number(promotionalPrice) > 0 ? Number(promotionalPrice) : undefined,
-        sku: sku.trim(),
-        brand: brandProduct.trim(),
-        inStock,
-        stockQuantity: Number(stockQuantity) || 0,
-        condition: conditionProduct,
-        colors: colorsText.split('\n').map((s) => s.trim()).filter(Boolean),
-        status: (itemToEdit?.status as any) || 'ativo',
-      };
 
-      if (itemToEdit) {
-        savedItem = updateItem({ ...itemToEdit, ...productPayload });
-      } else {
-        savedItem = addItem(productPayload);
+      if (onItemSaved) {
+        onItemSaved(result.item, Boolean(itemToEdit));
       }
-    } else if (store.type === 'servico') {
-      const servicePayload = {
-        itemType: 'servico' as const,
-        title: title.trim(),
-        description: description.trim(),
-        images: finalImages,
-        featured,
-        category: categoryService.trim() || 'Geral',
-        price: Number(priceService) || 0,
-        priceType,
-        estimatedDuration: estimatedDuration.trim(),
-        includedItems: includedText.split('\n').map((s) => s.trim()).filter(Boolean),
-        status: (itemToEdit?.status as any) || 'ativo',
-      };
 
-      if (itemToEdit) {
-        savedItem = updateItem({ ...itemToEdit, ...servicePayload });
-      } else {
-        savedItem = addItem(servicePayload);
-      }
+      onClose();
+    } catch (err: any) {
+      setSaveError(
+        err?.message || 'Erro inesperado ao salvar o anúncio. Seus dados foram mantidos; tente novamente.'
+      );
+    } finally {
+      setIsSaving(false);
     }
-
-    if (savedItem && onItemSaved) {
-      onItemSaved(savedItem, Boolean(itemToEdit));
-    }
-
-    onClose();
   };
 
   return (
@@ -1347,12 +1362,26 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
             </div>
           )}
 
+          {saveError && (
+            <div
+              role="alert"
+              className={`rounded-xl border px-4 py-3 text-xs font-medium ${
+                isDark
+                  ? 'bg-rose-950/60 border-rose-800 text-rose-200'
+                  : 'bg-rose-50 border-rose-300 text-rose-800'
+              }`}
+            >
+              {saveError}
+            </div>
+          )}
+
           {/* Footer com Botões */}
           <div className={`pt-4 border-t flex items-center justify-end space-x-3 ${sectionDividerCls}`}>
             <button
               type="button"
+              disabled={isSaving}
               onClick={onClose}
-              className={`px-4 py-2.5 rounded-xl text-xs font-medium transition ${
+              className={`px-4 py-2.5 rounded-xl text-xs font-medium transition disabled:opacity-50 ${
                 isDark
                   ? 'bg-slate-800 hover:bg-slate-700 text-slate-300'
                   : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
@@ -1362,10 +1391,19 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
             </button>
             <button
               type="submit"
-              className="flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-md transition"
+              disabled={isSaving}
+              className="flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-md transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <Check className="h-4 w-4" />
-              <span>{itemToEdit ? 'Salvar Alterações' : 'Publicar Anúncio'}</span>
+              <span>
+                {isSaving
+                  ? itemToEdit
+                    ? 'Salvando...'
+                    : 'Publicando...'
+                  : itemToEdit
+                    ? 'Salvar Alterações'
+                    : 'Publicar Anúncio'}
+              </span>
             </button>
           </div>
 

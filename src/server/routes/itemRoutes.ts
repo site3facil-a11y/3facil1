@@ -10,6 +10,7 @@ import { pool, isPostgresAvailable } from '../../../server/postgres.js';
 import { diskStorage } from '../../../server/diskStorage.js';
 import { AppError } from '../errors/AppError.js';
 import { StoreItem } from '../../types/store.js';
+import { reconcileItems } from '../utils/itemReconciliation.js';
 
 const router = Router();
 
@@ -54,10 +55,29 @@ router.get('/items', authenticateToken, async (req: Request, res: Response, next
         status,
         featured,
         q,
-        page,
-        limit,
+        page: 1,
+        limit: 1000,
       });
-      return res.json({ success: true, ...result });
+      let diskItems = diskStorage.getItems();
+      if (effectiveStoreId) diskItems = diskItems.filter((i) => i.storeId === effectiveStoreId);
+      if (itemType) diskItems = diskItems.filter((i) => i.itemType === itemType);
+      if (status) diskItems = diskItems.filter((i) => i.status === status);
+      if (featured !== undefined) diskItems = diskItems.filter((i) => Boolean(i.featured) === featured);
+      if (q) {
+        const needle = q.toLowerCase();
+        diskItems = diskItems.filter(
+          (i) =>
+            (i.title || '').toLowerCase().includes(needle) ||
+            (i.description || '').toLowerCase().includes(needle)
+        );
+      }
+
+      const reconciled = reconcileItems(result.items, diskItems, { context: 'GET /api/items' });
+      reconciled.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      const total = reconciled.length;
+      const totalPages = Math.max(1, Math.ceil(total / limit));
+      const paged = reconciled.slice((page - 1) * limit, page * limit);
+      return res.json({ success: true, items: paged, total, page, limit, totalPages });
     }
 
     let items = diskStorage.getItems();
@@ -103,20 +123,26 @@ router.get('/items/:id', authenticateToken, async (req: Request, res: Response, 
     const userStoreId = req.user?.storeId;
 
     const pgReady = await isPostgresAvailable();
-    const item = pgReady
+    const pgItem = pgReady
       ? await itemRepository.findFullItemById(id).catch(() => null)
-      : diskStorage.getItems().find((i) => i.id === id) || null;
+      : null;
+    const diskItem = diskStorage.getItems().find((i) => i.id === id) || null;
 
-    const fallbackItem = item || diskStorage.getItems().find((i) => i.id === id) || null;
-    if (!fallbackItem) {
+    const candidates = reconcileItems(
+      pgItem ? [pgItem] : [],
+      diskItem ? [diskItem] : [],
+      { context: 'GET /api/items/:id' }
+    );
+    const resolvedItem = candidates[0] || null;
+    if (!resolvedItem) {
       throw AppError.notFound('Anúncio não encontrado.');
     }
 
-    if (!isSuper && fallbackItem.storeId !== userStoreId) {
+    if (!isSuper && resolvedItem.storeId !== userStoreId) {
       throw AppError.forbidden('Acesso negado: este anúncio pertence a outra loja.');
     }
 
-    return res.json({ success: true, item: fallbackItem });
+    return res.json({ success: true, item: resolvedItem });
   } catch (err) {
     next(err);
   }
@@ -164,17 +190,21 @@ router.post(
         rawItem.storeId = userStoreId;
       }
 
+      const nowIso = new Date().toISOString();
       const item: StoreItem = {
         ...rawItem,
         id: rawItem.id || `item-${crypto.randomUUID()}`,
-        createdAt: rawItem.createdAt || new Date().toISOString()
+        createdAt: rawItem.createdAt || nowIso,
+        updatedAt: nowIso
       };
 
-      // 3. PostgreSQL é a fonte da verdade para escritas
+      // 3. PostgreSQL é a fonte primária para escritas; em produção falha se PG indisponível
       const pgReady = await isPostgresAvailable();
+      let pgSaved = false;
       if (pgReady) {
         try {
           await itemRepository.upsertItem(item);
+          pgSaved = true;
         } catch (dbErr: any) {
           if (dbErr instanceof AppError) throw dbErr;
           throw new AppError(503, 'DB_UNAVAILABLE', 'Banco de dados PostgreSQL indisponível para gravação de itens.');
@@ -183,10 +213,20 @@ router.post(
         throw new AppError(503, 'DB_UNAVAILABLE', 'Banco de dados PostgreSQL indisponível para gravação de itens.');
       }
 
-      // Grava no disco somente após a confirmação da integridade
-      diskStorage.saveItem(item);
+      // Grava espelho em disco e confirma resultado
+      const diskResult = diskStorage.saveItemChecked(item);
+      if (!diskResult.success) {
+        if (!pgSaved) {
+          throw new AppError(500, 'STORAGE_WRITE_FAILED', 'Falha ao gravar o anúncio no armazenamento persistente.');
+        }
+        console.error(`[ItemRoutes] ATENÇÃO: item '${item.id}' salvo no PostgreSQL, mas falha ao espelhar em disco.`);
+      }
 
-      res.status(201).json({ success: true, item });
+      res.status(201).json({
+        success: true,
+        item,
+        persistedTo: pgSaved ? (diskResult.success ? 'postgres+disk' : 'postgres') : 'disk'
+      });
     } catch (err) {
       next(err);
     }
@@ -223,17 +263,26 @@ router.put(
       const item: StoreItem = {
         ...rawItem,
         id,
-        storeId: existingStoreId
+        storeId: existingStoreId,
+        updatedAt: new Date().toISOString()
       };
 
       const pgReady = await isPostgresAvailable();
+      let pgSaved = false;
       if (pgReady) {
         await itemRepository.upsertItem(item);
+        pgSaved = true;
       } else if (process.env.NODE_ENV === 'production') {
         throw new AppError(503, 'DB_UNAVAILABLE', 'Banco de dados PostgreSQL indisponível para atualização de itens.');
       }
 
-      diskStorage.saveItem(item);
+      const diskResult = diskStorage.saveItemChecked(item);
+      if (!diskResult.success) {
+        if (!pgSaved) {
+          throw new AppError(500, 'STORAGE_WRITE_FAILED', 'Falha ao atualizar o anúncio no armazenamento persistente.');
+        }
+        console.error(`[ItemRoutes] ATENÇÃO: item '${item.id}' atualizado no PostgreSQL, mas falha ao espelhar em disco.`);
+      }
 
       // Apagar arquivos de imagens removidas na edição
       const oldPhotos = ((diskItem as any)?.images || (dbItem?.data as any)?.fotos || []) as string[];
@@ -257,7 +306,11 @@ router.put(
         }
       }
 
-      res.json({ success: true, item });
+      res.json({
+        success: true,
+        item,
+        persistedTo: pgSaved ? (diskResult.success ? 'postgres+disk' : 'postgres') : 'disk'
+      });
     } catch (err) {
       next(err);
     }

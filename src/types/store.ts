@@ -120,6 +120,7 @@ export interface BaseItem {
   images: string[];
   featured: boolean;
   createdAt: string;
+  updatedAt?: string;
   price?: number;
   promotionalPrice?: number;
   transactionType?: 'venda' | 'aluguel';
