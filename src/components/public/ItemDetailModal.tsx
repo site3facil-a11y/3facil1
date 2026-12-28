@@ -137,12 +137,6 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
     setTimeout(() => setCopiedLink(false), 2500);
   };
 
-  const handleDirectWhatsAppShare = () => {
-    const shareUrl = getItemShareUrl();
-    const text = `Olha esse anúncio que vi no 3fácil:\n*${item.title}*\n💰 Valor: ${formatCurrency(item.price)}\n📍 ${store.name}\n\nConfira todos os detalhes e fotos em:\n${shareUrl}`;
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
-  };
-
   const nextImage = () => {
     setActiveImageIndex((prev) => (prev + 1) % images.length);
   };
@@ -212,7 +206,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center gap-2 shrink-0">
             {/* Botão Gerar Card para Status do WhatsApp */}
             <button
               onClick={() => setIsStoryModalOpen(true)}
@@ -221,15 +215,6 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             >
               <Smartphone className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Gerar Card Status</span>
-            </button>
-
-            {/* Botão Enviar no WhatsApp */}
-            <button
-              onClick={handleDirectWhatsAppShare}
-              className="p-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 transition active:scale-95"
-              title="Compartilhar no WhatsApp"
-            >
-              <MessageCircle className="h-4 w-4" />
             </button>
 
             <button
