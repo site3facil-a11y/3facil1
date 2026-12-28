@@ -3,6 +3,14 @@ import { X, Download, Share2, Sparkles, Image, Check, Smartphone } from 'lucide-
 import { StoreItem, StoreProfile } from '../../types/store';
 import { formatCurrency, formatNumber } from '../../utils/formatters';
 import { useStoreContext } from '../../context/StoreContext';
+import { BRAND_LOGO_SRC } from '../common/BrandLogo';
+
+const SEGMENT_ACCENT_COLORS: Record<StoreItem['itemType'], string> = {
+  veiculo: '#ef4444',
+  imovel: '#10b981',
+  produto: '#3b82f6',
+  servico: '#8b5cf6',
+};
 
 interface StoryCardGeneratorModalProps {
   isOpen: boolean;
@@ -26,11 +34,15 @@ export const StoryCardGeneratorModal: React.FC<StoryCardGeneratorModalProps> = (
 
   useEffect(() => {
     if (!isOpen || !item || !store) return;
-    renderCanvas();
+    let cancelled = false;
+    renderCanvas(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, item?.id, store?.id]);
 
-  const renderCanvas = () => {
+  const renderCanvas = (isCancelled: () => boolean = () => false) => {
     if (!item || !store) return;
     setGenerating(true);
 
@@ -68,10 +80,20 @@ export const StoryCardGeneratorModal: React.FC<StoryCardGeneratorModalProps> = (
     ctx.font = '30px sans-serif';
     ctx.fillText(store.slogan || 'Vitrine Digital Oficial', 540, 180);
 
-    // 3. Imagem Principal do Anúncio
+    // 3. Imagem Principal do Anúncio + Logotipo Oficial da Plataforma
     const mainImgSrc = item.images && item.images[0] ? item.images[0] : '/uploads/demo/photo-1560518883-ce09059eeffa.jpg';
     const img = new window.Image();
     img.crossOrigin = 'anonymous';
+
+    const logoImg = new window.Image();
+    let itemImgDone = false;
+    let logoImgDone = false;
+    let logoLoaded = false;
+
+    const tryDraw = () => {
+      if (!itemImgDone || !logoImgDone || isCancelled()) return;
+      drawContent();
+    };
 
     const drawContent = () => {
       // Moldura arredondada para a foto
@@ -190,11 +212,42 @@ export const StoryCardGeneratorModal: React.FC<StoryCardGeneratorModalProps> = (
         ctx.fillText(`WhatsApp: (${waNumber.slice(0, 2)}) ${waNumber.slice(2)}`, 540, 1725);
       }
 
-      // Rodapé Oficial
-      ctx.fillStyle = '#64748b';
-      ctx.font = '28px monospace';
-      ctx.fillText(`3facil.com/${store.slug}`, 540, 1830);
+      // Rodapé Oficial com assinatura discreta da plataforma (logotipo + 3facil.com)
+      const dividerColor = SEGMENT_ACCENT_COLORS[item.itemType] || '#3b82f6';
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+      ctx.fillRect(220, 1766, 640, 2);
+      ctx.fillStyle = dividerColor;
+      ctx.fillRect(480, 1765, 120, 4);
 
+      const brandText = '3facil.com';
+      ctx.font = 'bold 34px sans-serif';
+      const brandTextWidth = ctx.measureText(brandText).width;
+      const logoSize = 54;
+      const logoGap = 16;
+
+      if (logoLoaded) {
+        const totalWidth = logoSize + logoGap + brandTextWidth;
+        const startX = 540 - totalWidth / 2;
+        try {
+          ctx.drawImage(logoImg, startX, 1794, logoSize, logoSize);
+        } catch {
+          // Mantém o texto mesmo se o desenho da imagem falhar
+        }
+        ctx.fillStyle = '#e2e8f0';
+        ctx.textAlign = 'left';
+        ctx.fillText(brandText, startX + logoSize + logoGap, 1833);
+      } else {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.textAlign = 'center';
+        ctx.fillText(brandText, 540, 1833);
+      }
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '24px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`3facil.com/${store.slug}`, 540, 1882);
+
+      if (isCancelled()) return;
       setGenerating(false);
       try {
         setDownloadUrl(canvas.toDataURL('image/png'));
@@ -203,12 +256,29 @@ export const StoryCardGeneratorModal: React.FC<StoryCardGeneratorModalProps> = (
       }
     };
 
-    img.onload = drawContent;
+    img.onload = () => {
+      itemImgDone = true;
+      tryDraw();
+    };
     img.onerror = () => {
       // Se falhar o carregamento remoto, desenha com fallback
-      drawContent();
+      itemImgDone = true;
+      tryDraw();
     };
+
+    logoImg.onload = () => {
+      logoLoaded = true;
+      logoImgDone = true;
+      tryDraw();
+    };
+    logoImg.onerror = () => {
+      logoLoaded = false;
+      logoImgDone = true;
+      tryDraw();
+    };
+
     img.src = mainImgSrc;
+    logoImg.src = BRAND_LOGO_SRC;
   };
 
   if (!isOpen || !item || !store) return null;
