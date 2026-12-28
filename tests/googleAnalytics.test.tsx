@@ -42,16 +42,20 @@ describe('Google Analytics 4 e Sitemap (3facil.com)', () => {
     vi.restoreAllMocks();
   });
 
-  it('instala a marca oficial do Google Analytics G-5DCJ7XL5K uma única vez no index.html', () => {
+  it('instala a marca oficial do Google Analytics G-5DCJ7XL5K5 uma única vez no index.html logo após o início do cabeçalho', () => {
     const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf-8');
-    expect(GA_MEASUREMENT_ID).toBe('G-5DCJ7XL5K');
+    expect(GA_MEASUREMENT_ID).toBe('G-5DCJ7XL5K5');
 
-    const loaderMatches = html.match(/googletagmanager\.com\/gtag\/js\?id=G-5DCJ7XL5K/g) || [];
-    const configMatches = html.match(/gtag\(['"]config['"],\s*['"]G-5DCJ7XL5K['"]\)/g) || [];
+    const loaderMatches = html.match(/googletagmanager\.com\/gtag\/js\?id=G-5DCJ7XL5K5/g) || [];
+    const configMatches = html.match(/gtag\(['"]config['"],\s*['"]G-5DCJ7XL5K5['"]\)/g) || [];
 
     expect(loaderMatches.length).toBe(1);
     expect(configMatches.length).toBe(1);
-    expect(html).toContain('window.dataLayer = window.dataLayer || []');
+    expect(html).toContain('window.dataLayer = window.dataLayer || [];');
+    expect(html).toContain("gtag('js', new Date());");
+
+    // Confirma que a marca está logo após o início do cabeçalho (<head>) no formato oficial do Google
+    expect(html).toMatch(/<head>\s*<!-- Google tag \(gtag\.js\) -->\s*<script async src="https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=G-5DCJ7XL5K5"><\/script>/);
   });
 
   it('classifica corretamente a origem do acesso por UTM, click ID e referrer e preserva na sessão', () => {

@@ -1323,20 +1323,20 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
       {/* Grid de Métricas Financeiras e Operacionais (MRR) */}
       <div data-testid="master-kpi-cards" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
-        {/* Card 1: MRR (Faturamento Recorrente Mensal real) */}
-        <div className={`p-5 rounded-2xl relative overflow-hidden group border transition ${
+        {/* Card 1: MRR (Faturamento Recorrente Mensal real) - Verde */}
+        <div className={`p-5 rounded-2xl relative overflow-hidden group border transition shadow-sm ${
           isDark 
-            ? 'bg-slate-900 border-slate-800 hover:border-emerald-500/40' 
-            : 'bg-white border-slate-200 shadow-sm hover:border-emerald-500/40'
+            ? 'bg-gradient-to-br from-emerald-950/40 via-emerald-950/15 to-transparent border-slate-800' 
+            : 'bg-gradient-to-br from-emerald-100/60 via-emerald-50/40 to-transparent border-slate-200'
         }`}>
           <div className="flex items-center justify-between">
             <span className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>MRR Recorrente</span>
-            <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-500">
+            <div className="p-2 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-400 text-white shadow-xs">
               <DollarSign className="h-5 w-5" />
             </div>
           </div>
           <div className="mt-3">
-            <div className={`text-2xl font-black tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>
+            <div className="text-2xl font-black tabular-nums text-emerald-600 dark:text-emerald-400">
               {formatCurrency(currentMRR)}
               <span className={`text-xs font-medium ml-1 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>/mês</span>
             </div>
@@ -1352,20 +1352,20 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
           </div>
         </div>
 
-        {/* Card 2: Total de Clientes / Lojas */}
-        <div className={`p-5 rounded-2xl relative overflow-hidden group border transition ${
+        {/* Card 2: Total de Clientes / Lojas - Azul */}
+        <div className={`p-5 rounded-2xl relative overflow-hidden group border transition shadow-sm ${
           isDark 
-            ? 'bg-slate-900 border-slate-800 hover:border-blue-500/40' 
-            : 'bg-white border-slate-200 shadow-sm hover:border-blue-500/40'
+            ? 'bg-gradient-to-br from-blue-950/40 via-blue-950/15 to-transparent border-slate-800' 
+            : 'bg-gradient-to-br from-blue-100/60 via-blue-50/40 to-transparent border-slate-200'
         }`}>
           <div className="flex items-center justify-between">
             <span className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Clientes & Lojas</span>
-            <div className="p-2 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-500">
+            <div className="p-2 rounded-xl bg-gradient-to-br from-blue-600 to-blue-400 text-white shadow-xs">
               <Users className="h-5 w-5" />
             </div>
           </div>
           <div className="mt-3">
-            <div className={`text-2xl font-black tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>
+            <div className="text-2xl font-black tabular-nums text-blue-600 dark:text-blue-400">
               {totalStores} <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>lojas cadastradas</span>
             </div>
             <div className="text-[11px] mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums">
@@ -1380,20 +1380,20 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
           </div>
         </div>
 
-        {/* Card 3: Total de Anúncios Ativos / Catálogo Hospedado */}
-        <div className={`p-5 rounded-2xl relative overflow-hidden group border transition ${
+        {/* Card 3: Total de Anúncios Ativos / Catálogo Hospedado - Roxo */}
+        <div className={`p-5 rounded-2xl relative overflow-hidden group border transition shadow-sm ${
           isDark 
-            ? 'bg-slate-900 border-slate-800 hover:border-purple-500/40' 
-            : 'bg-white border-slate-200 shadow-sm hover:border-purple-500/40'
+            ? 'bg-gradient-to-br from-purple-950/40 via-purple-950/15 to-transparent border-slate-800' 
+            : 'bg-gradient-to-br from-purple-100/60 via-purple-50/40 to-transparent border-slate-200'
         }`}>
           <div className="flex items-center justify-between">
             <span className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Catálogo Hospedado</span>
-            <div className="p-2 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-500">
+            <div className="p-2 rounded-xl bg-gradient-to-br from-purple-600 to-purple-400 text-white shadow-xs">
               <Package className="h-5 w-5" />
             </div>
           </div>
           <div className="mt-3">
-            <div className={`text-2xl font-black tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>
+            <div className="text-2xl font-black tabular-nums text-purple-600 dark:text-purple-400">
               {activeItemsCount} <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>itens e anúncios ativos</span>
             </div>
             <div className={`text-[11px] mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
@@ -1408,20 +1408,20 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
           </div>
         </div>
 
-        {/* Card 4: Propostas Geradas (Mês Atual vs Novas vs Histórico) */}
-        <div className={`p-5 rounded-2xl relative overflow-hidden group border transition ${
+        {/* Card 4: Propostas Geradas (Mês Atual vs Novas vs Histórico) - Laranja/Amber */}
+        <div className={`p-5 rounded-2xl relative overflow-hidden group border transition shadow-sm ${
           isDark 
-            ? 'bg-slate-900 border-slate-800 hover:border-amber-500/40' 
-            : 'bg-white border-slate-200 shadow-sm hover:border-amber-500/40'
+            ? 'bg-gradient-to-br from-amber-950/40 via-amber-950/15 to-transparent border-slate-800' 
+            : 'bg-gradient-to-br from-amber-100/60 via-amber-50/40 to-transparent border-slate-200'
         }`}>
           <div className="flex items-center justify-between">
             <span className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Propostas Geradas</span>
-            <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-500">
+            <div className="p-2 rounded-xl bg-gradient-to-br from-amber-600 to-amber-400 text-white shadow-xs">
               <MessageSquare className="h-5 w-5" />
             </div>
           </div>
           <div className="mt-3">
-            <div className={`text-2xl font-black tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>
+            <div className="text-2xl font-black tabular-nums text-amber-600 dark:text-amber-400">
               {currentMonthLeadsCount} <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>no mês atual</span>
             </div>
             <div className="text-xs text-amber-600 dark:text-amber-400 mt-1 font-semibold tabular-nums">

@@ -1,6 +1,6 @@
 import type { StoreType } from '../types/store';
 
-export const GA_MEASUREMENT_ID = 'G-5DCJ7XL5K';
+export const GA_MEASUREMENT_ID = 'G-5DCJ7XL5K5';
 
 export type TrafficOrigin =
   | 'google'

@@ -26,6 +26,7 @@ const mockStore: StoreProfile = {
   plan: 'pro',
   monthlyFee: 30,
   subscriptionStatus: 'ativo',
+  billingStatus: 'pagante',
   nextDueDate: '2026-12-31',
   isPublished: true,
   createdAt: '2026-10-01T00:00:00.000Z',
@@ -233,7 +234,49 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
     expect(within(databasesBtn).getByText('5 DBs')).not.toBeNull();
     expect(cacheBtn).not.toBeNull();
 
-    // Todas as áreas abrem corretamente ao clicar nos ícones
+    // Cartões de números (KPIs) têm cores de função nos detalhes e bordas neutras
+    expect(screen.getByText(/MRR/i)).not.toBeNull();
+    expect(screen.getByText(/Clientes & Lojas/i)).not.toBeNull();
+    expect(screen.getByText(/Catálogo Hospedado/i)).not.toBeNull();
+    expect(screen.getByText(/Propostas Geradas/i)).not.toBeNull();
+
+    const masterKpiCards = Array.from(kpis.children) as HTMLElement[];
+    expect(masterKpiCards.length).toBe(4);
+    masterKpiCards.forEach((card) => {
+      expect(card.className).not.toMatch(COLORED_BORDER_STRIP_REGEX);
+      expect(card.className).toContain('border-slate-200');
+    });
+
+    // Cores específicas de cada métrica no Master com degradê no fundo e no ícone: verde, azul, roxo, laranja/amber
+    expect(masterKpiCards[0].className).toContain('bg-gradient-to-br');
+    expect(masterKpiCards[0].className).toContain('from-emerald-100/60');
+    expect(masterKpiCards[0].innerHTML).toContain('bg-gradient-to-br from-emerald-600 to-emerald-400');
+    const masterMrr = masterKpiCards[0].querySelector('.text-2xl');
+    expect(masterMrr?.textContent).toMatch(/R\$\s*30/i);
+    expect(masterMrr?.className).toContain('text-emerald-600');
+
+    expect(masterKpiCards[1].className).toContain('bg-gradient-to-br');
+    expect(masterKpiCards[1].className).toContain('from-blue-100/60');
+    expect(masterKpiCards[1].innerHTML).toContain('bg-gradient-to-br from-blue-600 to-blue-400');
+    const masterStores = masterKpiCards[1].querySelector('.text-2xl');
+    expect(masterStores?.textContent).toContain('1');
+    expect(masterStores?.className).toContain('text-blue-600');
+
+    expect(masterKpiCards[2].className).toContain('bg-gradient-to-br');
+    expect(masterKpiCards[2].className).toContain('from-purple-100/60');
+    expect(masterKpiCards[2].innerHTML).toContain('bg-gradient-to-br from-purple-600 to-purple-400');
+    const masterCatalog = masterKpiCards[2].querySelector('.text-2xl');
+    expect(masterCatalog?.textContent).toContain('1');
+    expect(masterCatalog?.className).toContain('text-purple-600');
+
+    expect(masterKpiCards[3].className).toContain('bg-gradient-to-br');
+    expect(masterKpiCards[3].className).toContain('from-amber-100/60');
+    expect(masterKpiCards[3].innerHTML).toContain('bg-gradient-to-br from-amber-600 to-amber-400');
+    const masterLeads = masterKpiCards[3].querySelector('.text-2xl');
+    expect(masterLeads?.textContent).toContain('3');
+    expect(masterLeads?.className).toContain('text-amber-600');
+
+    // Navegação entre todas as áreas
     fireEvent.click(proposalsBtn);
     expect(proposalsBtn.getAttribute('aria-pressed')).toBe('true');
 
@@ -302,11 +345,45 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
     expect(newLeadsBadge.textContent).toBe('2');
     expect(within(crmBtn).getByText('(3)')).not.toBeNull();
 
-    // Cartões de números (KPIs) continuam presentes
+    // Cartões de números (KPIs) têm cores de função nos detalhes e bordas neutras
     expect(screen.getByText(/Itens Anunciados/i)).not.toBeNull();
     expect(screen.getByText(/Valor do Inventário/i)).not.toBeNull();
     expect(screen.getByText(/Propostas Recebidas/i)).not.toBeNull();
     expect(screen.getByText(/Canais de Conversão/i)).not.toBeNull();
+
+    const merchantKpiCards = Array.from(kpis.children) as HTMLElement[];
+    expect(merchantKpiCards.length).toBe(4);
+    merchantKpiCards.forEach((card) => {
+      expect(card.className).not.toMatch(COLORED_BORDER_STRIP_REGEX);
+      expect(card.className).toContain('border-slate-200');
+    });
+
+    // Cores específicas de cada métrica no Lojista com degradê no fundo e no ícone: azul, verde, roxo, laranja/amber
+    expect(merchantKpiCards[0].className).toContain('bg-gradient-to-br');
+    expect(merchantKpiCards[0].className).toContain('from-blue-100/60');
+    expect(merchantKpiCards[0].innerHTML).toContain('bg-gradient-to-br from-blue-600 to-blue-400');
+    const merchantItemsNumber = merchantKpiCards[0].querySelector('.text-2xl');
+    expect(merchantItemsNumber?.textContent).toContain('1');
+    expect(merchantItemsNumber?.className).toContain('text-blue-600');
+
+    expect(merchantKpiCards[1].className).toContain('bg-gradient-to-br');
+    expect(merchantKpiCards[1].className).toContain('from-emerald-100/60');
+    expect(merchantKpiCards[1].innerHTML).toContain('bg-gradient-to-br from-emerald-600 to-emerald-400');
+    const merchantInventoryNumber = merchantKpiCards[1].querySelector('.text-2xl');
+    expect(merchantInventoryNumber?.textContent).toMatch(/R\$\s*150/i);
+    expect(merchantInventoryNumber?.className).toContain('text-emerald-600');
+
+    expect(merchantKpiCards[2].className).toContain('bg-gradient-to-br');
+    expect(merchantKpiCards[2].className).toContain('from-purple-100/60');
+    expect(merchantKpiCards[2].innerHTML).toContain('bg-gradient-to-br from-purple-600 to-purple-400');
+    const merchantProposalsNumber = merchantKpiCards[2].querySelector('.text-2xl');
+    expect(merchantProposalsNumber?.textContent).toContain('3');
+    expect(merchantProposalsNumber?.className).toContain('text-purple-600');
+
+    expect(merchantKpiCards[3].className).toContain('bg-gradient-to-br');
+    expect(merchantKpiCards[3].className).toContain('from-amber-100/60');
+    expect(merchantKpiCards[3].innerHTML).toContain('bg-gradient-to-br from-amber-600 to-amber-400');
+    expect(within(merchantKpiCards[3]).getByText('WhatsApp & E-mail').className).toContain('text-amber-600');
 
     // Navegação entre todas as áreas
     fireEvent.click(crmBtn);

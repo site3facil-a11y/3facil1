@@ -683,31 +683,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       {/* Cards de Métricas Principais */}
       <div data-testid="merchant-kpi-cards" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         
+        {/* Card 1: Itens Anunciados (Azul) */}
         <div className={`p-4 rounded-2xl border transition shadow-sm ${
-          isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+          isDark 
+            ? 'bg-gradient-to-br from-blue-950/40 via-blue-950/15 to-transparent border-slate-800' 
+            : 'bg-gradient-to-br from-blue-100/60 via-blue-50/40 to-transparent border-slate-200'
         }`}>
           <div className="flex items-center justify-between mb-2">
             <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Itens Anunciados</span>
-            <div className="p-2 rounded-xl bg-blue-500/10 text-blue-500">
+            <div className="p-2 rounded-xl bg-gradient-to-br from-blue-600 to-blue-400 text-white shadow-xs">
               <Package className="h-4 w-4" />
             </div>
           </div>
-          <div className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{totalItems}</div>
+          <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">{totalItems}</div>
           <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
             <strong className="text-emerald-500">{activeItems}</strong> disponíveis para venda
           </div>
         </div>
 
+        {/* Card 2: Valor do Inventário (Verde) */}
         <div className={`p-4 rounded-2xl border transition shadow-sm ${
-          isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+          isDark 
+            ? 'bg-gradient-to-br from-emerald-950/40 via-emerald-950/15 to-transparent border-slate-800' 
+            : 'bg-gradient-to-br from-emerald-100/60 via-emerald-50/40 to-transparent border-slate-200'
         }`}>
           <div className="flex items-center justify-between mb-2">
             <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Valor do Inventário</span>
-            <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-500">
+            <div className="p-2 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-400 text-white shadow-xs">
               <DollarSign className="h-4 w-4" />
             </div>
           </div>
-          <div className={`text-2xl font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+          <div className="text-2xl font-bold truncate text-emerald-600 dark:text-emerald-400">
             {formatCurrency(totalValue)}
           </div>
           <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
@@ -715,33 +721,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         </div>
 
+        {/* Card 3: Propostas Recebidas (Roxo) */}
         <div className={`p-4 rounded-2xl border transition shadow-sm ${
-          isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+          isDark 
+            ? 'bg-gradient-to-br from-purple-950/40 via-purple-950/15 to-transparent border-slate-800' 
+            : 'bg-gradient-to-br from-purple-100/60 via-purple-50/40 to-transparent border-slate-200'
         }`}>
           <div className="flex items-center justify-between mb-2">
             <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {isProduto ? 'Pedidos Recebidos' : isServico ? 'Agendamentos Recebidos' : 'Propostas Recebidas'}
             </span>
-            <div className={`p-2 rounded-xl ${isProduto ? 'bg-emerald-500/10 text-emerald-500' : 'bg-purple-500/10 text-purple-500'}`}>
+            <div className="p-2 rounded-xl bg-gradient-to-br from-purple-600 to-purple-400 text-white shadow-xs">
               {isProduto ? <ShoppingBag className="h-4 w-4" /> : isServico ? <Calendar className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
             </div>
           </div>
-          <div className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{totalLeads}</div>
+          <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">{totalLeads}</div>
           <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
             <strong className="text-rose-500">{newLeads} novos</strong> {isProduto ? 'pedidos pendentes' : isServico ? 'agendamentos pendentes' : 'leads pendentes'}
           </div>
         </div>
 
+        {/* Card 4: Canais de Conversão (Laranja) */}
         <div className={`p-4 rounded-2xl border transition shadow-sm ${
-          isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+          isDark 
+            ? 'bg-gradient-to-br from-amber-950/40 via-amber-950/15 to-transparent border-slate-800' 
+            : 'bg-gradient-to-br from-amber-100/60 via-amber-50/40 to-transparent border-slate-200'
         }`}>
           <div className="flex items-center justify-between mb-2">
             <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Canais de Conversão</span>
-            <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500">
+            <div className="p-2 rounded-xl bg-gradient-to-br from-amber-600 to-amber-400 text-white shadow-xs">
               <MessageCircle className="h-4 w-4" />
             </div>
           </div>
-          <div className={`text-sm font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>WhatsApp & E-mail</div>
+          <div className="text-sm font-semibold text-amber-600 dark:text-amber-400">WhatsApp & E-mail</div>
           <div className="text-[11px] text-emerald-500 mt-1 flex items-center gap-1 font-medium">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
             100% Gratuito e Direto
