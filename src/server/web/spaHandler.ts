@@ -78,7 +78,7 @@ export async function setupSpaAndSeo(app: Express): Promise<void> {
         return res.sendFile(indexPath);
       }
 
-      if (requestedSlug && !['admin', 'master', 'landing', 'login', 'api', 'assets', 'uploads'].includes(requestedSlug)) {
+      if (requestedSlug && !['admin', 'master', 'landing', 'login', 'api', 'assets', 'uploads', 'sobre'].includes(requestedSlug)) {
         try {
           const stores = diskStorage.getStores();
           const matched = stores.find(s => s.slug?.toLowerCase() === requestedSlug);

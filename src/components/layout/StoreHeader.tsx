@@ -27,7 +27,7 @@ import { StoreType } from '../../types/store';
 import { formatCurrency } from '../../utils/formatters';
 import { BrandLogo } from '../common/BrandLogo';
 
-export type AppViewMode = 'landing' | 'master' | 'admin' | 'public';
+export type AppViewMode = 'landing' | 'master' | 'admin' | 'public' | 'about';
 
 interface StoreHeaderProps {
   viewMode: AppViewMode;

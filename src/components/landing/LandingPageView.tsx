@@ -428,6 +428,83 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </div>
       </section>
 
+      {/* 2.6. FAIXA DISCRETA: APLICATIVO GRATUITO EM DIA */}
+      <section
+        data-testid="em-dia-app-band"
+        aria-labelledby="em-dia-app-band-title"
+        className="max-w-7xl mx-auto px-4 sm:px-6"
+      >
+        <div
+          className={`rounded-3xl border p-6 sm:p-7 flex flex-col md:flex-row md:items-center md:justify-between gap-5 transition-colors ${
+            isDark
+              ? 'bg-slate-900/90 border-slate-800'
+              : 'bg-white border-slate-200 shadow-sm'
+          }`}
+        >
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2
+                id="em-dia-app-band-title"
+                className={`text-lg sm:text-xl font-bold tracking-tight ${
+                  isDark ? 'text-white' : 'text-slate-900'
+                }`}
+              >
+                Em Dia
+              </h2>
+              <span
+                className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                  isDark
+                    ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                }`}
+              >
+                Aplicativo gratuito da 3facil
+              </span>
+            </div>
+
+            <p
+              className={`text-sm mt-1.5 leading-relaxed max-w-2xl ${
+                isDark ? 'text-slate-300' : 'text-slate-600'
+              }`}
+            >
+              Controle suas contas e receitas no celular e faça o dinheiro durar até o fim do mês.
+            </p>
+
+            <ul className="mt-3 flex flex-col sm:flex-row sm:flex-wrap gap-x-5 gap-y-1.5 text-xs sm:text-sm">
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>
+                  Contas a pagar com aviso de vencimento
+                </span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>
+                  Receitas e saldo do mês
+                </span>
+              </li>
+              <li className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>
+                  Cópia de segurança dos seus dados
+                </span>
+              </li>
+            </ul>
+          </div>
+
+          <a
+            href="https://site3facil-a11y.github.io/Em-dia-download/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full md:w-auto shrink-0 min-h-[48px] py-3.5 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2 text-center"
+          >
+            <Smartphone className="h-4 w-4 shrink-0" />
+            <span>Baixar o Em Dia grátis</span>
+            <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-85" />
+          </a>
+        </div>
+      </section>
+
       {/* 3. RECURSOS QUE IMPULSIONAM VENDAS */}
       <section className={`py-12 sm:py-16 rounded-3xl border ${
         isDark ? 'bg-slate-900/50 border-slate-800' : 'bg-slate-100/70 border-slate-200'

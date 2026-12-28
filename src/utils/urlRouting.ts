@@ -11,6 +11,7 @@ export const RESERVED_ROUTE_SEGMENTS = new Set([
   'uploads',
   'sitemap.xml',
   'robots.txt',
+  'sobre',
 ]);
 
 export function sanitizeStoreSlug(raw: string, maxLength = 30): string {
@@ -37,6 +38,7 @@ export interface ParsedAppUrl {
   requestedSlug: string;
   isAdminRoute: boolean;
   isMasterRoute: boolean;
+  isAboutRoute: boolean;
   adminTab?: AdminPanelTab;
   resetToken: string | null;
 }
@@ -68,6 +70,7 @@ export function parseAppUrl(
 
   const isPathAdmin = pathSlug === 'admin' || pathSlug === 'painel';
   const isMasterRoute = pathSlug === 'master';
+  const isAboutRoute = pathSlug === 'sobre';
   const isAdminRoute = isPathAdmin || isAdminParam;
 
   const pathPublicSlug =
@@ -86,6 +89,7 @@ export function parseAppUrl(
     requestedSlug,
     isAdminRoute,
     isMasterRoute,
+    isAboutRoute,
     adminTab,
     resetToken,
   };

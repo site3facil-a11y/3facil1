@@ -25,6 +25,9 @@ const getInitialAdminTab = (): AdminPanelTab => {
 const LandingPageView = lazy(() =>
   import('./components/landing/LandingPageView').then((m) => ({ default: m.LandingPageView }))
 );
+const AboutPageView = lazy(() =>
+  import('./components/landing/AboutPageView').then((m) => ({ default: m.AboutPageView }))
+);
 const PublicStoreView = lazy(() =>
   import('./components/public/PublicStoreView').then((m) => ({ default: m.PublicStoreView }))
 );
@@ -70,6 +73,7 @@ const MainApp: React.FC = () => {
     if (typeof window !== 'undefined') {
       const parsed = parseAppUrl();
       if (parsed.isMasterRoute) return 'master';
+      if (parsed.isAboutRoute) return 'about';
       if (parsed.isAdminRoute) return 'admin';
       if (parsed.requestedSlug || parsed.queryStoreId) return 'public';
     }
@@ -170,6 +174,8 @@ const MainApp: React.FC = () => {
       const parsed = parseAppUrl();
       if (parsed.isMasterRoute) {
         setViewMode('master');
+      } else if (parsed.isAboutRoute) {
+        setViewMode('about');
       } else if (parsed.isAdminRoute) {
         if (parsed.queryStoreId) {
           const matched = stores.find((s) => s.id === parsed.queryStoreId);
@@ -311,6 +317,11 @@ const MainApp: React.FC = () => {
         if (currentFull !== targetPublicUrl) {
           window.history.replaceState(null, '', targetPublicUrl);
         }
+      } else if (viewMode === 'about') {
+        document.title = 'Sobre a 3facil | 3facil.com';
+        if (window.location.pathname !== '/sobre') {
+          window.history.replaceState(null, '', '/sobre');
+        }
       } else if (viewMode === 'landing') {
         document.title = '3facil.com — Vitrines e Catálogos Digitais';
         if ((window.location.pathname !== '/' && window.location.pathname !== '') || parsed.queryStoreSlug || parsed.isAdminRoute) {
@@ -356,6 +367,20 @@ const MainApp: React.FC = () => {
     } else {
       setIsLoginModalOpen(true);
     }
+  };
+
+  const handleGoToAbout = () => {
+    if (typeof window !== 'undefined' && window.location.pathname !== '/sobre') {
+      window.history.pushState(null, '', '/sobre');
+    }
+    setViewMode('about');
+  };
+
+  const handleBackToHome = () => {
+    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+      window.history.pushState(null, '', '/');
+    }
+    setViewMode('landing');
   };
 
   const handleViewModeChange = (mode: AppViewMode) => {
@@ -418,6 +443,15 @@ const MainApp: React.FC = () => {
                 onSelectStoreAndGoToPublic={handleSelectStoreAndGoToPublic}
                 onSelectStoreAndGoToAdmin={handleSelectStoreAndGoToAdmin}
                 onGoToMasterAdmin={handleGoToMasterAdmin}
+              />
+            </Suspense>
+          )}
+
+          {viewMode === 'about' && (
+            <Suspense fallback={<PageViewSkeleton isDark={isDark} label="Carregando sobre a 3facil..." />}>
+              <AboutPageView
+                onOpenRegister={() => openNewStoreModal()}
+                onBackToHome={handleBackToHome}
               />
             </Suspense>
           )}
@@ -605,7 +639,18 @@ const MainApp: React.FC = () => {
             <div>
               © 2026 <strong>3facil.com</strong> • Todos os direitos reservados • Suporte: <a href="mailto:site3facil@gmail.com" className="hover:underline text-blue-500">site3facil@gmail.com</a>
             </div>
-            <div className="flex items-center gap-4 font-medium">
+            <div className="flex flex-wrap items-center justify-center gap-4 font-medium">
+              <a
+                href="/sobre"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleGoToAbout();
+                }}
+                className="hover:text-blue-500 transition"
+              >
+                Sobre
+              </a>
+              <span>•</span>
               <button
                 type="button"
                 onClick={() => {
