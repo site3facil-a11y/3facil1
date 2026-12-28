@@ -617,63 +617,136 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       </div>
 
-      {/* Navegação por Abas do Painel */}
-      <div className={`flex items-center flex-wrap gap-2 border-b pb-2 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+      {/* Navegação em Grade de Ícones do Painel */}
+      <div
+        data-testid="merchant-nav-grid"
+        className={`grid grid-cols-2 sm:grid-cols-4 gap-3 border-b pb-5 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}
+      >
         <button
           type="button"
           onClick={() => setActiveTab('items')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-semibold transition ${
+          aria-pressed={activeTab === 'items'}
+          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
             activeTab === 'items'
-              ? 'bg-blue-600 text-white shadow-sm'
-              : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <Package className="h-4 w-4" />
-          <span>Gerenciar Anúncios ({totalItems})</span>
+          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
+            activeTab === 'items'
+              ? 'bg-blue-600 text-white shadow-md'
+              : isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-600'
+          }`}>
+            <Package className="h-7 w-7" />
+            <span className={`absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center shadow-sm ${
+              isDark ? 'bg-slate-700 text-slate-100' : 'bg-slate-900 text-white'
+            }`}>
+              {totalItems}
+            </span>
+          </div>
+          <span className="text-xs font-bold leading-snug">
+            Gerenciar Anúncios
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('leads')}
-          className={`relative flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-semibold transition ${
+          aria-pressed={activeTab === 'leads'}
+          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
             activeTab === 'leads'
-              ? 'bg-blue-600 text-white shadow-sm'
-              : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <Kanban className="h-4 w-4" />
-          <span>CRM & Funil de Vendas ({totalLeads})</span>
-          {newLeads > 0 && (
-            <span className="bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full">
-              {newLeads}
+          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
+            activeTab === 'leads'
+              ? 'bg-blue-600 text-white shadow-md'
+              : isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-600'
+          }`}>
+            <Kanban className="h-7 w-7" />
+            {newLeads > 0 ? (
+              <span
+                data-testid="crm-new-leads-badge"
+                className="absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center shadow-sm"
+                title={`${newLeads} ${newLeads === 1 ? 'lead novo' : 'leads novos'}`}
+              >
+                {newLeads}
+              </span>
+            ) : (
+              <span className={`absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center shadow-sm ${
+                isDark ? 'bg-slate-700 text-slate-100' : 'bg-slate-900 text-white'
+              }`}>
+                {totalLeads}
+              </span>
+            )}
+          </div>
+          <span className="text-xs font-bold leading-snug">
+            CRM & Funil de Vendas
+            <span className={`block text-[11px] font-medium mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+              ({totalLeads})
             </span>
-          )}
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('settings')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-semibold transition ${
+          aria-pressed={activeTab === 'settings'}
+          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
             activeTab === 'settings'
-              ? 'bg-blue-600 text-white shadow-sm'
-              : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <Settings className="h-4 w-4" />
-          <span>Configurações, Senha & Perfil</span>
+          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
+            activeTab === 'settings'
+              ? 'bg-blue-600 text-white shadow-md'
+              : isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'
+          }`}>
+            <Settings className="h-7 w-7" />
+          </div>
+          <span className="text-xs font-bold leading-snug">
+            Configurações, Senha & Perfil
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab('backup')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-semibold transition ${
+          aria-pressed={activeTab === 'backup'}
+          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
             activeTab === 'backup'
-              ? 'bg-blue-600 text-white shadow-sm'
-              : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <Download className="h-4 w-4" />
-          <span>Backup & JSON</span>
+          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
+            activeTab === 'backup'
+              ? 'bg-blue-600 text-white shadow-md'
+              : isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'
+          }`}>
+            <Download className="h-7 w-7" />
+          </div>
+          <span className="text-xs font-bold leading-snug">
+            Backup & JSON
+          </span>
         </button>
       </div>
 

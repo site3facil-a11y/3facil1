@@ -15,6 +15,7 @@ import {
 import { StoreItem, StoreProfile, StoreType } from '../../types/store';
 import { formatCurrency, formatNumber } from '../../utils/formatters';
 import { BRAND_LOGO_SRC } from '../common/BrandLogo';
+import { trackStatusCardGenerated } from '../../utils/analytics';
 
 interface InstagramPostModalProps {
   item: StoreItem;
@@ -592,6 +593,11 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     try {
       const blob = await renderCanvasToBlob();
       triggerDownload(blob, getFileName('png'));
+      trackStatusCardGenerated({
+        loja: store.slug,
+        segmento: item.itemType,
+        formato_arte: format,
+      });
       showNotice('Imagem baixada! Agora é só publicar no Instagram ou Status do WhatsApp.');
     } catch (err: any) {
       showNotice(`Erro ao gerar imagem: ${err.message || 'tente novamente.'}`);
@@ -605,6 +611,11 @@ export const InstagramPostModal: React.FC<InstagramPostModalProps> = ({
     let blob: Blob | null = null;
     try {
       blob = await renderCanvasToBlob();
+      trackStatusCardGenerated({
+        loja: store.slug,
+        segmento: item.itemType,
+        formato_arte: format,
+      });
       const file = new File([blob], getFileName('png'), { type: 'image/png' });
 
       if (navigator.share && navigator.canShare?.({ files: [file] })) {

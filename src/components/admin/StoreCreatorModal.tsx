@@ -22,6 +22,7 @@ import { StoreType, StoreProfile } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
 import { apiService } from '../../services/apiService';
 import { sanitizeStoreSlug, isReservedStoreSlug } from '../../utils/urlRouting';
+import { trackSignupComplete } from '../../utils/analytics';
 import {
   METRO_BELEM_CITIES,
   getAddressSuggestions,
@@ -407,6 +408,11 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
           selectStore?.(pendingStore.id);
           await refreshDatabaseStatus?.();
         }
+
+        trackSignupComplete({
+          loja: pendingStore.slug,
+          segmento: pendingStore.type,
+        });
 
         setCreatedResult({
           store: pendingStore,

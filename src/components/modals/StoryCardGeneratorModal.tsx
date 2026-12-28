@@ -4,6 +4,7 @@ import { StoreItem, StoreProfile } from '../../types/store';
 import { formatCurrency, formatNumber } from '../../utils/formatters';
 import { useStoreContext } from '../../context/StoreContext';
 import { BRAND_LOGO_SRC } from '../common/BrandLogo';
+import { trackStatusCardGenerated } from '../../utils/analytics';
 
 const SEGMENT_ACCENT_COLORS: Record<StoreItem['itemType'], string> = {
   veiculo: '#ef4444',
@@ -254,6 +255,11 @@ export const StoryCardGeneratorModal: React.FC<StoryCardGeneratorModalProps> = (
       } catch {
         // Fallback
       }
+      trackStatusCardGenerated({
+        loja: store.slug,
+        segmento: item.itemType,
+        formato_arte: 'status_stories',
+      });
     };
 
     img.onload = () => {

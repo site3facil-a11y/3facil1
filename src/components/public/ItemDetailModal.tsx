@@ -37,6 +37,7 @@ import { useStoreContext } from '../../context/StoreContext';
 import { SafeImage } from '../common/SafeImage';
 import { ModalSkeleton } from '../common/SuspenseFallbacks';
 import { getStoreBrandTheme, getBrandBadgeStyle, getBrandButtonStyle } from '../../utils/brandTheme';
+import { trackProposalClick } from '../../utils/analytics';
 
 const StoryCardGeneratorModal = lazy(() =>
   import('../modals/StoryCardGeneratorModal').then((m) => ({ default: m.StoryCardGeneratorModal }))
@@ -633,6 +634,16 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               (store.enableEmailProposal || item.itemType === 'servico') && (
                 <button
                   onClick={() => {
+                    trackProposalClick({
+                      loja: store.slug,
+                      segmento: item.itemType,
+                      tipo_proposta:
+                        item.itemType === 'servico'
+                          ? 'agendamento'
+                          : item.itemType === 'produto'
+                          ? 'pedido'
+                          : 'proposta_formal',
+                    });
                     onClose();
                     onOpenProposal(item);
                   }}
@@ -672,7 +683,14 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
               onOpenWhatsAppLead ? (
                 <button
                   type="button"
-                  onClick={() => onOpenWhatsAppLead(item)}
+                  onClick={() => {
+                    trackProposalClick({
+                      loja: store.slug,
+                      segmento: item.itemType,
+                      tipo_proposta: 'whatsapp',
+                    });
+                    onOpenWhatsAppLead(item);
+                  }}
                   className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 py-3 px-5 rounded-xl text-xs font-bold transition active:scale-95 whitespace-nowrap ${
                     store.type === 'produto' && item.itemType === 'produto' && onAddToCart
                       ? isDark

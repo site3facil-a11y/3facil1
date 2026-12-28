@@ -7,6 +7,11 @@ import { BrandLogo } from './components/common/BrandLogo';
 import { StoreItem, StoreType } from './types/store';
 import { Cloud, Server, Boxes, Database, Award, FileCheck2 } from 'lucide-react';
 import { parseAppUrl, parseAdminTabParam, AdminPanelTab } from './utils/urlRouting';
+import {
+  captureInitialTrafficOrigin,
+  trackStoreVisit,
+  trackSignupStart,
+} from './utils/analytics';
 
 const ADMIN_TAB_STORAGE_KEY = '3facil_admin_tab_v1';
 
@@ -101,6 +106,9 @@ const MainApp: React.FC = () => {
   const [legalModalTab, setLegalModalTab] = useState<'terms' | 'privacy'>('terms');
 
   const openNewStoreModal = (defaultType: StoreType = 'veiculo') => {
+    if (currentUser?.role !== 'superadmin') {
+      trackSignupStart({ segmento: defaultType });
+    }
     setInitialNewStoreType(defaultType);
     setIsNewStoreModalOpen(true);
   };
@@ -111,8 +119,14 @@ const MainApp: React.FC = () => {
   const resolvedInitialUrlRef = useRef(false);
   const checkedInitialAuthModalRef = useRef(false);
   const prevRouteKeyRef = useRef<string | null>(null);
+  const lastTrackedStoreVisitRef = useRef<string | null>(null);
   const isPopStateNavRef = useRef(false);
   const popStateResetTimerRef = useRef<number | null>(null);
+
+  // Captura origem do acesso (UTM/gclid/fbclid/referrer) antes de qualquer replaceState limpar a query string
+  useEffect(() => {
+    captureInitialTrafficOrigin();
+  }, []);
 
   // Abre a janela de login na carga inicial apenas se a rota exigir sessão e não houver usuário autenticado
   useEffect(() => {
@@ -330,6 +344,21 @@ const MainApp: React.FC = () => {
       }
     } catch (e) {}
   }, [viewMode, adminTab, activeStore, stores]);
+
+  // Mede visita a cada vitrine pública (loja, segmento e origem) sem repetir em re-renders
+  useEffect(() => {
+    if (viewMode !== 'public' || !activeStore?.slug) {
+      lastTrackedStoreVisitRef.current = null;
+      return;
+    }
+    const visitKey = activeStore.slug.toLowerCase();
+    if (lastTrackedStoreVisitRef.current === visitKey) return;
+    lastTrackedStoreVisitRef.current = visitKey;
+    trackStoreVisit({
+      loja: activeStore.slug,
+      segmento: activeStore.type,
+    });
+  }, [viewMode, activeStore?.slug, activeStore?.type]);
 
   const handleOpenNewItem = () => {
     setItemToEdit(null);

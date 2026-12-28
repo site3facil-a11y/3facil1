@@ -46,6 +46,7 @@ import {
   getDefaultImageForItem
 } from '../../utils/formatters';
 import { getStoreBrandTheme, getBrandButtonStyle } from '../../utils/brandTheme';
+import { trackProposalSent } from '../../utils/analytics';
 
 interface EmailProposalModalProps {
   item: StoreItem | null;
@@ -267,12 +268,22 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
       }
       setCreatedProposal(result.lead);
       setStep('success');
+      trackProposalSent({
+        loja: store.slug,
+        segmento: item.itemType,
+        tipo_proposta: 'agendamento',
+      });
       return;
     }
 
     const newLead = submitProposal(baseLeadPayload);
     setCreatedProposal(newLead);
     setStep('success');
+    trackProposalSent({
+      loja: store.slug,
+      segmento: item.itemType,
+      tipo_proposta: isProduct ? 'pedido' : 'proposta_formal',
+    });
   };
 
   const handleCopyProposal = () => {

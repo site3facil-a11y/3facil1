@@ -1173,114 +1173,236 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
 
       </div>
 
-      {/* Navegação por Abas do Painel Master */}
-      <div className={`flex items-center space-x-2 border-b pb-2 flex-wrap gap-y-2 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}>
+      {/* Navegação em Grade de Ícones do Painel Master */}
+      <div
+        data-testid="master-nav-grid"
+        className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 border-b pb-5 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}
+      >
         <button
+          type="button"
           onClick={() => setActiveTab('clients')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+          aria-pressed={activeTab === 'clients'}
+          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
+            activeTab === 'clients'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
             activeTab === 'clients'
               ? 'bg-blue-600 text-white shadow-md'
-              : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
-        >
-          <Users className="h-4 w-4" />
-          <span>Gestão de Clientes & Mensalidades ({realStores.length})</span>
+              : isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-600'
+          }`}>
+            <Users className="h-7 w-7" />
+            <span className={`absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center shadow-sm ${
+              isDark ? 'bg-slate-700 text-slate-100' : 'bg-slate-900 text-white'
+            }`}>
+              {realStores.length}
+            </span>
+          </div>
+          <span className="text-xs font-bold leading-snug">
+            Gestão de Clientes & Mensalidades
+          </span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('proposals')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+          aria-pressed={activeTab === 'proposals'}
+          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
             activeTab === 'proposals'
-              ? 'bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-md'
-              : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <MessageSquare className="h-4 w-4 text-amber-400" />
-          <span>Todas as Propostas & Leads ({totalLeadsCount})</span>
+          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
+            activeTab === 'proposals'
+              ? 'bg-gradient-to-br from-amber-600 to-orange-600 text-white shadow-md'
+              : isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-600'
+          }`}>
+            <MessageSquare className="h-7 w-7" />
+            <span className="absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center bg-amber-500 text-white shadow-sm">
+              {totalLeadsCount}
+            </span>
+          </div>
+          <span className="text-xs font-bold leading-snug">
+            Todas as Propostas & Leads
+          </span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('plans')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+          aria-pressed={activeTab === 'plans'}
+          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
+            activeTab === 'plans'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
             activeTab === 'plans'
               ? 'bg-blue-600 text-white shadow-md'
-              : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-          }`}
-        >
-          <CreditCard className="h-4 w-4" />
-          <span>Clientes & Mensalidades</span>
+              : isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-600'
+          }`}>
+            <CreditCard className="h-7 w-7" />
+          </div>
+          <span className="text-xs font-bold leading-snug">
+            Clientes & Mensalidades
+          </span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('databases')}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+          aria-pressed={activeTab === 'databases'}
+          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
             activeTab === 'databases'
-              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md'
-              : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <Database className="h-4 w-4 text-emerald-400" />
-          <span>Bancos de Dados Segregados (5 DBs)</span>
+          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
+            activeTab === 'databases'
+              ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md'
+              : isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-600'
+          }`}>
+            <Database className="h-7 w-7" />
+            <span className={`absolute -top-1.5 -right-2 px-1.5 h-[20px] rounded-full text-[10px] font-bold flex items-center justify-center shadow-sm ${
+              isDark ? 'bg-emerald-600 text-white' : 'bg-emerald-600 text-white'
+            }`}>
+              5 DBs
+            </span>
+          </div>
+          <span className="text-xs font-bold leading-snug">
+            Bancos de Dados Segregados
+          </span>
         </button>
 
         <button
+          type="button"
           onClick={() => {
             setActiveTab('emails');
             if (!emailStatus) {
               handleCheckEmailStatus();
             }
           }}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+          aria-pressed={activeTab === 'emails'}
+          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
             activeTab === 'emails'
-              ? 'bg-gradient-to-r from-sky-600 to-blue-600 text-white shadow-md'
-              : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <Mail className="h-4 w-4 text-sky-400" />
-          <span>Envio de E-mails & SMTP</span>
+          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
+            activeTab === 'emails'
+              ? 'bg-gradient-to-br from-sky-600 to-blue-600 text-white shadow-md'
+              : isDark ? 'bg-sky-500/15 text-sky-400' : 'bg-sky-50 text-sky-600'
+          }`}>
+            <Mail className="h-7 w-7" />
+          </div>
+          <span className="text-xs font-bold leading-snug">
+            Envio de E-mails & SMTP
+          </span>
         </button>
 
         <button
+          type="button"
           onClick={() => {
             setActiveTab('accounts');
             fetchSystemAccounts();
           }}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
+          aria-pressed={activeTab === 'accounts'}
+          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
             activeTab === 'accounts'
-              ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-md'
-              : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <Key className="h-4 w-4 text-purple-400" />
-          <span>Contas de Acesso & E-mails ({realSystemAccounts.length > 0 ? realSystemAccounts.length : 'DB'})</span>
+          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
+            activeTab === 'accounts'
+              ? 'bg-gradient-to-br from-purple-600 to-indigo-600 text-white shadow-md'
+              : isDark ? 'bg-purple-500/15 text-purple-400' : 'bg-purple-50 text-purple-600'
+          }`}>
+            <Key className="h-7 w-7" />
+            <span className={`absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1.5 rounded-full text-[10px] font-bold flex items-center justify-center shadow-sm ${
+              isDark ? 'bg-purple-600 text-white' : 'bg-purple-600 text-white'
+            }`}>
+              {realSystemAccounts.length > 0 ? realSystemAccounts.length : 'DB'}
+            </span>
+          </div>
+          <span className="text-xs font-bold leading-snug">
+            Contas de Acesso & E-mails
+          </span>
         </button>
 
         <button
+          type="button"
           onClick={() => {
             setActiveTab('update');
             fetchSystemInfo();
             handleCheckForUpdates();
           }}
-          className={`flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold transition relative ${
+          aria-pressed={activeTab === 'update'}
+          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
             activeTab === 'update'
-              ? 'bg-gradient-to-r from-amber-600 to-orange-600 text-white shadow-md'
-              : isDark ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <RefreshCw className={`h-4 w-4 ${isCheckingUpdate ? 'animate-spin text-amber-400' : 'text-amber-400'}`} />
-          <span>Atualizar Sistema da Nuvem (1 Clique)</span>
-          {updateStatus?.hasUpdate ? (
-            <span className="px-2 py-0.5 text-[10px] font-black rounded-full bg-red-500 text-white animate-pulse shadow-sm shadow-red-500/50">
-              {updateStatus.commitsBehind > 1 ? `${updateStatus.commitsBehind} Novidades` : 'Nova Versão'}
-            </span>
-          ) : (
-            <span className="px-1.5 py-0.5 text-[9px] font-bold rounded-full bg-emerald-500/20 text-emerald-400">
-              v.Online
-            </span>
-          )}
+          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
+            activeTab === 'update'
+              ? 'bg-gradient-to-br from-amber-600 to-orange-600 text-white shadow-md'
+              : isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-600'
+          }`}>
+            <RefreshCw className={`h-7 w-7 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+            {updateStatus?.hasUpdate ? (
+              <span className="absolute -top-1.5 -right-2 px-1.5 h-[20px] rounded-full text-[10px] font-black flex items-center justify-center bg-red-500 text-white animate-pulse shadow-sm shadow-red-500/50">
+                {updateStatus.commitsBehind > 1 ? updateStatus.commitsBehind : 'Nova'}
+              </span>
+            ) : (
+              <span className={`absolute -top-1.5 -right-2.5 px-1.5 h-[20px] rounded-full text-[9px] font-bold flex items-center justify-center shadow-sm ${
+                isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-100 text-emerald-700'
+              }`}>
+                v.Online
+              </span>
+            )}
+          </div>
+          <span className="text-xs font-bold leading-snug">
+            Atualizar Sistema da Nuvem (1 Clique)
+          </span>
         </button>
 
         <button
+          type="button"
           onClick={async () => {
             try {
               localStorage.removeItem('3facil_usuariosDB_stores_v5');
@@ -1299,15 +1421,21 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
               setTimeout(() => setEmailAlert(null), 5000);
             }
           }}
-          className={`flex items-center space-x-2 px-3.5 py-2 rounded-xl text-xs font-bold transition border ${
-            isDark 
-              ? 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border-rose-500/30' 
-              : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
+            isDark
+              ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
           title="Limpa cache e recarrega dados direto do PostgreSQL"
         >
-          <RotateCcw className="h-4 w-4 text-rose-400" />
-          <span>Limpar Cache & Forçar PostgreSQL</span>
+          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
+            isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-50 text-rose-600'
+          }`}>
+            <RotateCcw className="h-7 w-7" />
+          </div>
+          <span className="text-xs font-bold leading-snug">
+            Limpar Cache & Forçar PostgreSQL
+          </span>
         </button>
       </div>
 

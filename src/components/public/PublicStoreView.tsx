@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { generateGeneralWhatsAppLink, generateWhatsAppLeadLink, formatCurrency } from '../../utils/formatters';
 import { useStoreCart } from '../../hooks/useStoreCart';
+import { trackItemOpen, trackProposalSent } from '../../utils/analytics';
 
 const ItemDetailModal = lazy(() =>
   import('./ItemDetailModal').then((m) => ({ default: m.ItemDetailModal }))
@@ -85,6 +86,12 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
 
   const handleOpenItemDetails = (item: StoreItem) => {
     setSelectedItemForDetails(item);
+    if (activeStore?.slug) {
+      trackItemOpen({
+        loja: activeStore.slug,
+        segmento: item.itemType,
+      });
+    }
     if (typeof window !== 'undefined') {
       window.history.replaceState(null, '', `${window.location.pathname}?item=${item.id}`);
     }
@@ -150,6 +157,14 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       leadOrigin: 'whatsapp',
     });
 
+    if (activeStore.slug) {
+      trackProposalSent({
+        loja: activeStore.slug,
+        segmento: item ? item.itemType : activeStore.type,
+        tipo_proposta: 'whatsapp',
+      });
+    }
+
     // 2. Monta o link personalizado com os dados do cliente
     const targetPhone = activeStore.whatsapp || '';
     const url = generateWhatsAppLeadLink(targetPhone, clientName, clientPhone, item, activeStore);
@@ -167,7 +182,15 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     const itemId = params.get('item');
     if (itemId) {
       const found = currentStoreItems.find((i) => i.id === itemId);
-      if (found) setSelectedItemForDetails(found);
+      if (found) {
+        setSelectedItemForDetails(found);
+        if (activeStore?.slug) {
+          trackItemOpen({
+            loja: activeStore.slug,
+            segmento: found.itemType,
+          });
+        }
+      }
     }
     const orderCode = params.get('pedido');
     if (orderCode && orderCode.trim().length >= 4) {

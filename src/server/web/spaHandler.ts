@@ -15,6 +15,7 @@ export async function setupSpaAndSeo(app: Express): Promise<void> {
 
       const staticUrls = [
         { loc: 'https://www.3facil.com/', priority: '1.0', changefreq: 'daily' },
+        { loc: 'https://www.3facil.com/sobre', priority: '0.7', changefreq: 'monthly' },
         { loc: 'https://www.3facil.com/login', priority: '0.5', changefreq: 'monthly' }
       ];
 
