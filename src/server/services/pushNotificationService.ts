@@ -34,23 +34,37 @@ interface CachedAccessToken {
 }
 
 let cachedToken: CachedAccessToken | null = null;
-let missingConfigWarned = false;
 
 export function resetPushTokenCacheForTesting(): void {
   cachedToken = null;
-  missingConfigWarned = false;
 }
 
-function parseFirebaseServiceAccount(raw: string): FirebaseServiceAccount | null {
+type FirebaseConfigCheck =
+  | { ok: true; account: FirebaseServiceAccount }
+  | { ok: false; source: 'env' | 'file' | 'none'; detail: string };
+
+function sanitizePushErrorMessage(raw: unknown, deviceToken?: string): string {
+  let msg = String(raw || 'erro desconhecido');
+  if (deviceToken) {
+    msg = msg.split(deviceToken).join('[token-omitido]');
+  }
+  msg = msg.replace(/[A-Za-z0-9:_-]{40,}/g, '[redigido]');
+  msg = msg.replace(/\s+/g, ' ').trim();
+  return msg.slice(0, 160) || 'erro desconhecido';
+}
+
+function parseFirebaseServiceAccountDetailed(
+  raw: string
+): { ok: true; account: FirebaseServiceAccount } | { ok: false; detail: string } {
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  if (!trimmed) return { ok: false, detail: 'valor vazio' };
 
   let jsonStr = trimmed;
   if (!trimmed.startsWith('{')) {
     try {
       jsonStr = Buffer.from(trimmed, 'base64').toString('utf-8').trim();
     } catch {
-      return null;
+      return { ok: false, detail: 'base64 inválido' };
     }
   }
 
@@ -58,7 +72,7 @@ function parseFirebaseServiceAccount(raw: string): FirebaseServiceAccount | null
   try {
     parsed = JSON.parse(jsonStr);
   } catch {
-    return null;
+    return { ok: false, detail: 'JSON inválido ou malformado (verifique aspas extras ou base64)' };
   }
 
   const projectId = typeof parsed?.project_id === 'string' ? parsed.project_id.trim() : '';
@@ -67,36 +81,49 @@ function parseFirebaseServiceAccount(raw: string): FirebaseServiceAccount | null
   const privateKey = privateKeyRaw.replace(/\\n/g, '\n').trim();
 
   if (!projectId || !/^[a-z0-9-]+$/i.test(projectId) || !clientEmail || !privateKey) {
-    return null;
+    return { ok: false, detail: 'campos obrigatórios ausentes ou inválidos (project_id, client_email, private_key)' };
   }
 
-  return { projectId, clientEmail, privateKey };
+  return { ok: true, account: { projectId, clientEmail, privateKey } };
 }
 
-function readFirebaseServiceAccountFromFile(): FirebaseServiceAccount | null {
+function readFirebaseServiceAccountFromFileDetailed(): FirebaseConfigCheck {
   try {
     const secretsDir = path.resolve(process.cwd(), 'secrets');
     const resolvedFile = path.resolve(process.cwd(), FIREBASE_SECRET_FILE_RELATIVE);
     if (!resolvedFile.startsWith(secretsDir + path.sep)) {
-      return null;
+      return { ok: false, source: 'none', detail: 'nenhuma configuração encontrada' };
     }
     if (!fs.existsSync(resolvedFile) || !fs.statSync(resolvedFile).isFile()) {
-      return null;
+      return { ok: false, source: 'none', detail: 'FIREBASE_SERVICE_ACCOUNT_JSON e secrets/firebase-service-account.json ausentes' };
     }
     const content = fs.readFileSync(resolvedFile, 'utf-8');
-    return parseFirebaseServiceAccount(content);
+    const parsed = parseFirebaseServiceAccountDetailed(content);
+    if (parsed.ok === true) {
+      return parsed;
+    }
+    return { ok: false, source: 'file', detail: `secrets/firebase-service-account.json malformado (${parsed.detail})` };
   } catch {
-    return null;
+    return { ok: false, source: 'file', detail: 'erro ao ler secrets/firebase-service-account.json' };
   }
 }
 
-export function getFirebaseServiceAccount(): FirebaseServiceAccount | null {
+function inspectFirebaseServiceAccount(): FirebaseConfigCheck {
   const rawEnv = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
   if (rawEnv) {
-    return parseFirebaseServiceAccount(rawEnv);
+    const parsed = parseFirebaseServiceAccountDetailed(rawEnv);
+    if (parsed.ok === true) {
+      return parsed;
+    }
+    return { ok: false, source: 'env', detail: `FIREBASE_SERVICE_ACCOUNT_JSON malformada (${parsed.detail})` };
   }
 
-  return readFirebaseServiceAccountFromFile();
+  return readFirebaseServiceAccountFromFileDetailed();
+}
+
+export function getFirebaseServiceAccount(): FirebaseServiceAccount | null {
+  const checked = inspectFirebaseServiceAccount();
+  return checked.ok ? checked.account : null;
 }
 
 function base64UrlEncode(input: string | Buffer): string {
@@ -249,18 +276,26 @@ export async function sendNewLeadPushNotification(
   storeId: string,
   lead: Pick<ProposalLead, 'id' | 'itemTitle'>
 ): Promise<PushDispatchResult> {
+  let attempted = 0;
+  let sent = 0;
+  let removedInvalid = 0;
+  let failed = 0;
+
   try {
-    const account = getFirebaseServiceAccount();
-    if (!account) {
-      if (!missingConfigWarned && process.env.NODE_ENV !== 'test') {
-        missingConfigWarned = true;
-        console.info('[PushService] FIREBASE_SERVICE_ACCOUNT_JSON não configurada. Envio de push desativado.');
-      }
+    const configCheck = inspectFirebaseServiceAccount();
+    if (configCheck.ok === false) {
+      console.warn(
+        `[PushService] loja=${storeId} lead=${lead.id} | Configuração do Firebase indisponível: ${configCheck.detail}. Resumo: tentados=0 enviados=0 falharam=0 removidos=0 motivo=missing_config`
+      );
       return { skipped: true, reason: 'missing_config', attempted: 0, sent: 0, removedInvalid: 0, failed: 0 };
     }
 
+    const account = configCheck.account;
     const records = await listTokensForStore(storeId);
     if (records.length === 0) {
+      console.info(
+        `[PushService] loja=${storeId} lead=${lead.id} | Nenhum aparelho registrado para esta loja. Resumo: tentados=0 enviados=0 falharam=0 removidos=0 motivo=no_tokens`
+      );
       return { skipped: true, reason: 'no_tokens', attempted: 0, sent: 0, removedInvalid: 0, failed: 0 };
     }
 
@@ -268,9 +303,7 @@ export async function sendNewLeadPushNotification(
     const endpoint = `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(account.projectId)}/messages:send`;
 
     const uniqueTokens = Array.from(new Set(records.map((r) => r.token).filter(Boolean)));
-    let sent = 0;
-    let removedInvalid = 0;
-    let failed = 0;
+    attempted = uniqueTokens.length;
 
     await Promise.allSettled(
       uniqueTokens.map(async (deviceToken) => {
@@ -291,28 +324,64 @@ export async function sendNewLeadPushNotification(
           }
 
           const errPayload = await res.json().catch(() => null);
+          const fcmStatus = typeof errPayload?.error?.status === 'string' ? errPayload.error.status : '';
+          const fcmDetailCode = Array.isArray(errPayload?.error?.details)
+            ? errPayload.error.details.find((d: any) => typeof d?.errorCode === 'string')?.errorCode || ''
+            : '';
+          const fcmCodeLabel = fcmDetailCode || fcmStatus;
+          const codePart = fcmCodeLabel ? ` code=${fcmCodeLabel}` : '';
+          const rawMsg = typeof errPayload?.error?.message === 'string' ? errPayload.error.message : '';
+          const msgPart = rawMsg ? ` motivo="${sanitizePushErrorMessage(rawMsg, deviceToken)}"` : '';
+
           if (isInvalidFcmTokenResponse(res.status, errPayload)) {
             await deleteInvalidToken(deviceToken);
             removedInvalid += 1;
+            const remaining = Math.max(0, uniqueTokens.length - removedInvalid);
+            console.warn(
+              `[PushService] loja=${storeId} lead=${lead.id} | Aparelho removido por token inválido (status=${res.status}${codePart}). restaram=${remaining}`
+            );
             return;
           }
 
           failed += 1;
-        } catch {
+          console.warn(
+            `[PushService] loja=${storeId} lead=${lead.id} | Firebase recusou o envio (status=${res.status}${codePart}${msgPart}).`
+          );
+        } catch (sendErr: any) {
           failed += 1;
+          console.warn(
+            `[PushService] loja=${storeId} lead=${lead.id} | Erro de comunicação com o Firebase: ${sanitizePushErrorMessage(sendErr?.message || 'erro desconhecido', deviceToken)}`
+          );
         }
       })
     );
 
+    if (sent > 0 && failed === 0 && removedInvalid === 0) {
+      console.info(
+        `[PushService] loja=${storeId} lead=${lead.id} | Resumo: tentados=${attempted} enviados=${sent} falharam=${failed} removidos=${removedInvalid}`
+      );
+    } else if (sent > 0) {
+      console.warn(
+        `[PushService] loja=${storeId} lead=${lead.id} | Resumo: tentados=${attempted} enviados=${sent} falharam=${failed} removidos=${removedInvalid}`
+      );
+    } else {
+      const reasonSummary = removedInvalid === attempted ? 'all_tokens_invalid' : 'fcm_error';
+      console.warn(
+        `[PushService] loja=${storeId} lead=${lead.id} | Resumo: tentados=${attempted} enviados=0 falharam=${failed} removidos=${removedInvalid} motivo=${reasonSummary}`
+      );
+    }
+
     return {
       skipped: false,
-      attempted: uniqueTokens.length,
+      attempted,
       sent,
       removedInvalid,
       failed,
     };
   } catch (err: any) {
-    console.warn('[PushService] Falha ao enviar notificação push de novo lead:', err?.message || 'erro desconhecido');
-    return { skipped: false, reason: 'error', attempted: 0, sent: 0, removedInvalid: 0, failed: 1 };
+    console.warn(
+      `[PushService] loja=${storeId} lead=${lead.id} | Falha ao enviar notificação push de novo lead: ${sanitizePushErrorMessage(err?.message || 'erro desconhecido')} | Resumo: tentados=${attempted} enviados=${sent} falharam=${Math.max(failed, 1)} removidos=${removedInvalid} motivo=error`
+    );
+    return { skipped: false, reason: 'error', attempted, sent, removedInvalid, failed: Math.max(failed, 1) };
   }
 }

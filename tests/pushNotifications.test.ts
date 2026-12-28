@@ -468,4 +468,160 @@ describe('Notificações Push FCM para o App do Lojista', () => {
     expect(isInvalidFcmTokenResponse(500, { error: { status: 'INTERNAL', message: 'Internal error' } })).toBe(false);
     expect(isInvalidFcmTokenResponse(429, { error: { status: 'RESOURCE_EXHAUSTED', details: [{ errorCode: 'QUOTA_EXCEEDED' }] } })).toBe(false);
   });
+
+  it('registra aviso claro toda vez que falta ou está malformada a configuração do Firebase, sem expor conteúdo', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    // 1. Ausente -> registra na 1ª e na 2ª tentativa (não só uma vez)
+    await sendNewLeadPushNotification(storeAId, { id: `lead-log-miss-1-${suffix}`, itemTitle: 'Item 1' });
+    await sendNewLeadPushNotification(storeAId, { id: `lead-log-miss-2-${suffix}`, itemTitle: 'Item 2' });
+
+    const missingWarnings = warnSpy.mock.calls.flat().map(String).filter((msg) => msg.includes('missing_config'));
+    expect(missingWarnings).toHaveLength(2);
+    expect(missingWarnings[0]).toContain(storeAId);
+
+    // 2. Malformada -> avisa claramente sem expor o valor da variável
+    const fakeSecret = 'CHAVE_SECRETA_NAO_EXPOR_987654321';
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = `"{${fakeSecret}"`;
+    await sendNewLeadPushNotification(storeAId, { id: `lead-log-bad-${suffix}`, itemTitle: 'Item 3' });
+
+    const allWarnings = warnSpy.mock.calls.flat().map(String).join(' ');
+    expect(allWarnings).toContain('malformada');
+    expect(allWarnings).not.toContain(fakeSecret);
+  });
+
+  it('registra motivo com identificador da loja quando não há aparelho registrado', async () => {
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = testServiceAccountJson;
+    const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+    const result = await sendNewLeadPushNotification(storeBId, {
+      id: `lead-no-dev-${suffix}`,
+      itemTitle: 'Apartamento Teste',
+    });
+
+    expect(result.skipped).toBe(true);
+    expect(result.reason).toBe('no_tokens');
+
+    const logs = infoSpy.mock.calls.flat().map(String).join(' ');
+    expect(logs).toContain(storeBId);
+    expect(logs).toContain('no_tokens');
+    expect(logs.toLowerCase()).toContain('nenhum aparelho registrado');
+  });
+
+  it('registra código e motivo resumido em erro do Firebase sem expor o token, e registra remoção com restantes', async () => {
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = testServiceAccountJson;
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const errToken = `fcm-token-erro-secreto-xyz-${suffix}-0123456789`;
+    const staleToken = `fcm-token-invalido-xyz-${suffix}-0123456789`;
+    diskStorage.upsertPushToken({
+      token: errToken,
+      userId: userAId,
+      storeId: storeAId,
+      platform: 'android',
+      appVersion: '1.0.0',
+    });
+    diskStorage.upsertPushToken({
+      token: staleToken,
+      userId: userAId,
+      storeId: storeAId,
+      platform: 'android',
+      appVersion: '1.0.0',
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: any, init?: any) => {
+      const url = String(input);
+      if (url === 'https://oauth2.googleapis.com/token') {
+        return new Response(JSON.stringify({ access_token: 'mock-oauth-log', expires_in: 3600 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      const body = JSON.parse(String(init?.body || '{}'));
+      if (body?.message?.token === staleToken) {
+        return new Response(
+          JSON.stringify({
+            error: {
+              code: 404,
+              status: 'NOT_FOUND',
+              message: `Unregistered token ${staleToken}`,
+              details: [{ errorCode: 'UNREGISTERED' }],
+            },
+          }),
+          { status: 404, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          error: {
+            code: 403,
+            status: 'PERMISSION_DENIED',
+            message: `SenderId mismatch for ${errToken}`,
+            details: [{ errorCode: 'SENDER_ID_MISMATCH' }],
+          },
+        }),
+        { status: 403, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+
+    const result = await sendNewLeadPushNotification(storeAId, {
+      id: `lead-fcm-err-${suffix}`,
+      itemTitle: 'Veículo Teste',
+    });
+
+    expect(result.attempted).toBe(2);
+    expect(result.sent).toBe(0);
+    expect(result.failed).toBe(1);
+    expect(result.removedInvalid).toBe(1);
+
+    const warnLogs = warnSpy.mock.calls.flat().map(String).join(' | ');
+    expect(warnLogs).toContain('status=403');
+    expect(warnLogs).toContain('SENDER_ID_MISMATCH');
+    expect(warnLogs).toContain('Aparelho removido por token inválido');
+    expect(warnLogs).toContain('restaram=1');
+    expect(warnLogs).toContain('tentados=2 enviados=0 falharam=1 removidos=1');
+    expect(warnLogs).not.toContain(errToken);
+    expect(warnLogs).not.toContain(staleToken);
+  });
+
+  it('registra resumo de sucesso com a contagem quando o envio funciona, sem expor token', async () => {
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON = testServiceAccountJson;
+    const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+    const okToken = `fcm-token-ok-nao-expor-${suffix}-abcdef123456`;
+    diskStorage.upsertPushToken({
+      token: okToken,
+      userId: userAId,
+      storeId: storeAId,
+      platform: 'android',
+      appVersion: '1.0.0',
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: any) => {
+      const url = String(input);
+      if (url === 'https://oauth2.googleapis.com/token') {
+        return new Response(JSON.stringify({ access_token: 'mock-oauth-ok', expires_in: 3600 }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ name: 'projects/tresfacil-test-project/messages/789' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    const result = await sendNewLeadPushNotification(storeAId, {
+      id: `lead-fcm-ok-${suffix}`,
+      itemTitle: 'Carro OK',
+    });
+
+    expect(result.sent).toBe(1);
+    expect(result.failed).toBe(0);
+
+    const infoLogs = infoSpy.mock.calls.flat().map(String).join(' | ');
+    expect(infoLogs).toContain(storeAId);
+    expect(infoLogs).toContain('tentados=1 enviados=1 falharam=0 removidos=0');
+    expect(infoLogs).not.toContain(okToken);
+  });
 });
