@@ -1058,8 +1058,270 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
         </div>
       </div>
 
+      {/* Navegação em Grade Compacta de Ícones do Painel Master */}
+      <div
+        data-testid="master-nav-grid"
+        className={`grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 border-b pb-3 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}
+      >
+        <button
+          type="button"
+          onClick={() => setActiveTab('clients')}
+          aria-pressed={activeTab === 'clients'}
+          className={`flex flex-col items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl border text-center transition active:scale-[0.98] min-h-[78px] ${
+            activeTab === 'clients'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-sm'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+            activeTab === 'clients'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-600'
+          }`}>
+            <Users className="h-5 w-5" />
+            <span className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center shadow-sm ${
+              isDark ? 'bg-slate-700 text-slate-100' : 'bg-slate-900 text-white'
+            }`}>
+              {realStores.length}
+            </span>
+          </div>
+          <span className="text-[11px] font-bold leading-tight">
+            Gestão de Clientes & Mensalidades
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('proposals')}
+          aria-pressed={activeTab === 'proposals'}
+          className={`flex flex-col items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl border text-center transition active:scale-[0.98] min-h-[78px] ${
+            activeTab === 'proposals'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-sm'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+            activeTab === 'proposals'
+              ? 'bg-gradient-to-br from-amber-600 to-orange-600 text-white shadow-sm'
+              : isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-600'
+          }`}>
+            <MessageSquare className="h-5 w-5" />
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center bg-amber-500 text-white shadow-sm">
+              {totalLeadsCount}
+            </span>
+          </div>
+          <span className="text-[11px] font-bold leading-tight">
+            Todas as Propostas & Leads
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('plans')}
+          aria-pressed={activeTab === 'plans'}
+          className={`flex flex-col items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl border text-center transition active:scale-[0.98] min-h-[78px] ${
+            activeTab === 'plans'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-sm'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+            activeTab === 'plans'
+              ? 'bg-blue-600 text-white shadow-sm'
+              : isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-600'
+          }`}>
+            <CreditCard className="h-5 w-5" />
+          </div>
+          <span className="text-[11px] font-bold leading-tight">
+            Clientes & Mensalidades
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('databases')}
+          aria-pressed={activeTab === 'databases'}
+          className={`flex flex-col items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl border text-center transition active:scale-[0.98] min-h-[78px] ${
+            activeTab === 'databases'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-sm'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+            activeTab === 'databases'
+              ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm'
+              : isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-600'
+          }`}>
+            <Database className="h-5 w-5" />
+            <span className="absolute -top-1 -right-2 px-1 h-[18px] rounded-full text-[9px] font-bold flex items-center justify-center shadow-sm bg-emerald-600 text-white">
+              5 DBs
+            </span>
+          </div>
+          <span className="text-[11px] font-bold leading-tight">
+            Bancos de Dados Segregados
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('emails');
+            if (!emailStatus) {
+              handleCheckEmailStatus();
+            }
+          }}
+          aria-pressed={activeTab === 'emails'}
+          className={`flex flex-col items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl border text-center transition active:scale-[0.98] min-h-[78px] ${
+            activeTab === 'emails'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-sm'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+            activeTab === 'emails'
+              ? 'bg-gradient-to-br from-sky-600 to-blue-600 text-white shadow-sm'
+              : isDark ? 'bg-sky-500/15 text-sky-400' : 'bg-sky-50 text-sky-600'
+          }`}>
+            <Mail className="h-5 w-5" />
+          </div>
+          <span className="text-[11px] font-bold leading-tight">
+            Envio de E-mails & SMTP
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('accounts');
+            fetchSystemAccounts();
+          }}
+          aria-pressed={activeTab === 'accounts'}
+          className={`flex flex-col items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl border text-center transition active:scale-[0.98] min-h-[78px] ${
+            activeTab === 'accounts'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-sm'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+            activeTab === 'accounts'
+              ? 'bg-gradient-to-br from-purple-600 to-indigo-600 text-white shadow-sm'
+              : isDark ? 'bg-purple-500/15 text-purple-400' : 'bg-purple-50 text-purple-600'
+          }`}>
+            <Key className="h-5 w-5" />
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center shadow-sm bg-purple-600 text-white">
+              {realSystemAccounts.length > 0 ? realSystemAccounts.length : 'DB'}
+            </span>
+          </div>
+          <span className="text-[11px] font-bold leading-tight">
+            Contas de Acesso & E-mails
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab('update');
+            fetchSystemInfo();
+            handleCheckForUpdates();
+          }}
+          aria-pressed={activeTab === 'update'}
+          className={`flex flex-col items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl border text-center transition active:scale-[0.98] min-h-[78px] ${
+            activeTab === 'update'
+              ? isDark
+                ? 'bg-slate-800 border-slate-700 text-white shadow-sm'
+                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
+              : isDark
+                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+            activeTab === 'update'
+              ? 'bg-gradient-to-br from-amber-600 to-orange-600 text-white shadow-sm'
+              : isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-600'
+          }`}>
+            <RefreshCw className={`h-5 w-5 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+            {updateStatus?.hasUpdate ? (
+              <span className="absolute -top-1 -right-2 px-1 h-[18px] rounded-full text-[9px] font-black flex items-center justify-center bg-red-500 text-white animate-pulse shadow-sm shadow-red-500/50">
+                {updateStatus.commitsBehind > 1 ? updateStatus.commitsBehind : 'Nova'}
+              </span>
+            ) : (
+              <span className={`absolute -top-1 -right-2.5 px-1 h-[18px] rounded-full text-[8px] font-bold flex items-center justify-center shadow-sm ${
+                isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-100 text-emerald-700'
+              }`}>
+                v.Online
+              </span>
+            )}
+          </div>
+          <span className="text-[11px] font-bold leading-tight">
+            Atualizar Sistema da Nuvem (1 Clique)
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              localStorage.removeItem('3facil_usuariosDB_stores_v5');
+              localStorage.removeItem('3facil_autoDB_items_v5');
+              localStorage.removeItem('3facil_imoveisDB_items_v5');
+              localStorage.removeItem('3facil_lojaDB_items_v5');
+              localStorage.removeItem('3facil_servicosDB_items_v5');
+              localStorage.removeItem('3facil_stores_data_v2');
+              localStorage.removeItem('3facil_items_data_v2');
+              localStorage.removeItem('3facil_leads_data_v2');
+              setDbSuccessMessage('🧹 Cache limpo! Buscando lojas e anúncios do PostgreSQL...');
+              await refreshDatabaseStatus();
+              setTimeout(() => setDbSuccessMessage(null), 4000);
+            } catch (e: any) {
+              setEmailAlert({ type: 'error', message: 'Erro ao limpar cache: ' + e.message });
+              setTimeout(() => setEmailAlert(null), 5000);
+            }
+          }}
+          className={`flex flex-col items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl border text-center transition active:scale-[0.98] min-h-[78px] ${
+            isDark
+              ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
+              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+          }`}
+          title="Limpa cache e recarrega dados direto do PostgreSQL"
+        >
+          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+            isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-50 text-rose-600'
+          }`}>
+            <RotateCcw className="h-5 w-5" />
+          </div>
+          <span className="text-[11px] font-bold leading-tight">
+            Limpar Cache & Forçar PostgreSQL
+          </span>
+        </button>
+      </div>
+
       {/* Grid de Métricas Financeiras e Operacionais (MRR) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div data-testid="master-kpi-cards" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         
         {/* Card 1: MRR (Faturamento Recorrente Mensal real) */}
         <div className={`p-5 rounded-2xl relative overflow-hidden group border transition ${
@@ -1171,272 +1433,6 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
           </div>
         </div>
 
-      </div>
-
-      {/* Navegação em Grade de Ícones do Painel Master */}
-      <div
-        data-testid="master-nav-grid"
-        className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 border-b pb-5 ${isDark ? 'border-slate-800' : 'border-slate-200'}`}
-      >
-        <button
-          type="button"
-          onClick={() => setActiveTab('clients')}
-          aria-pressed={activeTab === 'clients'}
-          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
-            activeTab === 'clients'
-              ? isDark
-                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
-                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
-              : isDark
-                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
-            activeTab === 'clients'
-              ? 'bg-blue-600 text-white shadow-md'
-              : isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-600'
-          }`}>
-            <Users className="h-7 w-7" />
-            <span className={`absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center shadow-sm ${
-              isDark ? 'bg-slate-700 text-slate-100' : 'bg-slate-900 text-white'
-            }`}>
-              {realStores.length}
-            </span>
-          </div>
-          <span className="text-xs font-bold leading-snug">
-            Gestão de Clientes & Mensalidades
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('proposals')}
-          aria-pressed={activeTab === 'proposals'}
-          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
-            activeTab === 'proposals'
-              ? isDark
-                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
-                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
-              : isDark
-                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
-            activeTab === 'proposals'
-              ? 'bg-gradient-to-br from-amber-600 to-orange-600 text-white shadow-md'
-              : isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-600'
-          }`}>
-            <MessageSquare className="h-7 w-7" />
-            <span className="absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center bg-amber-500 text-white shadow-sm">
-              {totalLeadsCount}
-            </span>
-          </div>
-          <span className="text-xs font-bold leading-snug">
-            Todas as Propostas & Leads
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('plans')}
-          aria-pressed={activeTab === 'plans'}
-          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
-            activeTab === 'plans'
-              ? isDark
-                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
-                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
-              : isDark
-                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
-            activeTab === 'plans'
-              ? 'bg-blue-600 text-white shadow-md'
-              : isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-600'
-          }`}>
-            <CreditCard className="h-7 w-7" />
-          </div>
-          <span className="text-xs font-bold leading-snug">
-            Clientes & Mensalidades
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('databases')}
-          aria-pressed={activeTab === 'databases'}
-          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
-            activeTab === 'databases'
-              ? isDark
-                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
-                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
-              : isDark
-                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
-            activeTab === 'databases'
-              ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md'
-              : isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-600'
-          }`}>
-            <Database className="h-7 w-7" />
-            <span className={`absolute -top-1.5 -right-2 px-1.5 h-[20px] rounded-full text-[10px] font-bold flex items-center justify-center shadow-sm ${
-              isDark ? 'bg-emerald-600 text-white' : 'bg-emerald-600 text-white'
-            }`}>
-              5 DBs
-            </span>
-          </div>
-          <span className="text-xs font-bold leading-snug">
-            Bancos de Dados Segregados
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('emails');
-            if (!emailStatus) {
-              handleCheckEmailStatus();
-            }
-          }}
-          aria-pressed={activeTab === 'emails'}
-          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
-            activeTab === 'emails'
-              ? isDark
-                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
-                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
-              : isDark
-                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
-            activeTab === 'emails'
-              ? 'bg-gradient-to-br from-sky-600 to-blue-600 text-white shadow-md'
-              : isDark ? 'bg-sky-500/15 text-sky-400' : 'bg-sky-50 text-sky-600'
-          }`}>
-            <Mail className="h-7 w-7" />
-          </div>
-          <span className="text-xs font-bold leading-snug">
-            Envio de E-mails & SMTP
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('accounts');
-            fetchSystemAccounts();
-          }}
-          aria-pressed={activeTab === 'accounts'}
-          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
-            activeTab === 'accounts'
-              ? isDark
-                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
-                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
-              : isDark
-                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
-            activeTab === 'accounts'
-              ? 'bg-gradient-to-br from-purple-600 to-indigo-600 text-white shadow-md'
-              : isDark ? 'bg-purple-500/15 text-purple-400' : 'bg-purple-50 text-purple-600'
-          }`}>
-            <Key className="h-7 w-7" />
-            <span className={`absolute -top-1.5 -right-1.5 min-w-[22px] h-[22px] px-1.5 rounded-full text-[10px] font-bold flex items-center justify-center shadow-sm ${
-              isDark ? 'bg-purple-600 text-white' : 'bg-purple-600 text-white'
-            }`}>
-              {realSystemAccounts.length > 0 ? realSystemAccounts.length : 'DB'}
-            </span>
-          </div>
-          <span className="text-xs font-bold leading-snug">
-            Contas de Acesso & E-mails
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            setActiveTab('update');
-            fetchSystemInfo();
-            handleCheckForUpdates();
-          }}
-          aria-pressed={activeTab === 'update'}
-          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
-            activeTab === 'update'
-              ? isDark
-                ? 'bg-slate-800 border-slate-700 text-white shadow-md'
-                : 'bg-slate-100 border-slate-300 text-slate-900 shadow-sm'
-              : isDark
-                ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
-                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
-        >
-          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
-            activeTab === 'update'
-              ? 'bg-gradient-to-br from-amber-600 to-orange-600 text-white shadow-md'
-              : isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-600'
-          }`}>
-            <RefreshCw className={`h-7 w-7 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
-            {updateStatus?.hasUpdate ? (
-              <span className="absolute -top-1.5 -right-2 px-1.5 h-[20px] rounded-full text-[10px] font-black flex items-center justify-center bg-red-500 text-white animate-pulse shadow-sm shadow-red-500/50">
-                {updateStatus.commitsBehind > 1 ? updateStatus.commitsBehind : 'Nova'}
-              </span>
-            ) : (
-              <span className={`absolute -top-1.5 -right-2.5 px-1.5 h-[20px] rounded-full text-[9px] font-bold flex items-center justify-center shadow-sm ${
-                isDark ? 'bg-emerald-500/20 text-emerald-300' : 'bg-emerald-100 text-emerald-700'
-              }`}>
-                v.Online
-              </span>
-            )}
-          </div>
-          <span className="text-xs font-bold leading-snug">
-            Atualizar Sistema da Nuvem (1 Clique)
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={async () => {
-            try {
-              localStorage.removeItem('3facil_usuariosDB_stores_v5');
-              localStorage.removeItem('3facil_autoDB_items_v5');
-              localStorage.removeItem('3facil_imoveisDB_items_v5');
-              localStorage.removeItem('3facil_lojaDB_items_v5');
-              localStorage.removeItem('3facil_servicosDB_items_v5');
-              localStorage.removeItem('3facil_stores_data_v2');
-              localStorage.removeItem('3facil_items_data_v2');
-              localStorage.removeItem('3facil_leads_data_v2');
-              setDbSuccessMessage('🧹 Cache limpo! Buscando lojas e anúncios do PostgreSQL...');
-              await refreshDatabaseStatus();
-              setTimeout(() => setDbSuccessMessage(null), 4000);
-            } catch (e: any) {
-              setEmailAlert({ type: 'error', message: 'Erro ao limpar cache: ' + e.message });
-              setTimeout(() => setEmailAlert(null), 5000);
-            }
-          }}
-          className={`flex flex-col items-center justify-center gap-2.5 p-4 rounded-2xl border text-center transition active:scale-[0.98] min-h-[116px] ${
-            isDark
-              ? 'bg-slate-900/60 border-slate-800 text-slate-300 hover:bg-slate-800/70'
-              : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-          }`}
-          title="Limpa cache e recarrega dados direto do PostgreSQL"
-        >
-          <div className={`relative w-14 h-14 rounded-2xl flex items-center justify-center transition ${
-            isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-50 text-rose-600'
-          }`}>
-            <RotateCcw className="h-7 w-7" />
-          </div>
-          <span className="text-xs font-bold leading-snug">
-            Limpar Cache & Forçar PostgreSQL
-          </span>
-        </button>
       </div>
 
       {emailAlert && (

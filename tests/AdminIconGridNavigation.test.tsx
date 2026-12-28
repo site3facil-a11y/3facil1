@@ -183,7 +183,7 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
     cleanup();
   });
 
-  it('Painel Master exibe grade responsiva de ícones com contadores, sem faixa colorida em volta dos cartões, KPIs preservados e todas as áreas acessíveis', async () => {
+  it('Painel Master exibe grade compacta de ícones acima dos cartões de métricas, com contadores, sem faixa colorida em volta dos cartões e todas as áreas acessíveis', async () => {
     render(
       <MasterPlatformManager
         onSelectStoreAndGoToAdmin={vi.fn()}
@@ -198,17 +198,24 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
     expect(screen.getByText(/Catálogo Hospedado/i)).not.toBeNull();
     expect(screen.getByText(/Propostas Geradas/i)).not.toBeNull();
 
-    // Grade de ícones responsiva (2 colunas no mobile, 4 no desktop)
+    // Grade compacta de ícones responsiva (2 no mobile, 4 tablet, 8 desktop)
     const grid = screen.getByTestId('master-nav-grid');
+    const kpis = screen.getByTestId('master-kpi-cards');
     expect(grid.className).toContain('grid');
     expect(grid.className).toContain('grid-cols-2');
-    expect(grid.className).toContain('md:grid-cols-4');
+    expect(grid.className).toContain('sm:grid-cols-4');
+    expect(grid.className).toContain('lg:grid-cols-8');
 
-    // Todos os botões em grade sem borda colorida em volta do cartão
+    // Grade aparece ANTES dos cartões de métricas
+    expect(Boolean(grid.compareDocumentPosition(kpis) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+
+    // Todos os botões em grade compacta e sem borda colorida em volta do cartão
     const buttons = within(grid).getAllByRole('button');
     expect(buttons.length).toBe(8);
     buttons.forEach((btn) => {
       expect(btn.className).not.toMatch(COLORED_BORDER_STRIP_REGEX);
+      expect(btn.className).toContain('min-h-[78px]');
+      expect(btn.innerHTML).toContain('w-10 h-10');
     });
 
     // Verifica rótulos e contadores
@@ -255,7 +262,7 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
     expect(clientsBtn.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('Painel do Lojista exibe grade de ícones com selo de leads novos no ícone do CRM, KPIs preservados e todas as áreas acessíveis', async () => {
+  it('Painel do Lojista exibe grade compacta de ícones acima dos cartões de métricas, com selo de leads novos e todas as áreas acessíveis', async () => {
     render(
       <AdminDashboard
         onOpenNewItemModal={vi.fn()}
@@ -266,16 +273,22 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
       />
     );
 
-    // Grade de ícones responsiva
+    // Grade compacta de ícones responsiva
     const grid = screen.getByTestId('merchant-nav-grid');
+    const kpis = screen.getByTestId('merchant-kpi-cards');
     expect(grid.className).toContain('grid');
     expect(grid.className).toContain('grid-cols-2');
     expect(grid.className).toContain('sm:grid-cols-4');
+
+    // Grade aparece ANTES dos cartões de métricas
+    expect(Boolean(grid.compareDocumentPosition(kpis) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
 
     const buttons = within(grid).getAllByRole('button');
     expect(buttons.length).toBe(4);
     buttons.forEach((btn) => {
       expect(btn.className).not.toMatch(COLORED_BORDER_STRIP_REGEX);
+      expect(btn.className).toContain('min-h-[78px]');
+      expect(btn.innerHTML).toContain('w-10 h-10');
     });
 
     const itemsBtn = within(grid).getByRole('button', { name: /Gerenciar Anúncios/i });
