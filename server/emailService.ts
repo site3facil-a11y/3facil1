@@ -1612,3 +1612,92 @@ export async function sendTrialEndedContractEmail(
     html: content.html,
   }, 'trial_ended_contract');
 }
+
+export interface EmDiaRecoveryEmailResult {
+  success: boolean;
+  message: string;
+  notConfigured?: boolean;
+  messageId?: string;
+  queueId?: string;
+}
+
+/**
+ * Envia o código numérico de 6 dígitos para recuperação de senha do aplicativo Em Dia,
+ * reutilizando exatamente a mesma configuração e transporte de e-mail da plataforma.
+ * O código nunca é registrado em logs nem incluído em mensagens de erro.
+ */
+export async function sendEmDiaRecoveryCodeEmail(
+  recipientEmail: string,
+  code: string
+): Promise<EmDiaRecoveryEmailResult> {
+  const cleanEmail = String(recipientEmail || '').trim().toLowerCase();
+  const cleanCode = String(code || '');
+
+  if (!cleanEmail || /[\r\n\0]/.test(cleanEmail) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return {
+      success: false,
+      message: 'E-mail de destino inválido.',
+    };
+  }
+
+  if (!/^\d{6}$/.test(cleanCode)) {
+    return {
+      success: false,
+      message: 'Código de recuperação inválido.',
+    };
+  }
+
+  if (!isSmtpConfigured()) {
+    return {
+      success: false,
+      notConfigured: true,
+      message: 'Serviço de e-mail não configurado.',
+    };
+  }
+
+  const subject = 'Código de recuperação do Em Dia';
+  const safeCode = escapeHtml(cleanCode);
+
+  const text = [
+    `Seu código de recuperação do Em Dia é: ${cleanCode}`,
+    '',
+    'Este código vale por 10 minutos.',
+    '',
+    'Se você não pediu este código, pode ignorar este e-mail.',
+  ].join('\n');
+
+  const html = `
+    <div style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #f8fafc; color: #0f172a; padding: 24px; max-width: 480px; margin: 0 auto; border-radius: 12px; border: 1px solid #e2e8f0;">
+      <h2 style="margin: 0 0 12px 0; font-size: 20px; color: #0f172a;">Código de recuperação do Em Dia</h2>
+      <p style="margin: 0 0 16px 0; font-size: 14px; color: #334155;">Use o código abaixo para recuperar sua senha no aplicativo Em Dia:</p>
+      <div style="background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 16px; text-align: center; font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #0f172a; margin-bottom: 16px;">${safeCode}</div>
+      <p style="margin: 0 0 8px 0; font-size: 14px; color: #334155;">Este código vale por <strong>10 minutos</strong>.</p>
+      <p style="margin: 0; font-size: 13px; color: #64748b;">Se você não pediu este código, pode ignorar este e-mail.</p>
+    </div>
+  `;
+
+  const result = await sendWithRetry(
+    {
+      to: cleanEmail,
+      subject,
+      text,
+      html,
+    },
+    'em_dia_password_recovery'
+  );
+
+  if (!result.success) {
+    return {
+      success: false,
+      message: 'Não foi possível enviar o e-mail no momento.',
+    };
+  }
+
+  return {
+    success: true,
+    message: 'Código de recuperação enviado por e-mail.',
+    messageId: result.messageId,
+    queueId: result.queueId,
+  };
+}
+

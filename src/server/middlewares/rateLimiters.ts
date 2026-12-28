@@ -227,6 +227,12 @@ function consumeSlidingWindow(
 const emailRegistrationLog: Map<string, number[]> = new Map();
 const forgotPasswordEmailLog: Map<string, number[]> = new Map();
 const resendVerificationLog: Map<string, number[]> = new Map();
+const emDiaRecoveryEmailLog: Map<string, number[]> = new Map();
+const emDiaRecoveryIpLog: Map<string, number[]> = new Map();
+
+const EM_DIA_RECOVERY_WINDOW_MS = 15 * MINUTE_MS;
+const EM_DIA_RECOVERY_MAX_PER_EMAIL = 3;
+const EM_DIA_RECOVERY_MAX_PER_IP = 10;
 
 /**
  * Rate limit por e-mail normalizado no cadastro: máximo 3 tentativas por dia.
@@ -250,10 +256,29 @@ export function checkResendVerificationRateLimit(email: string): RateLimitCheckR
 }
 
 /**
+ * Rate limit por e-mail normalizado para recuperação de senha do Em Dia: máximo 3 envios por 15 minutos.
+ */
+export function checkEmDiaRecoveryEmailRateLimit(email: string): RateLimitCheckResult {
+  if (shouldSkipRateLimit()) return { allowed: true, retryAfterSeconds: 0 };
+  return consumeSlidingWindow(emDiaRecoveryEmailLog, email, EM_DIA_RECOVERY_MAX_PER_EMAIL, EM_DIA_RECOVERY_WINDOW_MS);
+}
+
+/**
+ * Rate limit por endereço de rede (IP) para recuperação de senha do Em Dia: máximo 10 envios por 15 minutos.
+ */
+export function checkEmDiaRecoveryIpRateLimit(ip: string): RateLimitCheckResult {
+  if (shouldSkipRateLimit()) return { allowed: true, retryAfterSeconds: 0 };
+  return consumeSlidingWindow(emDiaRecoveryIpLog, ip, EM_DIA_RECOVERY_MAX_PER_IP, EM_DIA_RECOVERY_WINDOW_MS);
+}
+
+/**
  * Utilitário para testes automatizados isolarem os contadores em memória.
  */
 export function resetEmailRateLimits(): void {
   emailRegistrationLog.clear();
   forgotPasswordEmailLog.clear();
   resendVerificationLog.clear();
+  emDiaRecoveryEmailLog.clear();
+  emDiaRecoveryIpLog.clear();
 }
+

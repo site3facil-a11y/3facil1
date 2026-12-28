@@ -21,6 +21,7 @@ import emailRoutes from './routes/emailRoutes.js';
 import systemRoutes from './routes/systemRoutes.js';
 import uploadRoutes from './routes/uploadRoutes.js';
 import appLojistaRoutes from './routes/appLojistaRoutes.js';
+import emDiaRoutes from './routes/emDiaRoutes.js';
 
 export function createApp(): Express {
   const app = express();
@@ -59,6 +60,7 @@ export function createApp(): Express {
   app.use('/api', uploadRoutes);
   app.use('/api', appLojistaRoutes);
   app.use('/api/email', emailRoutes);
+  app.use('/api/em-dia', emDiaRoutes);
   app.use('/api/system', systemRoutes);
 
   // 9. Servidor seguro de mídia estática com prevenção de Directory Traversal
