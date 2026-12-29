@@ -11,6 +11,7 @@ import {
   captureInitialTrafficOrigin,
   trackStoreVisit,
   trackSignupStart,
+  recordServerAnalyticsEvent,
 } from './utils/analytics';
 import { isOfficialDemoStore } from './utils/demoMode';
 
@@ -394,6 +395,12 @@ const MainApp: React.FC = () => {
       loja: activeStore.slug,
       segmento: activeStore.type,
     });
+    if (!isOfficialDemoStore(activeStore)) {
+      recordServerAnalyticsEvent({
+        event: 'visita_vitrine',
+        storeSlug: activeStore.slug,
+      });
+    }
   }, [viewMode, activeStore?.slug, activeStore?.type]);
 
   const handleOpenNewItem = () => {

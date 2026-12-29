@@ -19,7 +19,13 @@ const ALLOWED_EVENT_KEYS = new Set([
   'acao',
   'tipo_proposta',
   'formato_arte',
+  'anuncio',
 ]);
+
+const SERVER_EVENT_DEDUP_KEY_PREFIX = '3facil_evt_dedup_v1:';
+const SERVER_EVENT_DEDUP_TTL_MS = 30 * 60 * 1000;
+const CLIENT_BOT_UA_PATTERN =
+  /\b(bot|crawler|spider|slurp|googlebot|bingbot|facebookexternalhit|whatsapp|telegrambot|twitterbot|discordbot|linkedinbot|headlesschrome|phantomjs|puppeteer|playwright|selenium|lighthouse|pagespeed|curl|wget)\b/i;
 
 declare global {
   interface Window {
@@ -188,16 +194,85 @@ function sanitizeParamValue(value: unknown): string | undefined {
   return trimmed.slice(0, 64);
 }
 
+function sanitizeItemIdValue(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(trimmed)) return undefined;
+  // Bloqueia sequências puramente numéricas longas (ex.: telefone/CPF)
+  if (/^\d{8,}$/.test(trimmed)) return undefined;
+  return trimmed;
+}
+
 function sanitizeEventParams(raw: Record<string, unknown>): Record<string, string> {
   const clean: Record<string, string> = {};
   for (const [key, value] of Object.entries(raw)) {
     if (!ALLOWED_EVENT_KEYS.has(key)) continue;
-    const sanitized = sanitizeParamValue(value);
+    const sanitized = key === 'anuncio' ? sanitizeItemIdValue(value) : sanitizeParamValue(value);
     if (sanitized !== undefined) {
       clean[key] = sanitized;
     }
   }
   return clean;
+}
+
+export function isLikelyBotClient(): boolean {
+  if (typeof navigator === 'undefined') return true;
+  if ((navigator as { webdriver?: boolean }).webdriver === true) return true;
+  const ua = typeof navigator.userAgent === 'string' ? navigator.userAgent : '';
+  if (ua && CLIENT_BOT_UA_PATTERN.test(ua)) return true;
+  return false;
+}
+
+function shouldSendServerEvent(dedupKey: string): boolean {
+  if (typeof window === 'undefined') return false;
+  const storageKey = `${SERVER_EVENT_DEDUP_KEY_PREFIX}${dedupKey}`;
+  const now = Date.now();
+  try {
+    const raw = window.sessionStorage.getItem(storageKey);
+    const ts = raw ? Number(raw) : 0;
+    if (Number.isFinite(ts) && ts > 0 && now - ts < SERVER_EVENT_DEDUP_TTL_MS) {
+      return false;
+    }
+    window.sessionStorage.setItem(storageKey, String(now));
+  } catch {
+    // Mesmo sem sessionStorage, permite enviar uma vez; servidor também deduplica
+  }
+  return true;
+}
+
+export function recordServerAnalyticsEvent(params: {
+  event: 'visita_vitrine' | 'abertura_anuncio';
+  storeSlug: string;
+  itemId?: string;
+}): void {
+  if (typeof window === 'undefined' || typeof fetch !== 'function') return;
+  if (isLikelyBotClient()) return;
+
+  const storeSlug = params.storeSlug.trim().toLowerCase();
+  if (!storeSlug) return;
+
+  const cleanItemId = params.event === 'abertura_anuncio' ? sanitizeItemIdValue(params.itemId) : undefined;
+  if (params.event === 'abertura_anuncio' && !cleanItemId) return;
+
+  const dedupKey = `${params.event}:${storeSlug}:${cleanItemId || ''}`;
+  if (!shouldSendServerEvent(dedupKey)) return;
+
+  const payload =
+    params.event === 'abertura_anuncio'
+      ? { event: params.event, storeSlug, itemId: cleanItemId }
+      : { event: params.event, storeSlug };
+
+  try {
+    void fetch('/api/public/analytics-event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // Nunca interrompe a experiência da vitrine
+  }
 }
 
 export function sendAnalyticsEvent(
@@ -227,6 +302,7 @@ export function trackStoreVisit(params: {
 export function trackItemOpen(params: {
   loja: string;
   segmento: StoreType;
+  anuncio?: string;
   origem?: TrafficOrigin;
 }): void {
   sendAnalyticsEvent('abertura_anuncio', {
@@ -234,6 +310,7 @@ export function trackItemOpen(params: {
     segmento: params.segmento,
     origem: params.origem ?? getTrafficOrigin(),
     acao: 'abertura_anuncio',
+    ...(params.anuncio ? { anuncio: params.anuncio } : {}),
   });
 }
 

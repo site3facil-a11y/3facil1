@@ -13,6 +13,12 @@ import { getTrustedAppUrl } from '../config/env.js';
 import { tokenRepository } from '../repositories/tokenRepository.js';
 import { applyBillingAction } from '../../utils/billing.js';
 import { fetchStoreVisitsFromGa4 } from '../services/analyticsService.js';
+import { getStoreItemAnalytics } from '../services/itemAnalyticsService.js';
+import { itemRepository } from '../repositories/itemRepository.js';
+import { leadRepository } from '../repositories/leadRepository.js';
+import { reconcileItems } from '../utils/itemReconciliation.js';
+import { buildPopularItemsRanking } from '../../utils/merchantAssistant.js';
+import { ProposalLead, StoreItem } from '../../types/store.js';
 
 const router = Router();
 
@@ -383,6 +389,105 @@ router.get(
       res.json({
         success: true,
         ...result,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
+ * GET /api/stores/:id/popular-items
+ * Ranking simples dos anúncios mais procurados (abertura_anuncio e propostas reais) e itens parados sem procura.
+ * Protegido por autenticação e checagem de propriedade (lojista dono ou superadmin).
+ */
+router.get(
+  '/stores/:id/popular-items',
+  authenticateToken,
+  requireStoreOwner('id'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = String(req.params.id || '').trim();
+      if (!id) {
+        throw AppError.badRequest('ID da loja inválido.');
+      }
+
+      const pgReady = isPostgresAvailable();
+      let store: StoreProfile | null = null;
+      if (pgReady) {
+        store = await storeRepository.findById(id).catch(() => null);
+      }
+      if (!store) {
+        store = diskStorage.getStores().find((s) => s.id === id) || null;
+      }
+      if (!store) {
+        throw AppError.notFound('Loja não encontrada.');
+      }
+
+      const rawDays = Number(req.query.days);
+      const allowedDays = [7, 30, 90].includes(rawDays) ? rawDays : 30;
+
+      const diskItems = diskStorage.getItems().filter((i) => i.storeId === id);
+      let storeItems: StoreItem[] = diskItems;
+
+      if (pgReady) {
+        try {
+          const pgItems: StoreItem[] = [];
+          let page = 1;
+          while (page <= 10) {
+            const batch = await itemRepository.listItems({ storeId: id, page, limit: 100 });
+            pgItems.push(...batch.items);
+            if (batch.items.length < 100) break;
+            page += 1;
+          }
+          storeItems = reconcileItems(pgItems, diskItems, { context: 'StorePopularItems' });
+        } catch {
+          storeItems = diskItems;
+        }
+      }
+
+      const diskLeads = diskStorage.getLeads().filter((l) => l.storeId === id);
+      let storeLeads: ProposalLead[] = diskLeads;
+
+      if (pgReady) {
+        try {
+          const pgLeads: ProposalLead[] = [];
+          let page = 1;
+          while (page <= 10) {
+            const batch = await leadRepository.listLeads({ storeId: id, page, limit: 200 });
+            pgLeads.push(...batch.leads);
+            if (batch.leads.length < 200) break;
+            page += 1;
+          }
+          const byId = new Map<string, ProposalLead>();
+          for (const lead of diskLeads) byId.set(lead.id, lead);
+          for (const lead of pgLeads) byId.set(lead.id, lead);
+          storeLeads = Array.from(byId.values());
+        } catch {
+          storeLeads = diskLeads;
+        }
+      }
+
+      const analyticsSummary = getStoreItemAnalytics(store.id, allowedDays);
+      const ranking = buildPopularItemsRanking({
+        items: storeItems,
+        leads: storeLeads,
+        opensByItemId: analyticsSummary.opensByItemId,
+        lastOpenedAtByItemId: analyticsSummary.lastOpenedAtByItemId,
+        periodDays: allowedDays,
+      });
+
+      res.json({
+        success: true,
+        storeId: store.id,
+        periodLabel: analyticsSummary.periodLabel,
+        days: analyticsSummary.days,
+        totalVisits: analyticsSummary.totalVisits,
+        totalOpens: ranking.totalOpens,
+        totalProposals: ranking.totalProposals,
+        topItem: ranking.topItem,
+        items: ranking.items,
+        staleItems: ranking.staleItems,
       });
     } catch (err) {
       next(err);

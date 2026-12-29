@@ -777,6 +777,86 @@ export const apiService = {
     }
   },
 
+  // Ranking real de anúncios mais procurados (aberturas e propostas por anúncio, sem robôs)
+  async getStorePopularItems(
+    storeId: string,
+    days = 30
+  ): Promise<{
+    success: boolean;
+    periodLabel: string;
+    days: number;
+    totalVisits: number;
+    totalOpens: number;
+    totalProposals: number;
+    topItem: {
+      itemId: string;
+      title: string;
+      status: string;
+      opens: number;
+      proposals: number;
+      lastOpenedAt: string | null;
+    } | null;
+    items: Array<{
+      itemId: string;
+      title: string;
+      status: string;
+      opens: number;
+      proposals: number;
+      lastOpenedAt: string | null;
+    }>;
+    staleItems: Array<{
+      itemId: string;
+      title: string;
+      status: string;
+      opens: number;
+      proposals: number;
+      lastOpenedAt: string | null;
+    }>;
+  }> {
+    try {
+      const res = await apiFetch(
+        `/api/stores/${encodeURIComponent(storeId)}/popular-items?days=${encodeURIComponent(String(days))}`
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          success: false,
+          periodLabel: `Últimos ${days} dias`,
+          days,
+          totalVisits: 0,
+          totalOpens: 0,
+          totalProposals: 0,
+          topItem: null,
+          items: [],
+          staleItems: [],
+        };
+      }
+      return {
+        success: true,
+        periodLabel: data.periodLabel || `Últimos ${days} dias`,
+        days: Number(data.days) || days,
+        totalVisits: Number(data.totalVisits) || 0,
+        totalOpens: Number(data.totalOpens) || 0,
+        totalProposals: Number(data.totalProposals) || 0,
+        topItem: data.topItem || null,
+        items: Array.isArray(data.items) ? data.items : [],
+        staleItems: Array.isArray(data.staleItems) ? data.staleItems : [],
+      };
+    } catch {
+      return {
+        success: false,
+        periodLabel: `Últimos ${days} dias`,
+        days,
+        totalVisits: 0,
+        totalOpens: 0,
+        totalProposals: 0,
+        topItem: null,
+        items: [],
+        staleItems: [],
+      };
+    }
+  },
+
   // Atualizar Status do Lead
   async updateLeadStatus(leadId: string, status: string): Promise<boolean> {
     try {

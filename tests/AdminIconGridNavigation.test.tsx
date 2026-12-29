@@ -353,8 +353,8 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
     expect(screen.queryByText(/Chave na Mão/i)).toBeNull();
     expect(screen.queryByText(/Canais de Conversão/i)).toBeNull();
     expect(screen.queryByText(/WhatsApp & E-mail/i)).toBeNull();
-    expect(screen.getByText(/Visitas à Loja/i)).not.toBeNull();
-    expect(screen.getByText(/Últimos 30 dias/i)).not.toBeNull();
+    expect(within(kpis).getByText(/Visitas à Loja/i)).not.toBeNull();
+    expect(within(kpis).getByText(/Últimos 30 dias/i)).not.toBeNull();
 
     const merchantKpiCards = Array.from(kpis.children) as HTMLElement[];
     expect(merchantKpiCards.length).toBe(5);

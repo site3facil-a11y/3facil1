@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   AppointmentStatus,
   LeadMessage,
+  LeadStatus,
   MessageChannel,
   ProposalLead,
   ServiceScheduleUpdatePayload,
@@ -62,6 +63,8 @@ interface CRMKanbanProps {
   onDeleteLead: (leadId: string) => void;
   isDark: boolean;
   readOnly?: boolean;
+  focusTarget?: { status: LeadStatus; nonce: number } | null;
+  onClearFocus?: () => void;
 }
 
 interface ColumnConfig {
@@ -82,10 +85,14 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
   onDeleteLead,
   isDark,
   readOnly = false,
+  focusTarget = null,
+  onClearFocus,
 }) => {
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('todos');
+  const [focusedColumnStatus, setFocusedColumnStatus] = useState<LeadStatus | null>(null);
+  const columnRefs = useRef<Partial<Record<string, HTMLDivElement | null>>>({});
   const [savingScheduleId, setSavingScheduleId] = useState<string | null>(null);
   const [scheduleNotice, setScheduleNotice] = useState<{
     leadId: string;
@@ -281,6 +288,30 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
   };
 
   const columns = getColumnsForSegment();
+
+  useEffect(() => {
+    if (!focusTarget?.status) return;
+    setSelectedStatusFilter(focusTarget.status);
+    setFocusedColumnStatus(focusTarget.status);
+    const el = columnRefs.current[focusTarget.status];
+    if (el && typeof el.scrollIntoView === 'function') {
+      try {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      } catch {
+        // Ambiente sem suporte a scroll suave (ex.: jsdom)
+      }
+    }
+  }, [focusTarget?.status, focusTarget?.nonce]);
+
+  const clearFocusedStage = () => {
+    setFocusedColumnStatus(null);
+    setSelectedStatusFilter('todos');
+    onClearFocus?.();
+  };
+
+  const focusedColumnTitle = focusedColumnStatus
+    ? columns.find((c) => c.id === focusedColumnStatus)?.title || null
+    : null;
 
   // Filtra por termo de busca (incluindo código #2F371D, telefone com/sem máscara, e-mail e item)
   const filteredLeads = leads.filter((lead) => {
@@ -749,6 +780,48 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
         </div>
       )}
 
+      {/* Aviso discreto quando o lojista veio da faixa do assistente */}
+      {focusedColumnStatus && focusedColumnTitle && (
+        <div
+          data-testid="crm-focus-bar"
+          className={`px-4 py-2.5 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
+            isDark
+              ? 'bg-slate-900/60 border-slate-700 text-slate-200'
+              : 'bg-white border-slate-200 text-slate-800 shadow-sm'
+          }`}
+        >
+          <span>
+            Etapa em destaque: <strong className="font-bold">{focusedColumnTitle}</strong>
+          </span>
+          <div className="flex items-center gap-2">
+            {viewMode === 'kanban' && (
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition ${
+                  isDark
+                    ? 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200'
+                    : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                }`}
+              >
+                Filtrar em lista
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={clearFocusedStage}
+              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition ${
+                isDark
+                  ? 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300'
+                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-600'
+              }`}
+            >
+              Limpar destaque
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ------------------------------------------------------------- */}
       {/* MODO 1: KANBAN COM 3 OU 4 COLUNAS ENXUTAS                     */}
       {/* ------------------------------------------------------------- */}
@@ -759,12 +832,24 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
           {columns.map((column, colIdx) => {
             const columnLeads = filteredLeads.filter((l) => l.status === column.id);
             const columnValue = columnLeads.reduce((acc, l) => acc + (l.proposalValue || l.itemPrice || 0), 0);
+            const isFocusedColumn = focusedColumnStatus === column.id;
 
             return (
               <div
                 key={column.id}
+                ref={(el) => {
+                  columnRefs.current[column.id] = el;
+                }}
+                data-testid={`crm-column-${column.id}`}
+                data-focused={isFocusedColumn ? 'true' : undefined}
                 className={`rounded-3xl border flex flex-col h-full min-h-[420px] transition shadow-sm ${
                   isDark ? 'bg-slate-900/80 border-slate-800' : 'bg-slate-50/80 border-slate-200'
+                } ${
+                  isFocusedColumn
+                    ? isDark
+                      ? 'ring-2 ring-slate-400 border-slate-500'
+                      : 'ring-2 ring-slate-400 border-slate-400'
+                    : ''
                 }`}
               >
                 {/* Cabeçalho da Coluna */}

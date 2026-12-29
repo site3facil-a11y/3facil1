@@ -36,9 +36,11 @@ import {
   Instagram,
   X,
   AlertTriangle,
-  BarChart3
+  BarChart3,
+  ArrowRight,
+  TrendingUp
 } from 'lucide-react';
-import { StoreItem, StoreProfile } from '../../types/store';
+import { LeadStatus, StoreItem, StoreProfile } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
 import { SafeImage } from '../common/SafeImage';
 import { PanelSkeleton, ModalSkeleton } from '../common/SuspenseFallbacks';
@@ -61,6 +63,12 @@ import {
 import { BrandLivePreview } from './BrandLivePreview';
 import { StoreLogoUploadField } from './StoreLogoUploadField';
 import { DEMO_DISABLED_BUTTON_CLASS, DEMO_READONLY_TITLE } from '../../utils/demoMode';
+import {
+  buildAssistantSummary,
+  buildPopularItemsRanking,
+  getSegmentFunnelLabels,
+  PopularItemsRankingResult,
+} from '../../utils/merchantAssistant';
 
 const CRMKanban = lazy(() =>
   import('./CRMKanban').then((m) => ({ default: m.CRMKanban }))
@@ -127,6 +135,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [instagramModalItem, setInstagramModalItem] = useState<StoreItem | null>(null);
   const [itemToDelete, setItemToDelete] = useState<StoreItem | null>(null);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [crmFocusTarget, setCrmFocusTarget] = useState<{ status: LeadStatus; nonce: number } | null>(null);
+  const [showAllPopularItems, setShowAllPopularItems] = useState(false);
 
   // Estados para edição direta das configurações da loja
   const [storeName, setStoreName] = useState(activeStore?.name || '');
@@ -192,6 +202,71 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           visits: null,
           periodLabel: 'Últimos 30 dias',
           reason: 'Não foi possível consultar o Google Analytics no momento.',
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeStore?.id, readOnly]);
+
+  // Ranking real de anúncios mais procurados (somente dados reais desta loja; não consulta API autenticada em readOnly)
+  const [serverPopularState, setServerPopularState] = useState<{
+    loaded: boolean;
+    periodLabel: string;
+    opensByItemId: Record<string, number>;
+    lastOpenedAtByItemId: Record<string, string | null>;
+  }>({
+    loaded: false,
+    periodLabel: 'Últimos 30 dias',
+    opensByItemId: {},
+    lastOpenedAtByItemId: {},
+  });
+
+  useEffect(() => {
+    setShowAllPopularItems(false);
+    if (readOnly || !activeStore?.id || typeof apiService.getStorePopularItems !== 'function') {
+      setServerPopularState({
+        loaded: false,
+        periodLabel: 'Últimos 30 dias',
+        opensByItemId: {},
+        lastOpenedAtByItemId: {},
+      });
+      return;
+    }
+    let cancelled = false;
+    apiService
+      .getStorePopularItems(activeStore.id, 30)
+      .then((res) => {
+        if (cancelled) return;
+        if (!res.success) {
+          setServerPopularState({
+            loaded: false,
+            periodLabel: res.periodLabel || 'Últimos 30 dias',
+            opensByItemId: {},
+            lastOpenedAtByItemId: {},
+          });
+          return;
+        }
+        const opensMap: Record<string, number> = {};
+        const lastMap: Record<string, string | null> = {};
+        for (const row of res.items) {
+          if (row.opens > 0) opensMap[row.itemId] = row.opens;
+          if (row.lastOpenedAt) lastMap[row.itemId] = row.lastOpenedAt;
+        }
+        setServerPopularState({
+          loaded: true,
+          periodLabel: res.periodLabel || 'Últimos 30 dias',
+          opensByItemId: opensMap,
+          lastOpenedAtByItemId: lastMap,
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setServerPopularState({
+          loaded: false,
+          periodLabel: 'Últimos 30 dias',
+          opensByItemId: {},
+          lastOpenedAtByItemId: {},
         });
       });
     return () => {
@@ -352,6 +427,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     ? merchantBrandTokens?.accentTextOnDark || '#60a5fa'
     : merchantBrandTokens?.accentTextOnLight || '#2563eb';
 
+  // Regras determinísticas do assistente e ranking de anúncios mais procurados (zero IA, só dados reais)
+  const storeSegmentType = activeStore?.type || activeStore?.storeType || 'produto';
+  const segmentLabels = getSegmentFunnelLabels(storeSegmentType);
+  const popularRanking: PopularItemsRankingResult = buildPopularItemsRanking({
+    items: currentStoreItems,
+    leads: currentStoreLeads,
+    opensByItemId: serverPopularState.opensByItemId,
+    lastOpenedAtByItemId: serverPopularState.lastOpenedAtByItemId,
+    periodDays: 30,
+  });
+  const assistantSummary = buildAssistantSummary({
+    storeType: storeSegmentType,
+    leads: currentStoreLeads,
+    topItem: popularRanking.topItem,
+  });
+
+  const handleOpenAssistantTarget = (targetStatus: LeadStatus) => {
+    setCrmFocusTarget({ status: targetStatus, nonce: Date.now() });
+    setActiveTab('leads');
+  };
+
   // Filtragem de Itens
   const filteredItems = currentStoreItems.filter((item) => {
     const matchText = item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -505,6 +601,71 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <Plus className="h-4 w-4" />
             <span>Novo Anúncio</span>
           </button>
+        </div>
+      </div>
+
+      {/* Faixa do Assistente do Lojista (somente regra sobre dados reais, fundo branco limpo, nunca popup) */}
+      <div
+        role="region"
+        aria-label="Assistente da loja"
+        data-testid="merchant-assistant-banner"
+        className={`p-4 rounded-2xl border shadow-sm transition ${
+          isDark
+            ? 'bg-slate-900/60 border-slate-800 text-slate-100'
+            : 'bg-white border-slate-200 text-slate-900'
+        }`}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              if (assistantSummary.hasPending) {
+                handleOpenAssistantTarget(assistantSummary.primaryTargetStatus);
+              }
+            }}
+            className={`flex items-start gap-3 text-left flex-1 min-w-0 ${
+              assistantSummary.hasPending ? 'cursor-pointer group' : 'cursor-default'
+            }`}
+          >
+            {assistantSummary.hasPending ? (
+              <Clock className="h-5 w-5 shrink-0 mt-0.5" style={{ color: brandIconColor }} />
+            ) : (
+              <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" style={{ color: brandIconColor }} />
+            )}
+            <div className="min-w-0">
+              <p className={`text-sm font-semibold leading-snug ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                {assistantSummary.message}
+              </p>
+              {assistantSummary.topItemNote && (
+                <p className={`text-xs mt-1 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                  {assistantSummary.topItemNote}
+                </p>
+              )}
+            </div>
+          </button>
+
+          {assistantSummary.hasPending && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {assistantSummary.actions.map((action) => (
+                <button
+                  key={action.key}
+                  type="button"
+                  onClick={() => handleOpenAssistantTarget(action.targetStatus)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
+                    isDark
+                      ? 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-100'
+                      : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
+                  }`}
+                >
+                  <span>{action.stageLabel}</span>
+                  <span className={`font-bold tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                    ({action.count})
+                  </span>
+                  <ArrowRight className="h-3 w-3 shrink-0" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -897,9 +1058,131 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
       {/* ABA 1: GERENCIAR ITENS */}
       {activeTab === 'items' && (
-        <div className={`border rounded-3xl overflow-hidden shadow-sm transition ${
-          isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
-        }`}>
+        <>
+          {/* Ranking simples dos anúncios mais procurados (dados reais, fundo branco limpo) */}
+          {currentStoreItems.length > 0 && (
+            <div
+              data-testid="popular-items-section"
+              className={`p-4 sm:p-5 rounded-2xl border shadow-sm transition space-y-3 ${
+                isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-white border-slate-200'
+              }`}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4 shrink-0" style={{ color: brandIconColor }} />
+                  <div>
+                    <h3 className={`text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                      Anúncios mais procurados
+                    </h3>
+                    <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                      {serverPopularState.periodLabel} · aberturas e {segmentLabels.proposalNounPlural} reais
+                    </p>
+                  </div>
+                </div>
+                {popularRanking.items.length > 5 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllPopularItems((prev) => !prev)}
+                    className={`text-xs font-semibold px-3 py-1.5 rounded-xl border transition self-start sm:self-auto ${
+                      isDark
+                        ? 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200'
+                        : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    {showAllPopularItems ? 'Mostrar menos' : `Ver todos (${popularRanking.items.length})`}
+                  </button>
+                )}
+              </div>
+
+              {popularRanking.totalOpens === 0 && popularRanking.totalProposals === 0 ? (
+                <p className={`text-xs sm:text-sm py-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                  Nenhuma abertura ou {segmentLabels.proposalNounSingular} registrada nos últimos 30 dias ainda.
+                </p>
+              ) : (
+                <div className={`divide-y rounded-xl border ${
+                  isDark ? 'divide-slate-800 border-slate-800' : 'divide-slate-200 border-slate-200'
+                }`}>
+                  {(showAllPopularItems ? popularRanking.items : popularRanking.items.slice(0, 5)).map((stat, idx) => {
+                    const matchedItem = currentStoreItems.find((i) => i.id === stat.itemId);
+                    const isStale = stat.opens === 0 && stat.proposals === 0;
+                    return (
+                      <div
+                        key={stat.itemId}
+                        className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <span className={`w-5 text-xs font-bold tabular-nums shrink-0 ${
+                            isDark ? 'text-slate-400' : 'text-slate-500'
+                          }`}>
+                            {idx + 1}.
+                          </span>
+                          {matchedItem && !readOnly ? (
+                            <button
+                              type="button"
+                              onClick={() => onEditItem(matchedItem)}
+                              className={`font-semibold truncate text-left hover:underline ${
+                                isDark ? 'text-white' : 'text-slate-900'
+                              }`}
+                            >
+                              {stat.title}
+                            </button>
+                          ) : (
+                            <span className={`font-semibold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                              {stat.title}
+                            </span>
+                          )}
+                          {isStale && (
+                            <span className={`text-[11px] font-medium shrink-0 ${
+                              isDark ? 'text-slate-500' : 'text-slate-500'
+                            }`}>
+                              sem procura
+                            </span>
+                          )}
+                        </div>
+                        <div className={`flex items-center gap-4 shrink-0 tabular-nums text-xs sm:text-sm ${
+                          isDark ? 'text-slate-300' : 'text-slate-700'
+                        }`}>
+                          <span>
+                            <strong className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                              {stat.opens}
+                            </strong>{' '}
+                            {stat.opens === 1 ? 'abertura' : 'aberturas'}
+                          </span>
+                          <span>
+                            <strong className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                              {stat.proposals}
+                            </strong>{' '}
+                            {stat.proposals === 1 ? segmentLabels.proposalNounSingular : segmentLabels.proposalNounPlural}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {popularRanking.staleItems.length > 0 && (
+                <div
+                  data-testid="stale-items-summary"
+                  className={`pt-2 border-t text-xs ${
+                    isDark ? 'border-slate-800 text-slate-400' : 'border-slate-200 text-slate-600'
+                  }`}
+                >
+                  <strong className={isDark ? 'text-slate-200' : 'text-slate-800'}>
+                    Parados sem procura ({popularRanking.staleItems.length}):
+                  </strong>{' '}
+                  {popularRanking.staleItems.slice(0, 5).map((item) => item.title).join(', ')}
+                  {popularRanking.staleItems.length > 5
+                    ? ` e mais ${popularRanking.staleItems.length - 5}.`
+                    : '.'}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className={`border rounded-3xl overflow-hidden shadow-sm transition ${
+            isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
+          }`}>
           
           {/* Barra de Filtro e Busca */}
           <div className={`p-4 border-b flex flex-col sm:flex-row items-center justify-between gap-3 ${
@@ -1276,6 +1559,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           )}
 
         </div>
+        </>
       )}
 
       {/* ABA 2: PROPOSTAS, PEDIDOS & CRM KANBAN */}
@@ -1289,6 +1573,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onDeleteLead={deleteLead}
             isDark={isDark}
             readOnly={readOnly}
+            focusTarget={crmFocusTarget}
+            onClearFocus={() => setCrmFocusTarget(null)}
           />
         </Suspense>
       )}

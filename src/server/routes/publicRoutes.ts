@@ -9,6 +9,15 @@ import { storeRepository } from '../repositories/storeRepository.js';
 import { sanitizeStoreSlug, isReservedStoreSlug } from '../../utils/urlRouting.js';
 import { formatOrderCode, formatPaymentMethodLabel, getOrderStageInfo } from '../../utils/formatters.js';
 import { reconcileItems } from '../utils/itemReconciliation.js';
+import { analyticsEventLimiter } from '../middlewares/rateLimiters.js';
+import { getClientIp } from '../utils/clientIp.js';
+import { isOfficialDemoStore } from '../../utils/demoMode.js';
+import {
+  isLikelyBotUserAgent,
+  recordPublicAnalyticsEvent,
+  TrackedAnalyticsEvent,
+} from '../services/itemAnalyticsService.js';
+import { itemRepository } from '../repositories/itemRepository.js';
 
 const router = Router();
 
@@ -534,6 +543,129 @@ router.get('/track-order', async (req: Request, res: Response) => {
         code: 'ORDER_TRACKING_ERROR',
         message: 'Não foi possível consultar o pedido agora.'
       }
+    });
+  }
+});
+
+/**
+ * POST /api/public/analytics-event
+ * Registra visita_vitrine e abertura_anuncio reais (sem dados pessoais, ignorando robôs e lojas demo).
+ */
+router.post('/analytics-event', analyticsEventLimiter, async (req: Request, res: Response) => {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const rawEvent = typeof body.event === 'string' ? body.event.trim() : '';
+    const rawSlug = typeof body.storeSlug === 'string' ? body.storeSlug.trim().toLowerCase() : '';
+    const rawItemId = typeof body.itemId === 'string' ? body.itemId.trim() : '';
+
+    if (rawEvent !== 'visita_vitrine' && rawEvent !== 'abertura_anuncio') {
+      return res.status(400).json({
+        error: { code: 'INVALID_ANALYTICS_EVENT', message: 'Evento inválido.' }
+      });
+    }
+
+    const cleanSlug = sanitizeStoreSlug(rawSlug, 40);
+    if (!cleanSlug || cleanSlug.length < 2) {
+      return res.status(400).json({
+        error: { code: 'INVALID_STORE_SLUG', message: 'Identificador da loja inválido.' }
+      });
+    }
+
+    if (rawEvent === 'abertura_anuncio' && (!rawItemId || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(rawItemId))) {
+      return res.status(400).json({
+        error: { code: 'INVALID_ITEM_ID', message: 'Identificador do anúncio inválido.' }
+      });
+    }
+
+    // Ignora robôs antes de consultar banco ou disco
+    const userAgent = typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : '';
+    if (isLikelyBotUserAgent(userAgent)) {
+      return res.json({ success: true, recorded: false, reason: 'bot_ignored' });
+    }
+
+    let matchedStore: any = null;
+    const dbAvailable = await isPostgresAvailable();
+    if (dbAvailable) {
+      let client: any = null;
+      try {
+        client = await pool.connect();
+        const storeRes = await client.query(
+          'SELECT id, slug, is_published FROM usuarios.lojas WHERE LOWER(slug) = LOWER($1) LIMIT 1',
+          [cleanSlug]
+        );
+        if (storeRes.rows.length > 0) {
+          matchedStore = {
+            id: storeRes.rows[0].id,
+            slug: storeRes.rows[0].slug,
+            isPublished: storeRes.rows[0].is_published !== false,
+          };
+        }
+      } catch {
+        // Fallback para disco abaixo
+      } finally {
+        if (client) client.release();
+      }
+    }
+
+    if (!matchedStore) {
+      const diskStore = diskStorage.getStores().find((s) => (s.slug || '').toLowerCase() === cleanSlug);
+      if (diskStore) {
+        matchedStore = {
+          id: diskStore.id,
+          slug: diskStore.slug,
+          isPublished: diskStore.isPublished !== false,
+        };
+      }
+    }
+
+    if (!matchedStore || matchedStore.isPublished === false) {
+      return res.status(404).json({
+        error: { code: 'STORE_NOT_FOUND', message: 'Loja não encontrada.' }
+      });
+    }
+
+    if (isOfficialDemoStore(matchedStore)) {
+      return res.json({ success: true, recorded: false, reason: 'demo_store' });
+    }
+
+    if (rawEvent === 'abertura_anuncio') {
+      let itemBelongsToStore = diskStorage
+        .getItems()
+        .some((i) => i.id === rawItemId && i.storeId === matchedStore.id && (i.status as string) !== 'inativo');
+
+      if (!itemBelongsToStore && dbAvailable) {
+        try {
+          const foundPg = await itemRepository.findItemById(rawItemId);
+          itemBelongsToStore = Boolean(foundPg && foundPg.storeId === matchedStore.id);
+        } catch {
+          itemBelongsToStore = false;
+        }
+      }
+
+      if (!itemBelongsToStore) {
+        return res.status(404).json({
+          error: { code: 'ITEM_NOT_FOUND', message: 'Anúncio não encontrado nesta loja.' }
+        });
+      }
+    }
+
+    const result = recordPublicAnalyticsEvent({
+      store: matchedStore,
+      event: rawEvent as TrackedAnalyticsEvent,
+      itemId: rawEvent === 'abertura_anuncio' ? rawItemId : undefined,
+      userAgent,
+      ip: getClientIp(req),
+    });
+
+    return res.json({
+      success: true,
+      recorded: result.recorded,
+      ...(result.reason ? { reason: result.reason } : {}),
+    });
+  } catch (err: any) {
+    console.warn('[PublicAnalyticsEvent] Falha ao registrar evento:', String(err?.message || 'erro').slice(0, 100));
+    return res.status(500).json({
+      error: { code: 'ANALYTICS_EVENT_ERROR', message: 'Não foi possível registrar o evento agora.' }
     });
   }
 });

@@ -26,7 +26,11 @@ import {
 } from 'lucide-react';
 import { generateWhatsAppLeadLink, formatCurrency } from '../../utils/formatters';
 import { useStoreCart } from '../../hooks/useStoreCart';
-import { trackItemOpen, trackProposalSent } from '../../utils/analytics';
+import {
+  trackItemOpen,
+  trackProposalSent,
+  recordServerAnalyticsEvent,
+} from '../../utils/analytics';
 import {
   isOfficialDemoStore,
   DEMO_DISABLED_BUTTON_CLASS,
@@ -89,7 +93,15 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       trackItemOpen({
         loja: activeStore.slug,
         segmento: item.itemType,
+        anuncio: item.id,
       });
+      if (!isDemoReadOnly) {
+        recordServerAnalyticsEvent({
+          event: 'abertura_anuncio',
+          storeSlug: activeStore.slug,
+          itemId: item.id,
+        });
+      }
     }
     if (typeof window !== 'undefined') {
       window.history.replaceState(null, '', `${window.location.pathname}?item=${item.id}`);
@@ -190,7 +202,15 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           trackItemOpen({
             loja: activeStore.slug,
             segmento: found.itemType,
+            anuncio: found.id,
           });
+          if (!isDemoReadOnly) {
+            recordServerAnalyticsEvent({
+              event: 'abertura_anuncio',
+              storeSlug: activeStore.slug,
+              itemId: found.id,
+            });
+          }
         }
       }
     }

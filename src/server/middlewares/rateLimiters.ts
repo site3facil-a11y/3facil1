@@ -282,3 +282,16 @@ export function resetEmailRateLimits(): void {
   emDiaRecoveryIpLog.clear();
 }
 
+/**
+ * POST /api/public/analytics-event: 60 eventos por minuto por IP (protege contra flood/robôs).
+ */
+export const analyticsEventLimiter = rateLimit(
+  buildRateLimitOptions({
+    windowMs: MINUTE_MS,
+    max: 60,
+    code: 'TOO_MANY_ANALYTICS_EVENTS',
+    message: (s) => `Muitas requisições de leitura. Tente novamente em ${formatRetryMinutes(s)}.`,
+  })
+);
+
+
