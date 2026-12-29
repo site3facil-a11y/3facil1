@@ -33,6 +33,7 @@ interface LandingPageViewProps {
   onSelectStoreAndGoToPublic: (storeId: string) => void;
   onSelectStoreAndGoToAdmin: (storeId: string) => void;
   onGoToMasterAdmin: () => void;
+  onOpenDemoAdmin?: (storeId?: string) => void;
 }
 
 export const LandingPageView: React.FC<LandingPageViewProps> = ({
@@ -42,6 +43,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   onSelectStoreAndGoToPublic,
   onSelectStoreAndGoToAdmin,
   onGoToMasterAdmin,
+  onOpenDemoAdmin,
 }) => {
   const { stores, items, theme, currentUser } = useStoreContext();
   const isDark = theme === 'dark';
@@ -343,7 +345,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                   {niche.store &&
                     currentUser &&
                     (currentUser.role === 'superadmin' ||
-                      (currentUser.role === 'lojista' && currentUser.storeId === niche.store.id)) && (
+                      (currentUser.role === 'lojista' && currentUser.storeId === niche.store.id)) ? (
                       <button
                         onClick={() => onSelectStoreAndGoToAdmin(niche.store!.id)}
                         className={`w-full sm:w-auto py-2.5 px-3 rounded-xl border text-xs font-medium transition ${
@@ -354,6 +356,22 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                       >
                         Gerenciar
                       </button>
+                    ) : (
+                      niche.store &&
+                      onOpenDemoAdmin && (
+                        <button
+                          type="button"
+                          data-testid={`open-demo-admin-${niche.type}`}
+                          onClick={() => onOpenDemoAdmin(niche.store!.id)}
+                          className={`w-full sm:w-auto py-2.5 px-3 rounded-xl border text-xs font-medium transition ${
+                            isDark
+                              ? 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-amber-500/30'
+                              : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                          }`}
+                        >
+                          Ver Painel Demo
+                        </button>
+                      )
                     )}
                 </div>
 
@@ -669,8 +687,25 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </div>
       </section>
 
-      {/* 5. ACESSO RÁPIDO AO GESTOR MASTER */}
-      <section className="text-center max-w-xl mx-auto pt-4">
+      {/* 5. ACESSO RÁPIDO AO PAINEL DEMO E AO GESTOR MASTER */}
+      <section className="text-center max-w-2xl mx-auto pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+        {onOpenDemoAdmin && (
+          <button
+            type="button"
+            data-testid="open-demo-admin-home"
+            onClick={() => onOpenDemoAdmin(demoImovel?.id || demoVeiculo?.id)}
+            className={`inline-flex items-center gap-2 text-xs font-semibold py-2 px-4 rounded-xl border transition ${
+              isDark
+                ? 'bg-amber-950/30 hover:bg-amber-950/50 text-amber-300 border-amber-500/30'
+                : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200 shadow-sm'
+            }`}
+          >
+            <ShieldCheck className="h-4 w-4 text-amber-500" />
+            <span>Ver Painel Administrativo (Modo Demonstração)</span>
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        )}
+
         <button
           onClick={onGoToMasterAdmin}
           className={`inline-flex items-center gap-2 text-xs font-semibold py-2 px-4 rounded-xl border transition ${

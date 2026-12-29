@@ -12,6 +12,7 @@ import {
   trackStoreVisit,
   trackSignupStart,
 } from './utils/analytics';
+import { isOfficialDemoStore } from './utils/demoMode';
 
 const ADMIN_TAB_STORAGE_KEY = '3facil_admin_tab_v1';
 
@@ -79,10 +80,14 @@ const MainApp: React.FC = () => {
       const parsed = parseAppUrl();
       if (parsed.isMasterRoute) return 'master';
       if (parsed.isAboutRoute) return 'about';
-      if (parsed.isAdminRoute) return 'admin';
+      if (parsed.isDemoAdminRoute || parsed.isAdminRoute) return 'admin';
       if (parsed.requestedSlug || parsed.queryStoreId) return 'public';
     }
     return 'landing';
+  });
+  const [isDemoAdminMode, setIsDemoAdminMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return parseAppUrl().isDemoAdminRoute;
   });
   const [adminTab, setAdminTab] = useState<AdminPanelTab>(getInitialAdminTab);
 
@@ -135,7 +140,7 @@ const MainApp: React.FC = () => {
     const parsed = parseAppUrl();
     if (parsed.isMasterRoute && currentUser?.role !== 'superadmin') {
       setIsLoginModalOpen(true);
-    } else if (parsed.isAdminRoute && !currentUser) {
+    } else if (parsed.isAdminRoute && !parsed.isDemoAdminRoute && !currentUser) {
       setIsLoginModalOpen(true);
     }
   }, [isHydrating, currentUser]);
@@ -169,6 +174,16 @@ const MainApp: React.FC = () => {
       if (viewModeRef.current !== 'admin' && viewModeRef.current !== 'master') {
         setViewMode('public');
       }
+      return;
+    }
+
+    if (parsed.isDemoAdminRoute) {
+      const fallbackDemo = stores.find((s) => isOfficialDemoStore(s));
+      if (fallbackDemo) {
+        selectStore(fallbackDemo.id);
+      }
+      setIsDemoAdminMode(true);
+      setViewMode('admin');
     }
   }, [stores, selectStore]);
 
@@ -187,10 +202,23 @@ const MainApp: React.FC = () => {
 
       const parsed = parseAppUrl();
       if (parsed.isMasterRoute) {
+        setIsDemoAdminMode(false);
         setViewMode('master');
       } else if (parsed.isAboutRoute) {
+        setIsDemoAdminMode(false);
         setViewMode('about');
+      } else if (parsed.isDemoAdminRoute) {
+        const matched = parsed.queryStoreId
+          ? stores.find((s) => s.id === parsed.queryStoreId && isOfficialDemoStore(s))
+          : parsed.requestedSlug
+          ? stores.find((s) => s.slug?.toLowerCase() === parsed.requestedSlug && isOfficialDemoStore(s))
+          : stores.find((s) => isOfficialDemoStore(s));
+        if (matched) selectStore(matched.id);
+        if (parsed.adminTab) setAdminTab(parsed.adminTab);
+        setIsDemoAdminMode(true);
+        setViewMode('admin');
       } else if (parsed.isAdminRoute) {
+        setIsDemoAdminMode(false);
         if (parsed.queryStoreId) {
           const matched = stores.find((s) => s.id === parsed.queryStoreId);
           if (matched) selectStore(matched.id);
@@ -200,16 +228,19 @@ const MainApp: React.FC = () => {
         }
         setViewMode('admin');
       } else if (parsed.requestedSlug) {
+        setIsDemoAdminMode(false);
         const matched = stores.find((s) => s.slug?.toLowerCase() === parsed.requestedSlug);
         if (matched) {
           selectStore(matched.id);
         }
         setViewMode('public');
       } else if (parsed.queryStoreId) {
+        setIsDemoAdminMode(false);
         const matched = stores.find((s) => s.id === parsed.queryStoreId);
         if (matched) selectStore(matched.id);
         setViewMode('public');
       } else {
+        setIsDemoAdminMode(false);
         setViewMode('landing');
       }
     };
@@ -299,11 +330,16 @@ const MainApp: React.FC = () => {
           window.history.replaceState(null, '', '/master');
         }
       } else if (viewMode === 'admin' && activeStore?.slug) {
-        document.title = `Painel: ${activeStore.name} | 3facil.com`;
+        document.title = isDemoAdminMode
+          ? `Painel Demo (Somente Leitura): ${activeStore.name} | 3facil.com`
+          : `Painel: ${activeStore.name} | 3facil.com`;
         if (!resolvedInitialUrlRef.current && parsed.requestedSlug && parsed.requestedSlug !== activeStore.slug.toLowerCase()) {
           return;
         }
         const adminParams = new URLSearchParams({ admin: 'true' });
+        if (isDemoAdminMode) {
+          adminParams.set('demo', 'true');
+        }
         if (adminTab !== 'items') {
           adminParams.set('tab', adminTab);
         }
@@ -343,7 +379,7 @@ const MainApp: React.FC = () => {
         }
       }
     } catch (e) {}
-  }, [viewMode, adminTab, activeStore, stores]);
+  }, [viewMode, adminTab, activeStore, stores, isDemoAdminMode]);
 
   // Mede visita a cada vitrine pública (loja, segmento e origem) sem repetir em re-renders
   useEffect(() => {
@@ -361,16 +397,19 @@ const MainApp: React.FC = () => {
   }, [viewMode, activeStore?.slug, activeStore?.type]);
 
   const handleOpenNewItem = () => {
+    if (isDemoAdminMode) return;
     setItemToEdit(null);
     setIsItemModalOpen(true);
   };
 
   const handleEditItem = (item: StoreItem) => {
+    if (isDemoAdminMode) return;
     setItemToEdit(item);
     setIsItemModalOpen(true);
   };
 
   const handleSelectStoreAndGoToAdmin = (storeId: string) => {
+    setIsDemoAdminMode(false);
     selectStore(storeId);
     if (currentUser) {
       resolvedInitialUrlRef.current = true;
@@ -380,7 +419,25 @@ const MainApp: React.FC = () => {
     }
   };
 
+  const handleOpenDemoAdmin = (storeId?: string) => {
+    const targetStore =
+      (storeId ? stores.find((s) => s.id === storeId && isOfficialDemoStore(s)) : undefined) ||
+      (activeStore && isOfficialDemoStore(activeStore) ? activeStore : undefined) ||
+      stores.find((s) => isOfficialDemoStore(s));
+    if (targetStore) {
+      selectStore(targetStore.id);
+      if (typeof window !== 'undefined' && targetStore.slug) {
+        window.history.pushState(null, '', `/${targetStore.slug}?admin=true&demo=true`);
+      }
+    }
+    resolvedInitialUrlRef.current = true;
+    setAdminTab('items');
+    setIsDemoAdminMode(true);
+    setViewMode('admin');
+  };
+
   const handleSelectStoreAndGoToPublic = (storeId: string) => {
+    setIsDemoAdminMode(false);
     selectStore(storeId);
     const store = stores.find((s) => s.id === storeId);
     if (store?.slug && typeof window !== 'undefined') {
@@ -390,6 +447,7 @@ const MainApp: React.FC = () => {
   };
 
   const handleGoToMasterAdmin = () => {
+    setIsDemoAdminMode(false);
     if (currentUser?.role === 'superadmin') {
       resolvedInitialUrlRef.current = true;
       setViewMode('master');
@@ -399,6 +457,7 @@ const MainApp: React.FC = () => {
   };
 
   const handleGoToAbout = () => {
+    setIsDemoAdminMode(false);
     if (typeof window !== 'undefined' && window.location.pathname !== '/sobre') {
       window.history.pushState(null, '', '/sobre');
     }
@@ -406,6 +465,7 @@ const MainApp: React.FC = () => {
   };
 
   const handleBackToHome = () => {
+    setIsDemoAdminMode(false);
     if (typeof window !== 'undefined' && window.location.pathname !== '/') {
       window.history.pushState(null, '', '/');
     }
@@ -413,6 +473,9 @@ const MainApp: React.FC = () => {
   };
 
   const handleViewModeChange = (mode: AppViewMode) => {
+    if (mode !== 'admin') {
+      setIsDemoAdminMode(false);
+    }
     if (mode === 'master' && currentUser?.role !== 'superadmin') {
       setIsLoginModalOpen(true);
       return;
@@ -425,6 +488,7 @@ const MainApp: React.FC = () => {
       selectStore(currentUser.storeId);
     }
     if (mode === 'admin' || mode === 'master') {
+      setIsDemoAdminMode(false);
       resolvedInitialUrlRef.current = true;
     }
     setViewMode(mode);
@@ -472,6 +536,7 @@ const MainApp: React.FC = () => {
                 onSelectStoreAndGoToPublic={handleSelectStoreAndGoToPublic}
                 onSelectStoreAndGoToAdmin={handleSelectStoreAndGoToAdmin}
                 onGoToMasterAdmin={handleGoToMasterAdmin}
+                onOpenDemoAdmin={handleOpenDemoAdmin}
               />
             </Suspense>
           )}
@@ -495,17 +560,30 @@ const MainApp: React.FC = () => {
             </Suspense>
           )}
 
-          {viewMode === 'admin' && currentUser && (
+          {viewMode === 'admin' && (currentUser || (isDemoAdminMode && isOfficialDemoStore(activeStore))) && (
             <Suspense fallback={<PanelSkeleton isDark={isDark} />}>
               <AdminDashboard
                 activeTab={adminTab}
                 onTabChange={handleAdminTabChange}
                 onOpenNewItemModal={handleOpenNewItem}
                 onEditItem={handleEditItem}
-                onOpenSettingsModal={() => setIsSettingsModalOpen(true)}
-                onOpenNewStoreModal={() => openNewStoreModal()}
-                onViewPublicStore={() => setViewMode('public')}
-                lastSavedItemNotice={lastSavedItemNotice}
+                onOpenSettingsModal={() => {
+                  if (isDemoAdminMode) return;
+                  setIsSettingsModalOpen(true);
+                }}
+                onOpenNewStoreModal={() => {
+                  if (isDemoAdminMode) return;
+                  openNewStoreModal();
+                }}
+                onViewPublicStore={() => {
+                  setIsDemoAdminMode(false);
+                  if (activeStore?.slug && typeof window !== 'undefined') {
+                    window.history.pushState(null, '', `/${activeStore.slug}`);
+                  }
+                  setViewMode('public');
+                }}
+                readOnly={isDemoAdminMode}
+                lastSavedItemNotice={isDemoAdminMode ? null : lastSavedItemNotice}
                 onDismissSavedItemNotice={() => setLastSavedItemNotice(null)}
                 onViewSavedItemInStore={(item) => {
                   if (activeStore?.slug && typeof window !== 'undefined') {
@@ -521,7 +599,11 @@ const MainApp: React.FC = () => {
             </Suspense>
           )}
 
-          {(viewMode === 'admin' || viewMode === 'master') && !currentUser && (
+          {viewMode === 'admin' && isDemoAdminMode && !currentUser && !isOfficialDemoStore(activeStore) && isHydrating && (
+            <PanelSkeleton isDark={isDark} />
+          )}
+
+          {(viewMode === 'admin' || viewMode === 'master') && !currentUser && !(viewMode === 'admin' && isDemoAdminMode) && (
             <div className={`max-w-md mx-auto my-8 p-8 rounded-3xl border text-center space-y-4 ${
               isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200 shadow-sm'
             }`}>
@@ -529,13 +611,22 @@ const MainApp: React.FC = () => {
               <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
                 Faça login com o e-mail e senha da sua loja para acessar o painel administrativo.
               </p>
-              <div className="flex items-center justify-center gap-2 pt-2">
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setIsLoginModalOpen(true)}
                   className="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition"
                 >
                   Entrar no Painel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenDemoAdmin()}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-semibold border transition ${
+                    isDark ? 'bg-amber-950/30 border-amber-500/30 text-amber-300' : 'bg-amber-50 border-amber-200 text-amber-800'
+                  }`}
+                >
+                  Ver Painel Demo
                 </button>
                 <button
                   type="button"
@@ -555,6 +646,7 @@ const MainApp: React.FC = () => {
               <Suspense fallback={<PageViewSkeleton isDark={isDark} label="Carregando vitrine..." />}>
                 <PublicStoreView
                   onOpenAdmin={() => {
+                    setIsDemoAdminMode(false);
                     if (currentUser) {
                       if (currentUser.role === 'lojista' && currentUser.storeId) {
                         selectStore(currentUser.storeId);
@@ -565,6 +657,7 @@ const MainApp: React.FC = () => {
                       setIsLoginModalOpen(true);
                     }
                   }}
+                  onOpenDemoAdmin={(storeId) => handleOpenDemoAdmin(storeId)}
                 />
               </Suspense>
             ) : isHydrating ? (

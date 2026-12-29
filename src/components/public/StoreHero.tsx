@@ -21,6 +21,7 @@ import { getStoreBrandTheme } from '../../utils/brandTheme';
 import { sanitizeImageUrl, formatPhoneBR } from '../../utils/formatters';
 import type { BrandingEditTarget } from './StoreImageEditModal';
 import { ModalSkeleton } from '../common/SuspenseFallbacks';
+import { DEMO_DISABLED_BUTTON_CLASS, DEMO_READONLY_TITLE } from '../../utils/demoMode';
 
 const StoreImageEditModal = lazy(() =>
   import('./StoreImageEditModal').then((m) => ({ default: m.StoreImageEditModal }))
@@ -35,6 +36,7 @@ interface StoreHeroProps {
   onOpenTrackOrder?: () => void;
   cartItemsCount?: number;
   onOpenCart?: () => void;
+  isDemoReadOnly?: boolean;
 }
 
 const getDefaultBanner = (type?: string): string => {
@@ -74,6 +76,7 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
   onOpenTrackOrder,
   cartItemsCount = 0,
   onOpenCart,
+  isDemoReadOnly = false,
 }) => {
   const { activeStore, theme, currentUser, updateStoreBranding } = useStoreContext();
   const isDark = theme === 'dark';
@@ -104,7 +107,8 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
   if (!activeStore) return null;
 
   const canEditBranding = Boolean(
-    currentUser &&
+    !isDemoReadOnly &&
+      currentUser &&
       (currentUser.role === 'superadmin' ||
         (currentUser.role === 'lojista' && currentUser.storeId === activeStore.id))
   );
@@ -271,7 +275,18 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
           {/* Botões de Ação do Topo */}
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto pt-2 sm:pt-0">
             {activeStore.whatsapp && (
-              onOpenWhatsAppLead ? (
+              isDemoReadOnly ? (
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  title={DEMO_READONLY_TITLE}
+                  className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 bg-emerald-600 text-white px-5 py-2.5 rounded-xl font-semibold text-xs shadow-md transition ${DEMO_DISABLED_BUTTON_CLASS}`}
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  <span>Atendimento WhatsApp</span>
+                </button>
+              ) : onOpenWhatsAppLead ? (
                 <button
                   type="button"
                   onClick={onOpenWhatsAppLead}
@@ -294,37 +309,55 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
             )}
 
             {activeStore.instagram && (
-              <a
-                href={`https://instagram.com/${activeStore.instagram.replace('@', '')}`}
-                target="_blank"
-                rel="noreferrer"
-                className={`p-2.5 rounded-xl border transition ${
-                  isDark 
-                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-pink-400 border-slate-700' 
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-pink-600 border-slate-200'
-                }`}
-                title="Instagram"
-              >
-                <Instagram className="h-4 w-4" />
-              </a>
+              isDemoReadOnly ? (
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  title={DEMO_READONLY_TITLE}
+                  className={`p-2.5 rounded-xl border transition ${DEMO_DISABLED_BUTTON_CLASS} ${
+                    isDark 
+                      ? 'bg-slate-800 text-slate-300 border-slate-700' 
+                      : 'bg-slate-100 text-slate-700 border-slate-200'
+                  }`}
+                >
+                  <Instagram className="h-4 w-4" />
+                </button>
+              ) : (
+                <a
+                  href={`https://instagram.com/${activeStore.instagram.replace('@', '')}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={`p-2.5 rounded-xl border transition ${
+                    isDark 
+                      ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-pink-400 border-slate-700' 
+                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-pink-600 border-slate-200'
+                  }`}
+                  title="Instagram"
+                >
+                  <Instagram className="h-4 w-4" />
+                </a>
+              )
             )}
 
-            {activeStore.type === 'produto' && onOpenCart && (
+            {activeStore.type === 'produto' && (onOpenCart || isDemoReadOnly) && (
               <button
                 type="button"
-                onClick={onOpenCart}
-                className={`px-3.5 py-2.5 rounded-xl border transition flex items-center gap-2 text-xs font-semibold whitespace-nowrap ${
-                  cartItemsCount > 0
+                disabled={isDemoReadOnly}
+                aria-disabled={isDemoReadOnly || undefined}
+                onClick={isDemoReadOnly ? undefined : onOpenCart}
+                className={`px-3.5 py-2.5 rounded-xl border transition flex items-center gap-2 text-xs font-semibold whitespace-nowrap ${DEMO_DISABLED_BUTTON_CLASS} ${
+                  cartItemsCount > 0 && !isDemoReadOnly
                     ? 'bg-slate-900 hover:bg-slate-800 text-white border-slate-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:border-emerald-500 shadow-sm'
                     : isDark
                     ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200'
                 }`}
-                title="Abrir carrinho de compras"
+                title={isDemoReadOnly ? DEMO_READONLY_TITLE : 'Abrir carrinho de compras'}
               >
                 <ShoppingBag className="h-4 w-4" />
                 <span>Carrinho</span>
-                {cartItemsCount > 0 && (
+                {cartItemsCount > 0 && !isDemoReadOnly && (
                   <span className="px-1.5 py-0.5 rounded-md bg-emerald-500 dark:bg-slate-950/50 text-white text-[11px] font-bold tabular-nums leading-none">
                     {cartItemsCount}
                   </span>
@@ -332,16 +365,18 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
               </button>
             )}
 
-            {onOpenTrackOrder && (
+            {(onOpenTrackOrder || isDemoReadOnly) && (
               <button
                 type="button"
-                onClick={onOpenTrackOrder}
-                className={`px-3 py-2.5 rounded-xl border transition flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap ${
+                disabled={isDemoReadOnly}
+                aria-disabled={isDemoReadOnly || undefined}
+                onClick={isDemoReadOnly ? undefined : onOpenTrackOrder}
+                className={`px-3 py-2.5 rounded-xl border transition flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap ${DEMO_DISABLED_BUTTON_CLASS} ${
                   isDark
                     ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-blue-400 border-slate-700'
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-blue-700 border-slate-200'
                 }`}
-                title="Consultar andamento do seu pedido pelo código"
+                title={isDemoReadOnly ? DEMO_READONLY_TITLE : 'Consultar andamento do seu pedido pelo código'}
               >
                 <PackageCheck
                   className={`h-4 w-4 ${brandAccentText ? '' : 'text-blue-500'}`}
@@ -351,16 +386,18 @@ export const StoreHero: React.FC<StoreHeroProps> = ({
               </button>
             )}
 
-            {onOpenQRCode && (
+            {(onOpenQRCode || isDemoReadOnly) && (
               <button
                 type="button"
-                onClick={onOpenQRCode}
-                className={`p-2.5 rounded-xl border transition flex items-center gap-1.5 ${
+                disabled={isDemoReadOnly}
+                aria-disabled={isDemoReadOnly || undefined}
+                onClick={isDemoReadOnly ? undefined : onOpenQRCode}
+                className={`p-2.5 rounded-xl border transition flex items-center gap-1.5 ${DEMO_DISABLED_BUTTON_CLASS} ${
                   isDark 
                     ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-blue-400 border-slate-700' 
                     : 'bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-blue-600 border-slate-200'
                 }`}
-                title="Ver e Imprimir QR Code da Loja"
+                title={isDemoReadOnly ? DEMO_READONLY_TITLE : 'Ver e Imprimir QR Code da Loja'}
               >
                 <QrCode
                   className={`h-4 w-4 ${brandAccentText ? '' : 'text-blue-500'}`}

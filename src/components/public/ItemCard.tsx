@@ -30,6 +30,7 @@ import { formatCurrency, formatNumber, generateWhatsAppLink, normalizeImageUrl }
 import { useStoreContext } from '../../context/StoreContext';
 import { SafeImage } from '../common/SafeImage';
 import { getStoreBrandTheme, getBrandBadgeStyle, getBrandButtonStyle } from '../../utils/brandTheme';
+import { DEMO_DISABLED_BUTTON_CLASS, DEMO_READONLY_TITLE } from '../../utils/demoMode';
 
 interface ItemCardProps {
   item: StoreItem;
@@ -41,6 +42,7 @@ interface ItemCardProps {
   isRecentlyAdded?: boolean;
   onAddToCart?: (item: StoreItem) => void;
   onUpdateCartQuantity?: (itemId: string, quantity: number) => void;
+  isDemoReadOnly?: boolean;
 }
 
 export const ItemCard: React.FC<ItemCardProps> = ({
@@ -53,6 +55,7 @@ export const ItemCard: React.FC<ItemCardProps> = ({
   isRecentlyAdded = false,
   onAddToCart,
   onUpdateCartQuantity,
+  isDemoReadOnly = false,
 }) => {
   const { theme } = useStoreContext();
   const isDark = theme === 'dark';
@@ -65,7 +68,7 @@ export const ItemCard: React.FC<ItemCardProps> = ({
   const isCartProduct =
     store.type === 'produto' &&
     item.itemType === 'produto' &&
-    Boolean(onAddToCart);
+    Boolean(onAddToCart || isDemoReadOnly);
 
   const isProductOutOfStock =
     item.itemType === 'produto' &&
@@ -438,10 +441,16 @@ export const ItemCard: React.FC<ItemCardProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={() => onAddToCart && onAddToCart(item)}
+                  disabled={isDemoReadOnly}
+                  aria-disabled={isDemoReadOnly || undefined}
+                  title={isDemoReadOnly ? DEMO_READONLY_TITLE : undefined}
+                  onClick={() => {
+                    if (isDemoReadOnly) return;
+                    onAddToCart && onAddToCart(item);
+                  }}
                   style={!isRecentlyAdded ? brandButtonStyle : undefined}
-                  className={`py-2 px-2.5 rounded-xl text-xs font-semibold transition text-center border flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                    isRecentlyAdded
+                  className={`py-2 px-2.5 rounded-xl text-xs font-semibold transition text-center border flex items-center justify-center gap-1.5 whitespace-nowrap ${DEMO_DISABLED_BUTTON_CLASS} ${
+                    isRecentlyAdded && !isDemoReadOnly
                       ? 'bg-emerald-600 text-white border-emerald-600'
                       : brandButtonStyle
                       ? 'hover:opacity-90'
@@ -450,7 +459,7 @@ export const ItemCard: React.FC<ItemCardProps> = ({
                       : 'bg-slate-900 hover:bg-emerald-600 text-white border-slate-900 hover:border-emerald-600'
                   }`}
                 >
-                  {isRecentlyAdded ? (
+                  {isRecentlyAdded && !isDemoReadOnly ? (
                     <>
                       <Check className="h-3.5 w-3.5" />
                       <span>Adicionado</span>
@@ -503,6 +512,7 @@ export const ItemCard: React.FC<ItemCardProps> = ({
             {isCartProduct ? (
               <button
                 type="button"
+                data-testid="item-primary-button"
                 onClick={() => onClickDetails(item)}
                 className={`flex items-center justify-center space-x-1.5 py-2 px-2.5 rounded-xl text-xs font-semibold border transition active:scale-95 text-center ${
                   isDark
@@ -516,9 +526,15 @@ export const ItemCard: React.FC<ItemCardProps> = ({
             ) : store.type === 'servico' && item.itemType === 'servico' ? (
               <button
                 type="button"
-                onClick={() => onOpenProposal(item)}
+                disabled={isDemoReadOnly}
+                aria-disabled={isDemoReadOnly || undefined}
+                title={isDemoReadOnly ? DEMO_READONLY_TITLE : undefined}
+                onClick={() => {
+                  if (isDemoReadOnly) return;
+                  onOpenProposal(item);
+                }}
                 style={brandButtonStyle}
-                className={`flex items-center justify-center space-x-1.5 py-2 px-2.5 rounded-xl text-xs font-semibold shadow-sm transition active:scale-95 text-center ${
+                className={`flex items-center justify-center space-x-1.5 py-2 px-2.5 rounded-xl text-xs font-semibold shadow-sm transition active:scale-95 text-center ${DEMO_DISABLED_BUTTON_CLASS} ${
                   brandButtonStyle ? 'border hover:opacity-90' : 'bg-purple-600 hover:bg-purple-500 text-white'
                 }`}
               >
@@ -526,7 +542,18 @@ export const ItemCard: React.FC<ItemCardProps> = ({
                 <span>Agendar</span>
               </button>
             ) : store.whatsapp ? (
-              onOpenWhatsAppLead ? (
+              isDemoReadOnly ? (
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  title={DEMO_READONLY_TITLE}
+                  className={`flex items-center justify-center space-x-1.5 py-2 px-2.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold shadow-sm transition text-center ${DEMO_DISABLED_BUTTON_CLASS}`}
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  <span>WhatsApp</span>
+                </button>
+              ) : onOpenWhatsAppLead ? (
                 <button
                   type="button"
                   onClick={() => onOpenWhatsAppLead(item)}
@@ -548,10 +575,17 @@ export const ItemCard: React.FC<ItemCardProps> = ({
               )
             ) : (
               <button
-                onClick={() => onOpenProposal(item)}
+                type="button"
+                disabled={isDemoReadOnly}
+                aria-disabled={isDemoReadOnly || undefined}
+                title={isDemoReadOnly ? DEMO_READONLY_TITLE : undefined}
+                onClick={() => {
+                  if (isDemoReadOnly) return;
+                  onOpenProposal(item);
+                }}
                 data-testid="item-proposal-button"
                 style={brandButtonStyle}
-                className={`flex items-center justify-center space-x-1 py-2 px-2.5 rounded-xl text-xs font-semibold shadow-sm transition active:scale-95 ${
+                className={`flex items-center justify-center space-x-1 py-2 px-2.5 rounded-xl text-xs font-semibold shadow-sm transition active:scale-95 ${DEMO_DISABLED_BUTTON_CLASS} ${
                   brandButtonStyle ? 'border hover:opacity-90' : 'bg-blue-600 hover:bg-blue-500 text-white'
                 }`}
               >

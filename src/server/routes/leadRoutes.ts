@@ -11,6 +11,7 @@ import {
   createLeadMessageSchema,
   normalizeStoreType,
 } from '../validation/schemas.js';
+import { isOfficialDemoStore } from '../../utils/demoMode.js';
 import { leadRepository, SupportedLeadType } from '../repositories/leadRepository.js';
 import { leadMessageRepository } from '../repositories/leadMessageRepository.js';
 import { itemRepository } from '../repositories/itemRepository.js';
@@ -91,6 +92,16 @@ router.post(
 
       if (!targetStore) {
         throw AppError.notFound('A loja destinatária informada não foi encontrada.', 'RESOURCE_NOT_FOUND');
+      }
+
+      if (isOfficialDemoStore(targetStore)) {
+        res.status(403).json({
+          error: {
+            code: 'DEMO_STORE_READ_ONLY',
+            message: 'Esta loja está em modo demonstração somente leitura e não aceita propostas ou registros.',
+          },
+        });
+        return;
       }
 
       const normalizedStoreType = normalizeStoreType(targetStore.type || targetStore.storeType);

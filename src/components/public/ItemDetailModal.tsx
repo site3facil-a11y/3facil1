@@ -38,6 +38,7 @@ import { SafeImage } from '../common/SafeImage';
 import { ModalSkeleton } from '../common/SuspenseFallbacks';
 import { getStoreBrandTheme, getBrandBadgeStyle, getBrandButtonStyle } from '../../utils/brandTheme';
 import { trackProposalClick } from '../../utils/analytics';
+import { DEMO_DISABLED_BUTTON_CLASS, DEMO_READONLY_TITLE } from '../../utils/demoMode';
 
 const StoryCardGeneratorModal = lazy(() =>
   import('../modals/StoryCardGeneratorModal').then((m) => ({ default: m.StoryCardGeneratorModal }))
@@ -53,6 +54,7 @@ interface ItemDetailModalProps {
   cartQuantity?: number;
   onAddToCart?: (item: StoreItem, quantity: number) => void;
   onOpenCart?: () => void;
+  isDemoReadOnly?: boolean;
 }
 
 export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
@@ -65,6 +67,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
   cartQuantity = 0,
   onAddToCart,
   onOpenCart,
+  isDemoReadOnly = false,
 }) => {
   const { theme } = useStoreContext();
   const isDark = theme === 'dark';
@@ -210,24 +213,37 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             {/* Botão Gerar Card para Status do WhatsApp */}
             <button
-              onClick={() => setIsStoryModalOpen(true)}
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-600/10 hover:bg-purple-600/20 text-purple-600 dark:text-purple-400 border border-purple-500/30 flex items-center gap-1.5 transition active:scale-95"
-              title="Gerar Card para WhatsApp Status e Instagram Stories"
+              type="button"
+              disabled={isDemoReadOnly}
+              aria-disabled={isDemoReadOnly || undefined}
+              onClick={() => {
+                if (isDemoReadOnly) return;
+                setIsStoryModalOpen(true);
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold bg-purple-600/10 hover:bg-purple-600/20 text-purple-600 dark:text-purple-400 border border-purple-500/30 flex items-center gap-1.5 transition active:scale-95 ${DEMO_DISABLED_BUTTON_CLASS}`}
+              title={isDemoReadOnly ? DEMO_READONLY_TITLE : 'Gerar Card para WhatsApp Status e Instagram Stories'}
             >
               <Smartphone className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Gerar Card Status</span>
             </button>
 
             <button
-              onClick={handleShare}
-              className={`p-2 rounded-xl transition ${
+              type="button"
+              disabled={isDemoReadOnly}
+              aria-disabled={isDemoReadOnly || undefined}
+              aria-label="Compartilhar Link"
+              onClick={() => {
+                if (isDemoReadOnly) return;
+                handleShare();
+              }}
+              className={`p-2 rounded-xl transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                 isDark 
                   ? 'bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700' 
                   : 'bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-slate-200'
               }`}
-              title="Compartilhar Link"
+              title={isDemoReadOnly ? DEMO_READONLY_TITLE : 'Compartilhar Link'}
             >
-              {copiedLink ? <Check className="h-4 w-4 text-emerald-500" /> : <Share2 className="h-4 w-4" />}
+              {copiedLink && !isDemoReadOnly ? <Check className="h-4 w-4 text-emerald-500" /> : <Share2 className="h-4 w-4" />}
             </button>
 
             <button
@@ -558,18 +574,23 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
-            {store.type === 'produto' && item.itemType === 'produto' && onAddToCart ? (
+            {store.type === 'produto' && item.itemType === 'produto' && (onAddToCart || isDemoReadOnly) ? (
               <>
                 <div
                   className={`flex items-center rounded-xl border p-1 ${
                     isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-300'
-                  }`}
+                  } ${isDemoReadOnly ? 'opacity-50' : ''}`}
                 >
                   <button
                     type="button"
-                    onClick={() => setDetailQty((q) => Math.max(1, q - 1))}
+                    disabled={isDemoReadOnly}
+                    aria-disabled={isDemoReadOnly || undefined}
+                    onClick={() => {
+                      if (isDemoReadOnly) return;
+                      setDetailQty((q) => Math.max(1, q - 1));
+                    }}
                     aria-label="Diminuir quantidade"
-                    className={`w-8 h-8 flex items-center justify-center rounded-lg transition ${
+                    className={`w-8 h-8 flex items-center justify-center rounded-lg transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                       isDark ? 'hover:bg-slate-700 text-slate-200' : 'hover:bg-slate-100 text-slate-700'
                     }`}
                   >
@@ -578,9 +599,14 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   <span className="w-8 text-center text-xs font-bold tabular-nums">{detailQty}</span>
                   <button
                     type="button"
-                    onClick={() => setDetailQty((q) => Math.min(999, q + 1))}
+                    disabled={isDemoReadOnly}
+                    aria-disabled={isDemoReadOnly || undefined}
+                    onClick={() => {
+                      if (isDemoReadOnly) return;
+                      setDetailQty((q) => Math.min(999, q + 1));
+                    }}
                     aria-label="Aumentar quantidade"
-                    className={`w-8 h-8 flex items-center justify-center rounded-lg transition ${
+                    className={`w-8 h-8 flex items-center justify-center rounded-lg transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                       isDark ? 'hover:bg-slate-700 text-slate-200' : 'hover:bg-slate-100 text-slate-700'
                     }`}
                   >
@@ -590,30 +616,33 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
 
                 <button
                   type="button"
-                  disabled={item.status === 'esgotado' || item.inStock === false}
+                  disabled={isDemoReadOnly || item.status === 'esgotado' || item.inStock === false}
+                  aria-disabled={isDemoReadOnly || item.status === 'esgotado' || item.inStock === false || undefined}
+                  title={isDemoReadOnly ? DEMO_READONLY_TITLE : undefined}
                   onClick={() => {
+                    if (isDemoReadOnly || !onAddToCart) return;
                     onAddToCart(item, detailQty);
                     setAddedFeedback(true);
                     setTimeout(() => setAddedFeedback(false), 1800);
                   }}
                   style={brandButtonStyle}
-                  className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 py-3 px-5 rounded-xl disabled:opacity-50 text-xs font-bold shadow-md transition active:scale-95 whitespace-nowrap ${
+                  className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 py-3 px-5 rounded-xl disabled:opacity-50 text-xs font-bold shadow-md transition active:scale-95 whitespace-nowrap ${DEMO_DISABLED_BUTTON_CLASS} ${
                     brandButtonStyle
                       ? 'border hover:opacity-90'
                       : 'bg-emerald-600 hover:bg-emerald-500 text-white'
                   }`}
                 >
-                  {addedFeedback ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
+                  {addedFeedback && !isDemoReadOnly ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
                   <span>
                     {item.status === 'esgotado' || item.inStock === false
                       ? 'Esgotado'
-                      : addedFeedback
+                      : addedFeedback && !isDemoReadOnly
                       ? 'Adicionado!'
                       : 'Adicionar ao Carrinho'}
                   </span>
                 </button>
 
-                {cartQuantity > 0 && onOpenCart && (
+                {!isDemoReadOnly && cartQuantity > 0 && onOpenCart && (
                   <button
                     type="button"
                     onClick={() => {
@@ -633,7 +662,12 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             ) : (
               (store.enableEmailProposal || item.itemType === 'servico') && (
                 <button
+                  type="button"
+                  disabled={isDemoReadOnly}
+                  aria-disabled={isDemoReadOnly || undefined}
+                  title={isDemoReadOnly ? DEMO_READONLY_TITLE : undefined}
                   onClick={() => {
+                    if (isDemoReadOnly) return;
                     trackProposalClick({
                       loja: store.slug,
                       segmento: item.itemType,
@@ -649,7 +683,7 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
                   }}
                   data-testid="detail-proposal-button"
                   style={brandButtonStyle}
-                  className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 py-3 px-5 rounded-xl text-xs font-semibold border transition ${
+                  className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 py-3 px-5 rounded-xl text-xs font-semibold border transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                     brandButtonStyle
                       ? 'hover:opacity-90 shadow-md'
                       : item.itemType === 'servico'
@@ -680,7 +714,24 @@ export const ItemDetailModal: React.FC<ItemDetailModalProps> = ({
             )}
 
             {store.enableWhatsApp && store.whatsapp && (
-              onOpenWhatsAppLead ? (
+              isDemoReadOnly ? (
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  title={DEMO_READONLY_TITLE}
+                  className={`flex-1 sm:flex-none flex items-center justify-center space-x-2 py-3 px-5 rounded-xl text-xs font-bold transition whitespace-nowrap ${DEMO_DISABLED_BUTTON_CLASS} ${
+                    store.type === 'produto' && item.itemType === 'produto'
+                      ? isDark
+                        ? 'bg-slate-800 text-emerald-400 border border-slate-700'
+                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : 'bg-emerald-600 text-white shadow-md'
+                  }`}
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  <span>{store.type === 'produto' && item.itemType === 'produto' ? 'Dúvida no WhatsApp' : 'Chamar no WhatsApp'}</span>
+                </button>
+              ) : onOpenWhatsAppLead ? (
                 <button
                   type="button"
                   onClick={() => {

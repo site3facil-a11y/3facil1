@@ -26,6 +26,7 @@ import { useStoreContext } from '../../context/StoreContext';
 import { StoreType } from '../../types/store';
 import { formatCurrency } from '../../utils/formatters';
 import { BrandLogo } from '../common/BrandLogo';
+import { isOfficialDemoStore, DEMO_DISABLED_BUTTON_CLASS, DEMO_READONLY_TITLE } from '../../utils/demoMode';
 
 export type AppViewMode = 'landing' | 'master' | 'admin' | 'public' | 'about';
 
@@ -516,15 +517,28 @@ export const StoreHeader: React.FC<StoreHeaderProps> = ({
 
             {/* BOTÃO DE WHATSAPP DA LOJA (QUANDO EM MODO VITRINE PÚBLICA) */}
             {viewMode === 'public' && activeStore?.whatsapp && (
-              <a
-                href={`https://wa.me/55${activeStore.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá! Estou visitando a ${activeStore.name} e gostaria de informações.`)}`}
-                target="_blank"
-                rel="noreferrer"
-                className="hidden sm:flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow-md transition"
-              >
-                <PhoneCall className="h-3.5 w-3.5" />
-                <span>WhatsApp</span>
-              </a>
+              isOfficialDemoStore(activeStore) ? (
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  title={DEMO_READONLY_TITLE}
+                  className={`hidden sm:flex items-center space-x-1.5 bg-emerald-600 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow-md transition ${DEMO_DISABLED_BUTTON_CLASS}`}
+                >
+                  <PhoneCall className="h-3.5 w-3.5" />
+                  <span>WhatsApp</span>
+                </button>
+              ) : (
+                <a
+                  href={`https://wa.me/55${activeStore.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(`Olá! Estou visitando a ${activeStore.name} e gostaria de informações.`)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hidden sm:flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-xl text-xs font-semibold shadow-md transition"
+                >
+                  <PhoneCall className="h-3.5 w-3.5" />
+                  <span>WhatsApp</span>
+                </a>
+              )
             )}
 
           </div>

@@ -36,6 +36,11 @@ import {
 import { generateGeneralWhatsAppLink, generateWhatsAppLeadLink, formatCurrency } from '../../utils/formatters';
 import { useStoreCart } from '../../hooks/useStoreCart';
 import { trackItemOpen, trackProposalSent } from '../../utils/analytics';
+import {
+  isOfficialDemoStore,
+  DEMO_DISABLED_BUTTON_CLASS,
+  DEMO_READONLY_TITLE,
+} from '../../utils/demoMode';
 
 const ItemDetailModal = lazy(() =>
   import('./ItemDetailModal').then((m) => ({ default: m.ItemDetailModal }))
@@ -61,10 +66,12 @@ const OrderTrackingModal = lazy(() =>
 
 interface PublicStoreViewProps {
   onOpenAdmin: () => void;
+  onOpenDemoAdmin?: (storeId: string) => void;
 }
 
 export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   onOpenAdmin,
+  onOpenDemoAdmin,
 }) => {
   const { activeStore, currentStoreItems, theme, submitProposal, submitCartOrder } = useStoreContext();
   const isDark = theme === 'dark';
@@ -83,6 +90,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
 
   const cart = useStoreCart(activeStore?.id, activeStore?.type, currentStoreItems);
   const isProductStore = activeStore?.type === 'produto';
+  const isDemoReadOnly = isOfficialDemoStore(activeStore);
 
   const handleOpenItemDetails = (item: StoreItem) => {
     setSelectedItemForDetails(item);
@@ -105,6 +113,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
   };
 
   const handleOpenTrackingModal = (code?: string) => {
+    if (isDemoReadOnly) return;
     const clean = code ? code.replace(/^#/, '').toUpperCase() : '';
     setTrackingInitialCode(clean);
     setIsTrackingModalOpen(true);
@@ -136,11 +145,13 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
 
   // Abre modal de captura de lead para o WhatsApp
   const handleOpenWhatsAppModal = (item: StoreItem | null) => {
+    if (isDemoReadOnly) return;
     setWhatsAppLeadItem(item);
     setIsWhatsAppLeadOpen(true);
   };
 
   const handleConfirmWhatsAppLead = (clientName: string, clientPhone: string, item: StoreItem | null) => {
+    if (isDemoReadOnly) return;
     // 1. Grava no CRM através de submitProposal
     submitProposal({
       itemId: item ? item.id : 'geral',
@@ -193,7 +204,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       }
     }
     const orderCode = params.get('pedido');
-    if (orderCode && orderCode.trim().length >= 4) {
+    if (!isDemoReadOnly && orderCode && orderCode.trim().length >= 4) {
       setTrackingInitialCode(orderCode.trim().replace(/^#/, '').toUpperCase());
       setIsTrackingModalOpen(true);
     }
@@ -315,17 +326,59 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
 
   return (
     <div className="space-y-6 pb-8 sm:pb-6">
+      {isDemoReadOnly && (
+        <div
+          role="status"
+          data-testid="demo-readonly-banner"
+          className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            isDark
+              ? 'bg-amber-950/35 border-amber-500/35 text-amber-100'
+              : 'bg-amber-50 border-amber-300 text-amber-950'
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-3">
+            <div className={`p-2 rounded-xl shrink-0 ${
+              isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-100 text-amber-700'
+            }`}>
+              <Lock className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-xs sm:text-sm font-bold">
+                Modo demonstração somente leitura
+              </p>
+              <p className={`text-[11px] sm:text-xs ${isDark ? 'text-amber-200/85' : 'text-amber-900'}`}>
+                Você pode navegar pela vitrine e abrir os anúncios. Envio de propostas, carrinho, WhatsApp, cadastros e salvamento estão desativados para não gerar registros.
+              </p>
+            </div>
+          </div>
+          {onOpenDemoAdmin && (
+            <button
+              type="button"
+              data-testid="demo-store-open-admin-btn"
+              onClick={() => onOpenDemoAdmin(activeStore.id)}
+              className={`shrink-0 px-3.5 py-2 rounded-xl border text-xs font-bold transition whitespace-nowrap ${
+                isDark
+                  ? 'bg-amber-500/20 hover:bg-amber-500/30 border-amber-500/40 text-amber-200'
+                  : 'bg-white hover:bg-amber-100 border-amber-300 text-amber-900'
+              }`}
+            >
+              Ver Painel Demo
+            </button>
+          )}
+        </div>
+      )}
       
       {/* 1. Hero da Loja com Busca */}
       <StoreHero
         searchTerm={searchQuery}
         onSearchChange={setSearchQuery}
         totalItemsCount={currentStoreItems.length}
-        onOpenWhatsAppLead={() => handleOpenWhatsAppModal(null)}
-        onOpenQRCode={() => setIsQRCodeOpen(true)}
-        onOpenTrackOrder={() => handleOpenTrackingModal()}
-        cartItemsCount={isProductStore ? cart.totalItemsCount : 0}
-        onOpenCart={isProductStore ? () => setIsCartOpen(true) : undefined}
+        onOpenWhatsAppLead={isDemoReadOnly ? undefined : () => handleOpenWhatsAppModal(null)}
+        onOpenQRCode={isDemoReadOnly ? undefined : () => setIsQRCodeOpen(true)}
+        onOpenTrackOrder={isDemoReadOnly ? undefined : () => handleOpenTrackingModal()}
+        cartItemsCount={isProductStore && !isDemoReadOnly ? cart.totalItemsCount : 0}
+        onOpenCart={isProductStore && !isDemoReadOnly ? () => setIsCartOpen(true) : undefined}
+        isDemoReadOnly={isDemoReadOnly}
       />
 
       {/* 2. Filtros Dinâmicos */}
@@ -398,12 +451,16 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
                 item={item}
                 store={activeStore}
                 onClickDetails={handleOpenItemDetails}
-                onOpenProposal={(it) => setSelectedItemForProposal(it)}
-                onOpenWhatsAppLead={(it) => handleOpenWhatsAppModal(it)}
-                cartQuantity={isProductStore ? cart.getItemQuantity(item.id) : 0}
-                isRecentlyAdded={isProductStore && cart.lastAddedItemId === item.id}
-                onAddToCart={isProductStore ? (it) => cart.addToCart(it, 1) : undefined}
-                onUpdateCartQuantity={isProductStore ? cart.updateQuantity : undefined}
+                onOpenProposal={(it) => {
+                  if (isDemoReadOnly) return;
+                  setSelectedItemForProposal(it);
+                }}
+                onOpenWhatsAppLead={isDemoReadOnly ? undefined : (it) => handleOpenWhatsAppModal(it)}
+                cartQuantity={isProductStore && !isDemoReadOnly ? cart.getItemQuantity(item.id) : 0}
+                isRecentlyAdded={isProductStore && !isDemoReadOnly && cart.lastAddedItemId === item.id}
+                onAddToCart={isProductStore && !isDemoReadOnly ? (it) => cart.addToCart(it, 1) : undefined}
+                onUpdateCartQuantity={isProductStore && !isDemoReadOnly ? cart.updateQuantity : undefined}
+                isDemoReadOnly={isDemoReadOnly}
               />
             ))}
           </div>
@@ -432,8 +489,11 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           {activeStore.whatsapp && (
             <button
               type="button"
+              disabled={isDemoReadOnly}
+              aria-disabled={isDemoReadOnly || undefined}
+              title={isDemoReadOnly ? DEMO_READONLY_TITLE : undefined}
               onClick={() => handleOpenWhatsAppModal(null)}
-              className="w-full sm:w-auto flex items-center justify-center space-x-2 bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-3 rounded-xl font-semibold text-xs shadow-lg shadow-emerald-600/20 transition active:scale-95"
+              className={`w-full sm:w-auto flex items-center justify-center space-x-2 bg-emerald-600 hover:bg-emerald-500 text-white px-5 py-3 rounded-xl font-semibold text-xs shadow-lg shadow-emerald-600/20 transition active:scale-95 ${DEMO_DISABLED_BUTTON_CLASS}`}
             >
               <MessageCircle className="h-4 w-4" />
               <span>Chamar no WhatsApp</span>
@@ -441,8 +501,11 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
           )}
           <button
             type="button"
+            disabled={isDemoReadOnly}
+            aria-disabled={isDemoReadOnly || undefined}
+            title={isDemoReadOnly ? DEMO_READONLY_TITLE : undefined}
             onClick={() => handleOpenTrackingModal()}
-            className={`w-full sm:w-auto flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold text-xs border transition ${
+            className={`w-full sm:w-auto flex items-center justify-center space-x-2 px-4 py-3 rounded-xl font-semibold text-xs border transition ${DEMO_DISABLED_BUTTON_CLASS} ${
               isDark
                 ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
                 : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200'
@@ -466,8 +529,14 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
         <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-medium">
           <button
             type="button"
-            onClick={() => setIsQRCodeOpen(true)}
-            className="hover:text-blue-500 flex items-center gap-1 transition"
+            disabled={isDemoReadOnly}
+            aria-disabled={isDemoReadOnly || undefined}
+            title={isDemoReadOnly ? DEMO_READONLY_TITLE : undefined}
+            onClick={() => {
+              if (isDemoReadOnly) return;
+              setIsQRCodeOpen(true);
+            }}
+            className={`hover:text-blue-500 flex items-center gap-1 transition ${DEMO_DISABLED_BUTTON_CLASS}`}
           >
             <QrCode className="h-3.5 w-3.5" />
             <span>QR Code</span>
@@ -500,7 +569,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       </div>
 
       {/* Barra Flutuante de Carrinho (exclusiva para Lojas de Produtos quando houver itens) */}
-      {isProductStore && cart.totalItemsCount > 0 && (
+      {isProductStore && !isDemoReadOnly && cart.totalItemsCount > 0 && (
         <div className="fixed bottom-4 left-4 right-20 sm:left-auto sm:right-44 z-40">
           <button
             type="button"
@@ -530,8 +599,11 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
       {activeStore.whatsapp && (
         <button
           type="button"
+          disabled={isDemoReadOnly}
+          aria-disabled={isDemoReadOnly || undefined}
+          title={isDemoReadOnly ? DEMO_READONLY_TITLE : undefined}
           onClick={() => handleOpenWhatsAppModal(null)}
-          className="fixed bottom-4 right-4 z-40 h-12 flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 rounded-full shadow-2xl hover:scale-105 transition-all duration-300 font-semibold text-xs border border-emerald-400/30 group"
+          className={`fixed bottom-4 right-4 z-40 h-12 flex items-center space-x-2 bg-emerald-600 hover:bg-emerald-500 text-white px-4 rounded-full shadow-2xl hover:scale-105 transition-all duration-300 font-semibold text-xs border border-emerald-400/30 group ${DEMO_DISABLED_BUTTON_CLASS}`}
         >
           <MessageCircle className="h-5 w-5 fill-white" />
           <span className="hidden sm:inline">WhatsApp Loja</span>
@@ -547,25 +619,31 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
             isOpen={!!selectedItemForDetails}
             onClose={handleCloseItemDetails}
             onOpenProposal={(item) => {
+              if (isDemoReadOnly) return;
               handleCloseItemDetails();
               setSelectedItemForProposal(item);
             }}
-            onOpenWhatsAppLead={(item) => {
-              handleCloseItemDetails();
-              handleOpenWhatsAppModal(item);
-            }}
+            onOpenWhatsAppLead={
+              isDemoReadOnly
+                ? undefined
+                : (item) => {
+                    handleCloseItemDetails();
+                    handleOpenWhatsAppModal(item);
+                  }
+            }
             cartQuantity={
-              isProductStore && selectedItemForDetails
+              isProductStore && !isDemoReadOnly && selectedItemForDetails
                 ? cart.getItemQuantity(selectedItemForDetails.id)
                 : 0
             }
-            onAddToCart={isProductStore ? (it, qty) => cart.addToCart(it, qty) : undefined}
-            onOpenCart={isProductStore ? () => setIsCartOpen(true) : undefined}
+            onAddToCart={isProductStore && !isDemoReadOnly ? (it, qty) => cart.addToCart(it, qty) : undefined}
+            onOpenCart={isProductStore && !isDemoReadOnly ? () => setIsCartOpen(true) : undefined}
+            isDemoReadOnly={isDemoReadOnly}
           />
         </Suspense>
       )}
 
-      {selectedItemForProposal && (
+      {!isDemoReadOnly && selectedItemForProposal && (
         <Suspense fallback={<ModalSkeleton isDark={isDark} label="Carregando formulário..." />}>
           <EmailProposalModal
             item={selectedItemForProposal}
@@ -576,7 +654,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
         </Suspense>
       )}
 
-      {isProductStore && isCartOpen && (
+      {!isDemoReadOnly && isProductStore && isCartOpen && (
         <Suspense fallback={<ModalSkeleton isDark={isDark} label="Abrindo carrinho..." />}>
           <CartDrawer
             isOpen={isCartOpen}
@@ -599,7 +677,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
         </Suspense>
       )}
 
-      {isTrackingModalOpen && (
+      {!isDemoReadOnly && isTrackingModalOpen && (
         <Suspense fallback={<ModalSkeleton isDark={isDark} label="Consultando pedido..." />}>
           <OrderTrackingModal
             isOpen={isTrackingModalOpen}
@@ -612,7 +690,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
         </Suspense>
       )}
 
-      {isWhatsAppLeadOpen && (
+      {!isDemoReadOnly && isWhatsAppLeadOpen && (
         <Suspense fallback={<ModalSkeleton isDark={isDark} />}>
           <WhatsAppLeadModal
             isOpen={isWhatsAppLeadOpen}
@@ -627,7 +705,7 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
         </Suspense>
       )}
 
-      {isQRCodeOpen && (
+      {!isDemoReadOnly && isQRCodeOpen && (
         <Suspense fallback={<ModalSkeleton isDark={isDark} />}>
           <StoreQRCodeModal
             isOpen={isQRCodeOpen}

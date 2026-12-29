@@ -20,6 +20,7 @@ import {
   getRawOrderCode,
 } from '../../utils/formatters';
 import { apiService } from '../../services/apiService';
+import { DEMO_DISABLED_BUTTON_CLASS, DEMO_READONLY_TITLE } from '../../utils/demoMode';
 import { 
   MessageCircle, 
   Trash2, 
@@ -60,6 +61,7 @@ interface CRMKanbanProps {
   ) => Promise<{ success: boolean; lead?: ProposalLead; emailSent?: boolean; error?: string }>;
   onDeleteLead: (leadId: string) => void;
   isDark: boolean;
+  readOnly?: boolean;
 }
 
 interface ColumnConfig {
@@ -79,6 +81,7 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
   onUpdateLeadSchedule,
   onDeleteLead,
   isDark,
+  readOnly = false,
 }) => {
   const [viewMode, setViewMode] = useState<'kanban' | 'list'>('kanban');
   const [searchTerm, setSearchTerm] = useState('');
@@ -369,6 +372,7 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
     Boolean(lead.clientEmail && !lead.clientEmail.endsWith('@cliente.3facil.com'));
 
   const handleConfirmAppointment = async (lead: ProposalLead) => {
+    if (readOnly) return;
     setSavingScheduleId(lead.id);
     const payload: ServiceScheduleUpdatePayload = {
       status: 'em_contato',
@@ -471,6 +475,7 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
 
   // Helper para avançar ou recuar etapa
   const handleMoveStep = (lead: ProposalLead, direction: 'next' | 'prev') => {
+    if (readOnly) return;
     const currentIdx = columns.findIndex((c) => c.id === lead.status);
     if (direction === 'next') {
       if (currentIdx !== -1 && currentIdx < columns.length - 1) {
@@ -493,7 +498,7 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
     setNoteChannel('nota_interna');
     setNoteFeedback(null);
 
-    if (typeof apiService?.getLeadDetails !== 'function') return;
+    if (readOnly || typeof apiService?.getLeadDetails !== 'function') return;
 
     setLoadingDetail(true);
     try {
@@ -971,12 +976,14 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                               <div className="grid grid-cols-2 gap-1.5 pt-0.5">
                                 <button
                                   type="button"
-                                  disabled={savingScheduleId === lead.id || lead.appointmentStatus === 'confirmado'}
+                                  disabled={readOnly || savingScheduleId === lead.id || lead.appointmentStatus === 'confirmado'}
+                                  title={readOnly ? DEMO_READONLY_TITLE : undefined}
                                   onClick={(e) => {
                                     e.stopPropagation();
+                                    if (readOnly) return;
                                     handleConfirmAppointment(lead);
                                   }}
-                                  className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[10px] font-bold transition ${
+                                  className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[10px] font-bold transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                                     lead.appointmentStatus === 'confirmado'
                                       ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 cursor-default'
                                       : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm'
@@ -988,12 +995,14 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
 
                                 <button
                                   type="button"
-                                  disabled={savingScheduleId === lead.id}
+                                  disabled={readOnly || savingScheduleId === lead.id}
+                                  title={readOnly ? DEMO_READONLY_TITLE : undefined}
                                   onClick={(e) => {
                                     e.stopPropagation();
+                                    if (readOnly) return;
                                     openRescheduleModal(lead);
                                   }}
-                                  className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[10px] font-bold border transition ${
+                                  className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[10px] font-bold border transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                                     isDark
                                       ? 'bg-slate-900 hover:bg-slate-800 text-amber-300 border-amber-500/40'
                                       : 'bg-white hover:bg-amber-50 text-amber-700 border-amber-300'
@@ -1027,17 +1036,29 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                               </button>
 
                               {lead.clientPhone ? (
-                                <a
-                                  href={waUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="flex-1 flex items-center justify-center space-x-1.5 py-1.5 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shadow-sm transition active:scale-95"
-                                  title="Abrir atendimento no WhatsApp com mensagem pronta para esta etapa"
-                                >
-                                  <MessageCircle className="h-3.5 w-3.5" />
-                                  <span>Atender WhatsApp</span>
-                                </a>
+                                readOnly ? (
+                                  <button
+                                    type="button"
+                                    disabled
+                                    title={DEMO_READONLY_TITLE}
+                                    className={`flex-1 flex items-center justify-center space-x-1.5 py-1.5 px-2.5 rounded-xl bg-emerald-600 text-white text-[11px] font-bold shadow-sm transition ${DEMO_DISABLED_BUTTON_CLASS}`}
+                                  >
+                                    <MessageCircle className="h-3.5 w-3.5" />
+                                    <span>Atender WhatsApp</span>
+                                  </button>
+                                ) : (
+                                  <a
+                                    href={waUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="flex-1 flex items-center justify-center space-x-1.5 py-1.5 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shadow-sm transition active:scale-95"
+                                    title="Abrir atendimento no WhatsApp com mensagem pronta para esta etapa"
+                                  >
+                                    <MessageCircle className="h-3.5 w-3.5" />
+                                    <span>Atender WhatsApp</span>
+                                  </a>
+                                )
                               ) : (
                                 <span className="flex-1 text-center text-[10px] text-slate-400">Sem telefone</span>
                               )}
@@ -1048,15 +1069,17 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                                 {colIdx > 0 && (
                                   <button
                                     type="button"
+                                    disabled={readOnly}
+                                    title={readOnly ? DEMO_READONLY_TITLE : 'Recuar etapa'}
                                     onClick={(e) => {
                                       e.preventDefault();
                                       e.stopPropagation();
+                                      if (readOnly) return;
                                       handleMoveStep(lead, 'prev');
                                     }}
-                                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-semibold transition ${
+                                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-semibold transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                                       isDark ? 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
                                     }`}
-                                    title="Recuar etapa"
                                   >
                                     <ArrowLeft className="h-3 w-3" />
                                     <span>Voltar</span>
@@ -1066,15 +1089,17 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                                 {colIdx < columns.length - 1 ? (
                                   <button
                                     type="button"
+                                    disabled={readOnly}
+                                    title={readOnly ? DEMO_READONLY_TITLE : `Avançar para: ${columns[colIdx + 1]?.title}`}
                                     onClick={(e) => {
                                       e.preventDefault();
                                       e.stopPropagation();
+                                      if (readOnly) return;
                                       handleMoveStep(lead, 'next');
                                     }}
-                                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-semibold transition ${
+                                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-semibold transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                                       isDark ? 'bg-slate-900 hover:bg-blue-600 hover:text-white text-blue-300 border-slate-800' : 'bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-700 border-blue-200'
                                     }`}
-                                    title={`Avançar para: ${columns[colIdx + 1]?.title}`}
                                   >
                                     <span>Avançar</span>
                                     <ArrowRight className="h-3 w-3" />
@@ -1089,15 +1114,17 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
 
                               <button
                                 type="button"
+                                disabled={readOnly}
+                                title={readOnly ? DEMO_READONLY_TITLE : 'Excluir Lead'}
                                 onClick={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
+                                  if (readOnly) return;
                                   setDeleteConfirmLead(lead);
                                 }}
-                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-semibold transition ${
+                                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-semibold transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                                   isDark ? 'bg-slate-900 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border-slate-800' : 'bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 border-slate-200'
                                 }`}
-                                title="Excluir Lead"
                               >
                                 <Trash2 className="h-3 w-3" />
                                 <span>Excluir</span>
@@ -1215,17 +1242,26 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                       <>
                         <button
                           type="button"
-                          disabled={savingScheduleId === lead.id || lead.appointmentStatus === 'confirmado'}
-                          onClick={() => handleConfirmAppointment(lead)}
-                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold transition"
+                          disabled={readOnly || savingScheduleId === lead.id || lead.appointmentStatus === 'confirmado'}
+                          title={readOnly ? DEMO_READONLY_TITLE : undefined}
+                          onClick={() => {
+                            if (readOnly) return;
+                            handleConfirmAppointment(lead);
+                          }}
+                          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white text-xs font-semibold transition ${DEMO_DISABLED_BUTTON_CLASS}`}
                         >
                           <CalendarCheck2 className="h-3.5 w-3.5" />
                           <span>{lead.appointmentStatus === 'confirmado' ? 'Confirmado' : 'Confirmar'}</span>
                         </button>
                         <button
                           type="button"
-                          onClick={() => openRescheduleModal(lead)}
-                          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition ${
+                          disabled={readOnly}
+                          title={readOnly ? DEMO_READONLY_TITLE : undefined}
+                          onClick={() => {
+                            if (readOnly) return;
+                            openRescheduleModal(lead);
+                          }}
+                          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                             isDark
                               ? 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-amber-500/40'
                               : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-300'
@@ -1238,9 +1274,14 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                     )}
 
                     <select
+                      disabled={readOnly}
+                      title={readOnly ? DEMO_READONLY_TITLE : undefined}
                       value={lead.status}
-                      onChange={(e) => onUpdateLeadStatus(lead.id, e.target.value as ProposalLead['status'])}
-                      className={`text-xs px-2.5 py-1.5 rounded-xl border focus:outline-none ${
+                      onChange={(e) => {
+                        if (readOnly) return;
+                        onUpdateLeadStatus(lead.id, e.target.value as ProposalLead['status']);
+                      }}
+                      className={`text-xs px-2.5 py-1.5 rounded-xl border focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed ${
                         isDark ? 'bg-slate-950 text-slate-200 border-slate-800' : 'bg-slate-50 text-slate-800 border-slate-300'
                       }`}
                     >
@@ -1250,23 +1291,39 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                       <option value="arquivado">Arquivado / Cancelado</option>
                     </select>
 
-                    <a
-                      href={waUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm transition"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      <span>Atender WhatsApp</span>
-                    </a>
+                    {readOnly ? (
+                      <button
+                        type="button"
+                        disabled
+                        title={DEMO_READONLY_TITLE}
+                        className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold shadow-sm transition ${DEMO_DISABLED_BUTTON_CLASS}`}
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>Atender WhatsApp</span>
+                      </button>
+                    ) : (
+                      <a
+                        href={waUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm transition"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>Atender WhatsApp</span>
+                      </a>
+                    )}
 
                     <button
                       type="button"
-                      onClick={() => setDeleteConfirmLead(lead)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition ${
+                      disabled={readOnly}
+                      title={readOnly ? DEMO_READONLY_TITLE : 'Excluir Lead'}
+                      onClick={() => {
+                        if (readOnly) return;
+                        setDeleteConfirmLead(lead);
+                      }}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                         isDark ? 'bg-slate-800 hover:bg-rose-500/20 text-slate-300 hover:text-rose-400 border-slate-700' : 'bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border-slate-200'
                       }`}
-                      title="Excluir Lead"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>Excluir</span>
@@ -1529,12 +1586,15 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <select
+                    disabled={readOnly}
                     aria-label="Alterar etapa do pedido"
+                    title={readOnly ? DEMO_READONLY_TITLE : undefined}
                     value={activeDetailLead.status}
-                    onChange={(e) =>
-                      onUpdateLeadStatus(activeDetailLead.id, e.target.value as ProposalLead['status'])
-                    }
-                    className={`text-xs px-3 py-1.5 rounded-xl border focus:outline-none ${
+                    onChange={(e) => {
+                      if (readOnly) return;
+                      onUpdateLeadStatus(activeDetailLead.id, e.target.value as ProposalLead['status']);
+                    }}
+                    className={`text-xs px-3 py-1.5 rounded-xl border focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed ${
                       isDark ? 'bg-slate-900 text-slate-200 border-slate-700' : 'bg-white text-slate-800 border-slate-300'
                     }`}
                   >
@@ -1547,15 +1607,27 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                   </select>
 
                   {activeDetailLead.clientPhone && (
-                    <a
-                      href={getWhatsAppFollowUpUrl(activeDetailLead)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      <span>Atender no WhatsApp</span>
-                    </a>
+                    readOnly ? (
+                      <button
+                        type="button"
+                        disabled
+                        title={DEMO_READONLY_TITLE}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold shadow-sm transition ${DEMO_DISABLED_BUTTON_CLASS}`}
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>Atender no WhatsApp</span>
+                      </button>
+                    ) : (
+                      <a
+                        href={getWhatsAppFollowUpUrl(activeDetailLead)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        <span>Atender no WhatsApp</span>
+                      </a>
+                    )
                   )}
                 </div>
               </div>
@@ -1737,9 +1809,19 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                 </div>
 
                 {/* Formulário de Resposta Interna / E-mail */}
-                <form onSubmit={handleSaveDetailNote} className={`p-3.5 rounded-2xl border space-y-2.5 ${
-                  isDark ? 'bg-slate-950/70 border-slate-800' : 'bg-slate-50 border-slate-200'
-                }`}>
+                <form
+                  onSubmit={(e) => {
+                    if (readOnly) {
+                      e.preventDefault();
+                      return;
+                    }
+                    handleSaveDetailNote(e);
+                  }}
+                  className={`p-3.5 rounded-2xl border space-y-2.5 ${
+                    isDark ? 'bg-slate-950/70 border-slate-800' : 'bg-slate-50 border-slate-200'
+                  } ${readOnly ? 'opacity-60' : ''}`}
+                >
+                  <fieldset disabled={readOnly} className="space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[11px] font-bold">
                       Registrar anotação interna ou responder cliente
@@ -1819,6 +1901,7 @@ export const CRMKanban: React.FC<CRMKanbanProps> = ({
                       </span>
                     </button>
                   </div>
+                  </fieldset>
                 </form>
               </div>
             </div>

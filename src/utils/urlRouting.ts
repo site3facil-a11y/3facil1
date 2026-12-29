@@ -3,6 +3,7 @@ import { StoreType } from '../types/store';
 export const RESERVED_ROUTE_SEGMENTS = new Set([
   'admin',
   'painel',
+  'painel-demo',
   'master',
   'landing',
   'login',
@@ -37,6 +38,7 @@ export interface ParsedAppUrl {
   queryStoreId: string;
   requestedSlug: string;
   isAdminRoute: boolean;
+  isDemoAdminRoute: boolean;
   isMasterRoute: boolean;
   isAboutRoute: boolean;
   adminTab?: AdminPanelTab;
@@ -66,12 +68,15 @@ export function parseAppUrl(
   const queryStoreSlug = (params.get('loja') || '').toLowerCase().trim();
   const queryStoreId = (params.get('store') || '').trim();
   const isAdminParam = params.get('admin') === 'true';
+  const isDemoParam = params.get('demo') === 'true';
   const adminTab = parseAdminTabParam(params.get('tab') || params.get('aba'));
 
   const isPathAdmin = pathSlug === 'admin' || pathSlug === 'painel';
+  const isPathDemoAdmin = pathSlug === 'painel-demo';
   const isMasterRoute = pathSlug === 'master';
   const isAboutRoute = pathSlug === 'sobre';
-  const isAdminRoute = isPathAdmin || isAdminParam;
+  const isDemoAdminRoute = isPathDemoAdmin || ((isPathAdmin || isAdminParam) && isDemoParam);
+  const isAdminRoute = isPathAdmin || isAdminParam || isPathDemoAdmin;
 
   const pathPublicSlug =
     pathSlug && !RESERVED_ROUTE_SEGMENTS.has(pathSlug) ? pathSlug : '';
@@ -88,6 +93,7 @@ export function parseAppUrl(
     queryStoreId,
     requestedSlug,
     isAdminRoute,
+    isDemoAdminRoute,
     isMasterRoute,
     isAboutRoute,
     adminTab,

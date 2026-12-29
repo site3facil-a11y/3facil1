@@ -69,6 +69,7 @@ import {
 } from '../../utils/brandTheme';
 import { BrandLivePreview } from './BrandLivePreview';
 import { StoreLogoUploadField } from './StoreLogoUploadField';
+import { DEMO_DISABLED_BUTTON_CLASS, DEMO_READONLY_TITLE } from '../../utils/demoMode';
 
 const CRMKanban = lazy(() =>
   import('./CRMKanban').then((m) => ({ default: m.CRMKanban }))
@@ -88,6 +89,7 @@ interface AdminDashboardProps {
   lastSavedItemNotice?: { item: StoreItem; isEdit: boolean } | null;
   onDismissSavedItemNotice?: () => void;
   onViewSavedItemInStore?: (item: StoreItem) => void;
+  readOnly?: boolean;
 }
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
@@ -101,6 +103,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   lastSavedItemNotice,
   onDismissSavedItemNotice,
   onViewSavedItemInStore,
+  readOnly = false,
 }) => {
   const { 
     activeStore, 
@@ -176,7 +179,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   });
 
   useEffect(() => {
-    if (!activeStore?.id || typeof apiService.getStoreAnalyticsVisits !== 'function') return;
+    if (readOnly || !activeStore?.id || typeof apiService.getStoreAnalyticsVisits !== 'function') return;
     let cancelled = false;
     setStoreVisitsState((prev) => ({ ...prev, loading: true }));
     apiService
@@ -204,7 +207,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [activeStore?.id]);
+  }, [activeStore?.id, readOnly]);
 
   // Sincroniza estados caso a loja ativa mude
   useEffect(() => {
@@ -265,7 +268,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const handleSaveStoreSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeStore || settingsSaving) return;
+    if (readOnly || !activeStore || settingsSaving) return;
 
     setSettingsSaving(true);
     setSettingsSaveError(null);
@@ -377,6 +380,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   });
 
   const handleExport = () => {
+    if (readOnly) return;
     const data = exportDataJSON();
     const blob = new Blob([data], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -387,7 +391,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const handleImport = () => {
-    if (!importText.trim()) return;
+    if (readOnly || !importText.trim()) return;
     const ok = importDataJSON(importText.trim());
     if (ok) {
       setImportStatus('Backup restaurado com sucesso!');
@@ -407,6 +411,42 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div className="space-y-6 pb-12">
+
+      {/* Aviso claro de Modo Demonstração Somente Leitura */}
+      {readOnly && (
+        <div
+          role="status"
+          data-testid="demo-admin-readonly-banner"
+          className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            isDark
+              ? 'bg-amber-950/35 border-amber-500/35 text-amber-100'
+              : 'bg-amber-50 border-amber-300 text-amber-950'
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-3">
+            <div className={`p-2 rounded-xl shrink-0 ${
+              isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-100 text-amber-700'
+            }`}>
+              <Lock className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-xs sm:text-sm font-bold">
+                Painel Administrativo — Demonstração somente leitura
+              </p>
+              <p className={`text-[11px] sm:text-xs ${isDark ? 'text-amber-200/85' : 'text-amber-900'}`}>
+                Navegue livremente entre todas as telas do painel. Todos os botões de ação ficam desativados: sem salvar, sem excluir, sem enviar e sem gerar registros.
+              </p>
+            </div>
+          </div>
+          <span className={`shrink-0 px-3 py-1.5 rounded-xl border text-[11px] font-bold ${
+            isDark
+              ? 'bg-slate-900/70 border-amber-500/35 text-amber-300'
+              : 'bg-white border-amber-300 text-amber-800'
+          }`}>
+            Somente leitura
+          </span>
+        </div>
+      )}
       
       {/* Top Banner de Boas-Vindas do Painel */}
       <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-3xl border transition shadow-sm ${
@@ -470,8 +510,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           <button
             type="button"
-            onClick={onOpenNewItemModal}
-            className="flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md transition"
+            disabled={readOnly}
+            aria-disabled={readOnly || undefined}
+            title={readOnly ? DEMO_READONLY_TITLE : undefined}
+            onClick={() => {
+              if (readOnly) return;
+              onOpenNewItemModal();
+            }}
+            className={`flex items-center space-x-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md transition ${DEMO_DISABLED_BUTTON_CLASS}`}
           >
             <Plus className="h-4 w-4" />
             <span>Novo Anúncio</span>
@@ -994,9 +1040,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                       <div className="flex items-center justify-between gap-2">
                         <select
+                          disabled={readOnly}
+                          title={readOnly ? DEMO_READONLY_TITLE : undefined}
                           value={item.status as any}
-                          onChange={(e) => updateItemStatus(item.id, e.target.value)}
-                          className={`text-[11px] px-2 py-1.5 rounded-lg border capitalize focus:outline-none ${
+                          onChange={(e) => {
+                            if (readOnly) return;
+                            updateItemStatus(item.id, e.target.value);
+                          }}
+                          className={`text-[11px] px-2 py-1.5 rounded-lg border capitalize focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed ${
                             isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'
                           }`}
                         >
@@ -1012,42 +1063,62 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => setInstagramModalItem(item)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-gradient-to-r from-rose-500 to-purple-600 shadow-sm"
-                            title="Criar Post / Story para Instagram e Status"
+                            disabled={readOnly}
+                            aria-disabled={readOnly || undefined}
+                            onClick={() => {
+                              if (readOnly) return;
+                              setInstagramModalItem(item);
+                            }}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-gradient-to-r from-rose-500 to-purple-600 shadow-sm ${DEMO_DISABLED_BUTTON_CLASS}`}
+                            title={readOnly ? DEMO_READONLY_TITLE : 'Criar Post / Story para Instagram e Status'}
                           >
                             <Instagram className="h-3.5 w-3.5" />
                             <span>Post</span>
                           </button>
                           <button
                             type="button"
-                            onClick={() => toggleItemFeatured(item.id)}
-                            className={`p-1.5 rounded-lg border transition ${
+                            disabled={readOnly}
+                            aria-disabled={readOnly || undefined}
+                            onClick={() => {
+                              if (readOnly) return;
+                              toggleItemFeatured(item.id);
+                            }}
+                            className={`p-1.5 rounded-lg border transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                               item.featured
                                 ? 'bg-amber-500/20 border-amber-500/40 text-amber-500'
                                 : isDark ? 'bg-slate-800 border-slate-700 text-slate-400' : 'bg-slate-100 border-slate-200 text-slate-500'
                             }`}
-                            title="Alternar Destaque na Home"
+                            title={readOnly ? DEMO_READONLY_TITLE : 'Alternar Destaque na Home'}
                           >
                             <Sparkles className="h-3.5 w-3.5" />
                           </button>
                           <button
                             type="button"
-                            onClick={() => onEditItem(item)}
-                            className={`p-1.5 rounded-lg border transition ${
+                            disabled={readOnly}
+                            aria-disabled={readOnly || undefined}
+                            onClick={() => {
+                              if (readOnly) return;
+                              onEditItem(item);
+                            }}
+                            className={`p-1.5 rounded-lg border transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                               isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-white border-slate-200 text-slate-700'
                             }`}
-                            title="Editar Anúncio"
+                            title={readOnly ? DEMO_READONLY_TITLE : 'Editar Anúncio'}
                           >
                             <Edit className="h-3.5 w-3.5" />
                           </button>
                           <button
                             type="button"
-                            onClick={() => setItemToDelete(item)}
-                            className={`p-1.5 rounded-lg border transition ${
+                            disabled={readOnly}
+                            aria-disabled={readOnly || undefined}
+                            onClick={() => {
+                              if (readOnly) return;
+                              setItemToDelete(item);
+                            }}
+                            className={`p-1.5 rounded-lg border transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                               isDark ? 'bg-slate-800 border-slate-700 text-rose-400' : 'bg-white border-slate-200 text-rose-600'
                             }`}
-                            title="Excluir Anúncio"
+                            title={readOnly ? DEMO_READONLY_TITLE : 'Excluir Anúncio'}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1115,13 +1186,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                           <td className="p-3.5">
                             <button
-                              onClick={() => toggleItemFeatured(item.id)}
-                              className={`p-1.5 rounded-lg border transition ${
+                              type="button"
+                              disabled={readOnly}
+                              aria-disabled={readOnly || undefined}
+                              onClick={() => {
+                                if (readOnly) return;
+                                toggleItemFeatured(item.id);
+                              }}
+                              className={`p-1.5 rounded-lg border transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                                 item.featured
                                   ? 'bg-amber-500/20 border-amber-500/40 text-amber-500'
                                   : isDark ? 'bg-slate-800 border-slate-700 text-slate-500 hover:text-slate-300' : 'bg-slate-100 border-slate-200 text-slate-400 hover:text-slate-700'
                               }`}
-                              title="Alternar Destaque na Home"
+                              title={readOnly ? DEMO_READONLY_TITLE : 'Alternar Destaque na Home'}
                             >
                               <Sparkles className="h-4 w-4" />
                             </button>
@@ -1129,9 +1206,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                           <td className="p-3.5">
                             <select
+                              disabled={readOnly}
+                              title={readOnly ? DEMO_READONLY_TITLE : undefined}
                               value={item.status as any}
-                              onChange={(e) => updateItemStatus(item.id, e.target.value)}
-                              className={`text-xs px-2.5 py-1 rounded-lg border capitalize focus:outline-none ${
+                              onChange={(e) => {
+                                if (readOnly) return;
+                                updateItemStatus(item.id, e.target.value);
+                              }}
+                              className={`text-xs px-2.5 py-1 rounded-lg border capitalize focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed ${
                                 isDark ? 'bg-slate-950 border-slate-800 text-slate-200' : 'bg-slate-50 border-slate-300 text-slate-800'
                               }`}
                             >
@@ -1148,35 +1230,53 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           <td className="p-3.5 pr-5 text-right">
                             <div className="flex items-center justify-end space-x-1.5">
                               <button
-                                onClick={() => setInstagramModalItem(item)}
-                                className={`p-1.5 rounded-lg border transition ${
+                                type="button"
+                                disabled={readOnly}
+                                aria-disabled={readOnly || undefined}
+                                onClick={() => {
+                                  if (readOnly) return;
+                                  setInstagramModalItem(item);
+                                }}
+                                className={`p-1.5 rounded-lg border transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                                   isDark 
                                     ? 'bg-slate-800 hover:bg-gradient-to-r hover:from-rose-500 hover:to-purple-600 text-rose-400 hover:text-white border-slate-700' 
                                     : 'bg-white hover:bg-gradient-to-r hover:from-rose-500 hover:to-purple-600 text-rose-600 hover:text-white border-slate-200 shadow-sm'
                                 }`}
-                                title="Criar Post / Story para Instagram"
+                                title={readOnly ? DEMO_READONLY_TITLE : 'Criar Post / Story para Instagram'}
                               >
                                 <Instagram className="h-3.5 w-3.5" />
                               </button>
                               <button
-                                onClick={() => onEditItem(item)}
-                                className={`p-1.5 rounded-lg border transition ${
+                                type="button"
+                                disabled={readOnly}
+                                aria-disabled={readOnly || undefined}
+                                onClick={() => {
+                                  if (readOnly) return;
+                                  onEditItem(item);
+                                }}
+                                className={`p-1.5 rounded-lg border transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                                   isDark 
                                     ? 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border-slate-700' 
                                     : 'bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-900 border-slate-200 shadow-sm'
                                 }`}
-                                title="Editar Anúncio"
+                                title={readOnly ? DEMO_READONLY_TITLE : 'Editar Anúncio'}
                               >
                                 <Edit className="h-3.5 w-3.5" />
                               </button>
                               <button
-                                onClick={() => setItemToDelete(item)}
-                                className={`p-1.5 rounded-lg border transition ${
+                                type="button"
+                                disabled={readOnly}
+                                aria-disabled={readOnly || undefined}
+                                onClick={() => {
+                                  if (readOnly) return;
+                                  setItemToDelete(item);
+                                }}
+                                className={`p-1.5 rounded-lg border transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                                   isDark 
                                     ? 'bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border-slate-700' 
                                     : 'bg-white hover:bg-rose-50 text-slate-500 hover:text-rose-600 border-slate-200 shadow-sm'
                                 }`}
-                                title="Excluir Anúncio"
+                                title={readOnly ? DEMO_READONLY_TITLE : 'Excluir Anúncio'}
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -1204,6 +1304,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             onUpdateLeadSchedule={updateLeadSchedule}
             onDeleteLead={deleteLead}
             isDark={isDark}
+            readOnly={readOnly}
           />
         </Suspense>
       )}
@@ -1268,6 +1369,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           )}
 
           <form onSubmit={handleSaveStoreSettings} className="space-y-6">
+            <fieldset disabled={readOnly} className={`space-y-6 ${readOnly ? 'opacity-75' : ''}`}>
             
             {/* Bloco 1: Credenciais de Acesso & Segurança */}
             <div className={`p-5 rounded-2xl border ${
@@ -1329,14 +1431,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           : 'bg-slate-100 border-slate-300 text-slate-500'
                       }`}
                     />
-                    <a
-                      href="/?reset=true"
-                      className={`absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition ${
-                        isDark ? 'bg-slate-800 text-blue-400 border-slate-700 hover:text-blue-300' : 'bg-white text-blue-600 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      Redefinir
-                    </a>
+                    {readOnly ? (
+                      <button
+                        type="button"
+                        disabled
+                        title={DEMO_READONLY_TITLE}
+                        className={`absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition ${DEMO_DISABLED_BUTTON_CLASS} ${
+                          isDark ? 'bg-slate-800 text-blue-400 border-slate-700' : 'bg-white text-blue-600 border-slate-200'
+                        }`}
+                      >
+                        Redefinir
+                      </button>
+                    ) : (
+                      <a
+                        href="/?reset=true"
+                        className={`absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition ${
+                          isDark ? 'bg-slate-800 text-blue-400 border-slate-700 hover:text-blue-300' : 'bg-white text-blue-600 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        Redefinir
+                      </a>
+                    )}
                   </div>
                   <span className="text-[10px] text-slate-500 mt-1 block">
                     Por segurança, as senhas são armazenadas com hash e redefinidas via e-mail.
@@ -1712,14 +1827,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
               <button
                 type="submit"
-                disabled={settingsSaving}
-                className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-60 text-white font-bold text-xs shadow-xl shadow-blue-600/30 transition active:scale-95 flex items-center justify-center space-x-2"
+                disabled={readOnly || settingsSaving}
+                title={readOnly ? DEMO_READONLY_TITLE : undefined}
+                className={`w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-60 text-white font-bold text-xs shadow-xl shadow-blue-600/30 transition active:scale-95 flex items-center justify-center space-x-2 ${DEMO_DISABLED_BUTTON_CLASS}`}
               >
                 <Save className="h-4 w-4" />
-                <span>{settingsSaving ? 'Salvando...' : 'Salvar Todas as Configurações'}</span>
+                <span>{readOnly ? 'Salvar (desativado no modo demo)' : settingsSaving ? 'Salvando...' : 'Salvar Todas as Configurações'}</span>
               </button>
             </div>
 
+            </fieldset>
           </form>
 
         </div>
@@ -1737,6 +1854,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </p>
           </div>
 
+          <fieldset disabled={readOnly} className={`space-y-6 ${readOnly ? 'opacity-75' : ''}`}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             
             {/* Exportar */}
@@ -1751,8 +1869,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 Baixe uma cópia completa de segurança contendo todas as lojas, anúncios e leads recebidos.
               </p>
               <button
+                type="button"
+                disabled={readOnly}
+                title={readOnly ? DEMO_READONLY_TITLE : undefined}
                 onClick={handleExport}
-                className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md transition"
+                className={`w-full flex items-center justify-center space-x-2 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md transition ${DEMO_DISABLED_BUTTON_CLASS}`}
               >
                 <Download className="h-4 w-4" />
                 <span>Baixar Arquivo JSON de Backup</span>
@@ -1769,10 +1890,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
               <textarea
                 rows={3}
+                disabled={readOnly}
                 placeholder="Cole o código JSON do seu backup aqui..."
                 value={importText}
                 onChange={(e) => setImportText(e.target.value)}
-                className={`w-full text-xs font-mono p-2.5 rounded-xl border focus:outline-none ${
+                className={`w-full text-xs font-mono p-2.5 rounded-xl border focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed ${
                   isDark ? 'bg-slate-900 text-slate-200 border-slate-800' : 'bg-white text-slate-900 border-slate-300'
                 }`}
               />
@@ -1782,8 +1904,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               )}
               <button
+                type="button"
+                disabled={readOnly}
+                title={readOnly ? DEMO_READONLY_TITLE : undefined}
                 onClick={handleImport}
-                className="w-full flex items-center justify-center space-x-2 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md transition"
+                className={`w-full flex items-center justify-center space-x-2 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md transition ${DEMO_DISABLED_BUTTON_CLASS}`}
               >
                 <Upload className="h-4 w-4" />
                 <span>Restaurar Backup</span>
@@ -1799,8 +1924,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               Precisa resetar para os 4 modelos de demonstração originais?
             </span>
             <button
-              onClick={() => setConfirmResetOpen(true)}
-              className={`flex items-center space-x-1.5 text-xs transition ${
+              type="button"
+              disabled={readOnly}
+              title={readOnly ? DEMO_READONLY_TITLE : undefined}
+              onClick={() => {
+                if (readOnly) return;
+                setConfirmResetOpen(true);
+              }}
+              className={`flex items-center space-x-1.5 text-xs transition ${DEMO_DISABLED_BUTTON_CLASS} ${
                 isDark ? 'text-slate-400 hover:text-rose-400' : 'text-slate-600 hover:text-rose-600'
               }`}
             >
@@ -1808,6 +1939,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               <span>Restaurar Modelos Padrão</span>
             </button>
           </div>
+          </fieldset>
         </div>
       )}
 
