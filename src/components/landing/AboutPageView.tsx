@@ -258,7 +258,7 @@ export const AboutPageView: React.FC<AboutPageViewProps> = ({
 
         <p className={`text-sm leading-relaxed ${subTextClass}`}>
           Profissional de tecnologia de Belém do Pará. Trabalha com tecnologia no dia a dia e criou
-          a 3facil para colocar essa experiência a serviço do pequeno negócio paraense.
+          a 3facil para colocar essa experiência a serviço do pequeno negócio de todo o Brasil.
         </p>
 
         <ul className={`mt-4 space-y-2 text-sm leading-relaxed ${subTextClass}`}>

@@ -43,7 +43,8 @@ import {
   Kanban,
   Instagram,
   X,
-  AlertTriangle
+  AlertTriangle,
+  BarChart3
 } from 'lucide-react';
 import { StoreItem, StoreProfile, ProposalLead } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
@@ -51,6 +52,7 @@ import { SafeImage } from '../common/SafeImage';
 import { PanelSkeleton, ModalSkeleton } from '../common/SuspenseFallbacks';
 import { formatCurrency, formatNumber, generateProposalWhatsAppLink } from '../../utils/formatters';
 import { formatTrialDateBr } from '../../utils/trial';
+import { getBelemCurrentMonth, getBelemMonthFromDate } from '../../utils/billing';
 import {
   getAddressSuggestions,
   getMetroNeighborhoodPlaceholder,
@@ -60,7 +62,12 @@ import {
 
 import { AdminPanelTab } from '../../utils/urlRouting';
 import { apiService } from '../../services/apiService';
-import { normalizeHexColor } from '../../utils/brandTheme';
+import {
+  normalizeHexColor,
+  buildBrandThemeTokens,
+  getBrandCardGradientStyle,
+  getBrandIconGradientStyle,
+} from '../../utils/brandTheme';
 import { BrandLivePreview } from './BrandLivePreview';
 import { StoreLogoUploadField } from './StoreLogoUploadField';
 
@@ -154,6 +161,51 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsSaveError, setSettingsSaveError] = useState<string | null>(null);
   const [settingsSavedSuccess, setSettingsSavedSuccess] = useState(false);
+
+  // Visitas da vitrine via Google Analytics 4 (somente dados desta loja)
+  const [storeVisitsState, setStoreVisitsState] = useState<{
+    loading: boolean;
+    configured: boolean;
+    visits: number | null;
+    periodLabel: string;
+    reason?: string;
+  }>({
+    loading: false,
+    configured: false,
+    visits: null,
+    periodLabel: 'Últimos 30 dias',
+  });
+
+  useEffect(() => {
+    if (!activeStore?.id || typeof apiService.getStoreAnalyticsVisits !== 'function') return;
+    let cancelled = false;
+    setStoreVisitsState((prev) => ({ ...prev, loading: true }));
+    apiService
+      .getStoreAnalyticsVisits(activeStore.id, 30)
+      .then((res) => {
+        if (cancelled) return;
+        setStoreVisitsState({
+          loading: false,
+          configured: res.configured,
+          visits: res.visits,
+          periodLabel: res.periodLabel || 'Últimos 30 dias',
+          reason: res.reason,
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setStoreVisitsState({
+          loading: false,
+          configured: false,
+          visits: null,
+          periodLabel: 'Últimos 30 dias',
+          reason: 'Não foi possível consultar o Google Analytics no momento.',
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeStore?.id]);
 
   // Sincroniza estados caso a loja ativa mude
   useEffect(() => {
@@ -291,6 +343,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const totalLeads = currentStoreLeads.length;
   const newLeads = currentStoreLeads.filter((l) => l.status === 'novo').length;
 
+  // Propostas concluídas do CRM ("Chave na Mão") no mês corrente
+  const currentMonthKey = getBelemCurrentMonth();
+  const closedMonthLeads = currentStoreLeads.filter(
+    (l) => l.status === 'fechado' && getBelemMonthFromDate(l.createdAt) === currentMonthKey
+  );
+  const closedMonthCount = closedMonthLeads.length;
+  const closedMonthValue = closedMonthLeads.reduce(
+    (acc, l) => acc + Number(l.proposalValue || l.itemPrice || 0),
+    0
+  );
+
+  // Cor da marca escolhida pelo lojista para o degradê dos cartões do painel
+  const merchantBrandTokens = buildBrandThemeTokens(activeStore?.themeColor || '#2563eb');
+  const brandCardStyle = getBrandCardGradientStyle(merchantBrandTokens, isDark);
+  const brandIconStyle = getBrandIconGradientStyle(merchantBrandTokens);
+  const brandAccentText = isDark
+    ? merchantBrandTokens?.accentTextOnDark || '#60a5fa'
+    : merchantBrandTokens?.accentTextOnLight || '#2563eb';
+
   // Filtragem de Itens
   const filteredItems = currentStoreItems.filter((item) => {
     const matchText = item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -344,15 +415,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         isDark ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200'
       }`}>
         <div className="flex items-center space-x-3.5">
-          <div className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ${
+          <div className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 ${
             isDark ? 'bg-blue-600/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-200 text-blue-600'
           }`}>
-            {activeStore.type === 'veiculo' && <Car className="h-6 w-6 text-red-500" />}
-            {activeStore.type === 'imovel' && <Home className="h-6 w-6 text-emerald-500" />}
-            {activeStore.type === 'produto' && <ShoppingBag className="h-6 w-6 text-blue-500" />}
-            {activeStore.type === 'servico' && <Briefcase className="h-6 w-6 text-purple-500" />}
+            {activeStore.type === 'veiculo' && <Car className="h-5 w-5 text-red-500" />}
+            {activeStore.type === 'imovel' && <Home className="h-5 w-5 text-emerald-500" />}
+            {activeStore.type === 'produto' && <ShoppingBag className="h-5 w-5 text-blue-500" />}
+            {activeStore.type === 'servico' && <Briefcase className="h-5 w-5 text-purple-500" />}
             {!['veiculo', 'imovel', 'produto', 'servico'].includes(activeStore.type) && (
-              <StoreIcon className="h-6 w-6 text-blue-500" />
+              <StoreIcon className="h-5 w-5 text-blue-500" />
             )}
           </div>
           <div>
@@ -566,12 +637,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+          <div className={`relative w-9 h-9 rounded-xl flex items-center justify-center transition ${
             activeTab === 'items'
               ? 'bg-blue-600 text-white shadow-sm'
               : isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-600'
           }`}>
-            <Package className="h-5 w-5" />
+            <Package className="h-4 w-4" />
             <span className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center shadow-sm ${
               isDark ? 'bg-slate-700 text-slate-100' : 'bg-slate-900 text-white'
             }`}>
@@ -597,12 +668,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+          <div className={`relative w-9 h-9 rounded-xl flex items-center justify-center transition ${
             activeTab === 'leads'
               ? 'bg-blue-600 text-white shadow-sm'
               : isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-600'
           }`}>
-            <Kanban className="h-5 w-5" />
+            <Kanban className="h-4 w-4" />
             {newLeads > 0 ? (
               <span
                 data-testid="crm-new-leads-badge"
@@ -641,12 +712,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+          <div className={`relative w-9 h-9 rounded-xl flex items-center justify-center transition ${
             activeTab === 'settings'
               ? 'bg-blue-600 text-white shadow-sm'
               : isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'
           }`}>
-            <Settings className="h-5 w-5" />
+            <Settings className="h-4 w-4" />
           </div>
           <span className="text-[11px] font-bold leading-tight">
             Configurações, Senha & Perfil
@@ -667,12 +738,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+          <div className={`relative w-9 h-9 rounded-xl flex items-center justify-center transition ${
             activeTab === 'backup'
               ? 'bg-blue-600 text-white shadow-sm'
               : isDark ? 'bg-slate-800 text-slate-300' : 'bg-slate-100 text-slate-600'
           }`}>
-            <Download className="h-5 w-5" />
+            <Download className="h-4 w-4" />
           </div>
           <span className="text-[11px] font-bold leading-tight">
             Backup & JSON
@@ -680,83 +751,127 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </button>
       </div>
 
-      {/* Cards de Métricas Principais */}
-      <div data-testid="merchant-kpi-cards" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Cards de Métricas Principais (degradê da cor da marca do lojista, borda neutra) */}
+      <div
+        data-testid="merchant-kpi-cards"
+        className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4"
+      >
         
-        {/* Card 1: Itens Anunciados (Azul) */}
-        <div className={`p-4 rounded-2xl border transition shadow-sm ${
-          isDark 
-            ? 'bg-gradient-to-br from-blue-950/40 via-blue-950/15 to-transparent border-slate-800' 
-            : 'bg-gradient-to-br from-blue-100/60 via-blue-50/40 to-transparent border-slate-200'
-        }`}>
-          <div className="flex items-center justify-between mb-2">
-            <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Itens Anunciados</span>
-            <div className="p-2 rounded-xl bg-gradient-to-br from-blue-600 to-blue-400 text-white shadow-xs">
+        {/* Card 1: Itens Anunciados */}
+        <div
+          style={brandCardStyle}
+          className={`p-4 rounded-2xl border transition shadow-sm ${
+            isDark ? 'border-slate-800' : 'border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Itens Anunciados</span>
+            <div style={brandIconStyle} className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-xs">
               <Package className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-blue-600 dark:text-blue-400">{totalItems}</div>
-          <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-            <strong className="text-emerald-500">{activeItems}</strong> disponíveis para venda
+          <div className="text-2xl font-bold tabular-nums" style={{ color: brandAccentText }}>{totalItems}</div>
+          <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            <strong className="text-emerald-600 dark:text-emerald-400">{activeItems}</strong> disponíveis para venda
           </div>
         </div>
 
-        {/* Card 2: Valor do Inventário (Verde) */}
-        <div className={`p-4 rounded-2xl border transition shadow-sm ${
-          isDark 
-            ? 'bg-gradient-to-br from-emerald-950/40 via-emerald-950/15 to-transparent border-slate-800' 
-            : 'bg-gradient-to-br from-emerald-100/60 via-emerald-50/40 to-transparent border-slate-200'
-        }`}>
-          <div className="flex items-center justify-between mb-2">
-            <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Valor do Inventário</span>
-            <div className="p-2 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-400 text-white shadow-xs">
+        {/* Card 2: Valor do Inventário */}
+        <div
+          style={brandCardStyle}
+          className={`p-4 rounded-2xl border transition shadow-sm ${
+            isDark ? 'border-slate-800' : 'border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Valor do Inventário</span>
+            <div style={brandIconStyle} className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-xs">
               <DollarSign className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold truncate text-emerald-600 dark:text-emerald-400">
+          <div className="text-2xl font-bold truncate tabular-nums" style={{ color: brandAccentText }}>
             {formatCurrency(totalValue)}
           </div>
-          <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
+          <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
             Soma dos preços anunciados
           </div>
         </div>
 
-        {/* Card 3: Propostas Recebidas (Roxo) */}
-        <div className={`p-4 rounded-2xl border transition shadow-sm ${
-          isDark 
-            ? 'bg-gradient-to-br from-purple-950/40 via-purple-950/15 to-transparent border-slate-800' 
-            : 'bg-gradient-to-br from-purple-100/60 via-purple-50/40 to-transparent border-slate-200'
-        }`}>
-          <div className="flex items-center justify-between mb-2">
-            <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+        {/* Card 3: Propostas Recebidas */}
+        <div
+          style={brandCardStyle}
+          className={`p-4 rounded-2xl border transition shadow-sm ${
+            isDark ? 'border-slate-800' : 'border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               {isProduto ? 'Pedidos Recebidos' : isServico ? 'Agendamentos Recebidos' : 'Propostas Recebidas'}
             </span>
-            <div className="p-2 rounded-xl bg-gradient-to-br from-purple-600 to-purple-400 text-white shadow-xs">
+            <div style={brandIconStyle} className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-xs">
               {isProduto ? <ShoppingBag className="h-4 w-4" /> : isServico ? <Calendar className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
             </div>
           </div>
-          <div className="text-2xl font-bold text-purple-600 dark:text-purple-400">{totalLeads}</div>
-          <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-500' : 'text-slate-500'}`}>
-            <strong className="text-rose-500">{newLeads} novos</strong> {isProduto ? 'pedidos pendentes' : isServico ? 'agendamentos pendentes' : 'leads pendentes'}
+          <div className="text-2xl font-bold tabular-nums" style={{ color: brandAccentText }}>{totalLeads}</div>
+          <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            <strong className="text-rose-600 dark:text-rose-400">{newLeads} novos</strong> {isProduto ? 'pedidos pendentes' : isServico ? 'agendamentos pendentes' : 'leads pendentes'}
           </div>
         </div>
 
-        {/* Card 4: Canais de Conversão (Laranja) */}
-        <div className={`p-4 rounded-2xl border transition shadow-sm ${
-          isDark 
-            ? 'bg-gradient-to-br from-amber-950/40 via-amber-950/15 to-transparent border-slate-800' 
-            : 'bg-gradient-to-br from-amber-100/60 via-amber-50/40 to-transparent border-slate-200'
-        }`}>
-          <div className="flex items-center justify-between mb-2">
-            <span className={`text-xs font-medium ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Canais de Conversão</span>
-            <div className="p-2 rounded-xl bg-gradient-to-br from-amber-600 to-amber-400 text-white shadow-xs">
-              <MessageCircle className="h-4 w-4" />
+        {/* Card 4: Chave na Mão (Propostas Concluídas do CRM no mês) */}
+        <div
+          data-testid="merchant-closed-card"
+          style={brandCardStyle}
+          className={`p-4 rounded-2xl border transition shadow-sm ${
+            isDark ? 'border-slate-800' : 'border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Chave na Mão</span>
+            <div style={brandIconStyle} className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-xs">
+              <Key className="h-4 w-4" />
             </div>
           </div>
-          <div className="text-sm font-semibold text-amber-600 dark:text-amber-400">WhatsApp & E-mail</div>
-          <div className="text-[11px] text-emerald-500 mt-1 flex items-center gap-1 font-medium">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-            100% Gratuito e Direto
+          <div className="text-2xl font-bold tabular-nums" style={{ color: brandAccentText }}>
+            {closedMonthCount}
+          </div>
+          <div className={`text-[11px] mt-1 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            {closedMonthCount === 1 ? 'fechada no mês' : 'fechadas no mês'} ·{' '}
+            <strong className="font-semibold tabular-nums" style={{ color: brandAccentText }}>
+              {formatCurrency(closedMonthValue)}
+            </strong>
+          </div>
+        </div>
+
+        {/* Card 5: Visitas à Loja (Google Analytics somente desta loja) */}
+        <div
+          data-testid="merchant-visits-card"
+          style={brandCardStyle}
+          className={`p-4 rounded-2xl border transition shadow-sm col-span-2 md:col-span-1 ${
+            isDark ? 'border-slate-800' : 'border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Visitas à Loja</span>
+            <div style={brandIconStyle} className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-xs">
+              <BarChart3 className="h-4 w-4" />
+            </div>
+          </div>
+          <div className="text-2xl font-bold tabular-nums" style={{ color: brandAccentText }}>
+            {storeVisitsState.loading
+              ? '...'
+              : storeVisitsState.visits !== null
+                ? formatNumber(storeVisitsState.visits)
+                : '—'}
+          </div>
+          <div className={`text-[11px] mt-1 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            {storeVisitsState.periodLabel}
+            {!storeVisitsState.loading && !storeVisitsState.configured && (
+              <span className="block opacity-80">Integração GA4 pendente</span>
+            )}
+            {!storeVisitsState.loading && storeVisitsState.configured && storeVisitsState.visits === null && (
+              <span className="block opacity-80">Leitura indisponível agora</span>
+            )}
           </div>
         </div>
 

@@ -269,10 +269,10 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 <div>
                   <div className="flex items-center justify-between gap-3 mb-4">
                     <div className="flex items-center space-x-3">
-                      <div className={`p-2.5 rounded-2xl border ${
+                      <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
                         isDark ? 'bg-slate-950 border-slate-800' : 'bg-slate-50 border-slate-100'
                       }`}>
-                        <Icon className={`h-6 w-6 ${niche.accentColor}`} />
+                        <Icon className={`h-5 w-5 ${niche.accentColor}`} />
                       </div>
                       <div>
                         <h3 className="font-bold text-base sm:text-lg">{niche.title}</h3>

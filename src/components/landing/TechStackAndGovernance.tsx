@@ -46,8 +46,8 @@ export const TechStackAndGovernance: React.FC<TechStackAndGovernanceProps> = ({ 
         }`}>
           <div>
             <div className="flex items-center justify-between mb-4">
-              <div className="p-3 rounded-xl bg-red-500/10 text-red-500 border border-red-500/20">
-                <Cloud className="h-6 w-6" />
+              <div className="w-10 h-10 rounded-xl bg-red-500/10 text-red-500 border border-red-500/20 flex items-center justify-center shrink-0">
+                <Cloud className="h-5 w-5" />
               </div>
               <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-red-500/10 text-red-500 border border-red-500/20">
                 Cloud Enterprise
@@ -91,8 +91,8 @@ export const TechStackAndGovernance: React.FC<TechStackAndGovernanceProps> = ({ 
         }`}>
           <div>
             <div className="flex items-center justify-between mb-4">
-              <div className="p-3 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20">
-                <Server className="h-6 w-6" />
+              <div className="w-10 h-10 rounded-xl bg-blue-500/10 text-blue-500 border border-blue-500/20 flex items-center justify-center shrink-0">
+                <Server className="h-5 w-5" />
               </div>
               <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-500 border border-blue-500/20">
                 Full-Stack Moderno
@@ -140,8 +140,8 @@ export const TechStackAndGovernance: React.FC<TechStackAndGovernanceProps> = ({ 
         }`}>
           <div>
             <div className="flex items-center justify-between mb-4">
-              <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
-                <Award className="h-6 w-6" />
+              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                <Award className="h-5 w-5" />
               </div>
               <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
                 Padrões Globais

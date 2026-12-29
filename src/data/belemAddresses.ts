@@ -213,6 +213,9 @@ export function getNeighborhoodSuggestions(cityInput?: string, stateInput?: stri
 }
 
 export function getMetroStreetPlaceholder(cityInput?: string): string {
+  if (!String(cityInput || '').trim()) {
+    return 'Ex: Rua Principal, 123';
+  }
   const key = resolveMetroCityKey(cityInput);
   switch (key) {
     case 'ananindeua':
@@ -224,11 +227,16 @@ export function getMetroStreetPlaceholder(cityInput?: string): string {
     case 'benevides':
       return 'Ex: Av. Joaquim Pereira de Queiroz, 200';
     default:
-      return 'Ex: Av. Nazaré, 1200';
+      return String(cityInput).toLowerCase().includes('bel')
+        ? 'Ex: Av. Nazaré, 1200'
+        : 'Ex: Rua Principal, 123';
   }
 }
 
 export function getMetroNeighborhoodPlaceholder(cityInput?: string): string {
+  if (!String(cityInput || '').trim()) {
+    return 'Ex: Centro';
+  }
   const key = resolveMetroCityKey(cityInput);
   switch (key) {
     case 'ananindeua':
@@ -240,6 +248,8 @@ export function getMetroNeighborhoodPlaceholder(cityInput?: string): string {
     case 'benevides':
       return 'Ex: Benfica, Centro';
     default:
-      return 'Ex: Nazaré, Umarizal, Marco';
+      return String(cityInput).toLowerCase().includes('bel')
+        ? 'Ex: Nazaré, Umarizal, Marco'
+        : 'Ex: Centro';
   }
 }

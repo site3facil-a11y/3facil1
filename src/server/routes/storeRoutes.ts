@@ -12,6 +12,7 @@ import { sendStoreInviteEmail } from '../../../server/emailService.js';
 import { getTrustedAppUrl } from '../config/env.js';
 import { tokenRepository } from '../repositories/tokenRepository.js';
 import { applyBillingAction } from '../../utils/billing.js';
+import { fetchStoreVisitsFromGa4 } from '../services/analyticsService.js';
 
 const router = Router();
 
@@ -72,7 +73,7 @@ router.post(
         ownerName: rawStore.ownerName || rawStore.name,
         ownerEmail: cleanEmail,
         ownerPhone: rawStore.ownerPhone || rawStore.whatsapp,
-        city: rawStore.city || 'Belém',
+        city: rawStore.city || '',
         state: normalizedState,
         plan: rawStore.plan || 'pro',
         planName: rawStore.planName || 'Profissional',
@@ -340,6 +341,48 @@ router.post(
         success: true,
         store: finalStore,
         entry,
+      });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
+ * GET /api/stores/:id/analytics-visits
+ * Retorna visitas da vitrine puxadas do Google Analytics 4 SOMENTE para a loja solicitada.
+ * Protegido por autenticação e checagem de propriedade (lojista dono ou superadmin).
+ */
+router.get(
+  '/stores/:id/analytics-visits',
+  authenticateToken,
+  requireStoreOwner('id'),
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = String(req.params.id || '').trim();
+      if (!id) {
+        throw AppError.badRequest('ID da loja inválido.');
+      }
+
+      const pgReady = isPostgresAvailable();
+      let store: StoreProfile | null = null;
+      if (pgReady) {
+        store = await storeRepository.findById(id).catch(() => null);
+      }
+      if (!store) {
+        store = diskStorage.getStores().find((s) => s.id === id) || null;
+      }
+      if (!store) {
+        throw AppError.notFound('Loja não encontrada.');
+      }
+
+      const rawDays = Number(req.query.days);
+      const allowedDays = [7, 30, 90].includes(rawDays) ? rawDays : 30;
+      const result = await fetchStoreVisitsFromGa4(store.slug, allowedDays);
+
+      res.json({
+        success: true,
+        ...result,
       });
     } catch (err) {
       next(err);

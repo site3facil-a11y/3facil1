@@ -84,15 +84,26 @@ interface StoreContextType {
 
   // Propostas / Leads
   submitProposal: (
-    lead: Omit<ProposalLead, 'id' | 'storeId' | 'createdAt' | 'status'>
+    lead: Omit<ProposalLead, 'id' | 'storeId' | 'createdAt' | 'status'> & {
+      website_hp?: string;
+      turnstileToken?: string;
+      form_started_at?: number;
+    }
   ) => ProposalLead;
   submitCartOrder: (
     order: Omit<ProposalLead, 'id' | 'storeId' | 'createdAt' | 'status' | 'cartItems'> & {
       cartItems: Array<{ itemId: string; quantity: number; notes?: string }>;
+      website_hp?: string;
+      turnstileToken?: string;
+      form_started_at?: number;
     }
   ) => Promise<{ success: boolean; lead?: ProposalLead; error?: string }>;
   submitServiceAppointment: (
-    appointment: Omit<ProposalLead, 'id' | 'storeId' | 'createdAt' | 'status'>
+    appointment: Omit<ProposalLead, 'id' | 'storeId' | 'createdAt' | 'status'> & {
+      website_hp?: string;
+      turnstileToken?: string;
+      form_started_at?: number;
+    }
   ) => Promise<{ success: boolean; lead?: ProposalLead; error?: string }>;
   updateLeadStatus: (leadId: string, status: ProposalLead['status']) => void;
   updateLeadSchedule: (
@@ -623,8 +634,9 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
   // Propostas / Leads
   // ---------------------------------------------------------------------
   const submitProposal: StoreContextType['submitProposal'] = (leadData) => {
+    const { website_hp, turnstileToken, form_started_at, ...cleanLeadData } = leadData;
     const newLead: ProposalLead = {
-      ...leadData,
+      ...cleanLeadData,
       id: generateUUID(),
       storeId: activeStoreId || '',
       createdAt: new Date().toISOString(),
@@ -632,7 +644,12 @@ export const StoreProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     };
 
     setLeads((prev) => [newLead, ...prev]);
-    apiService.saveLead(newLead);
+    apiService.saveLead({
+      ...newLead,
+      ...(website_hp !== undefined ? { website_hp } : {}),
+      ...(turnstileToken ? { turnstileToken } : {}),
+      ...(form_started_at !== undefined ? { form_started_at } : {}),
+    });
     return newLead;
   };
 

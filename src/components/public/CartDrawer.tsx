@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   ShoppingBag,
@@ -35,6 +35,7 @@ import {
   getMetroStreetPlaceholder,
   getNeighborhoodSuggestions,
 } from '../../data/belemAddresses';
+import { InvisibleHumanCheck } from '../common/InvisibleHumanCheck';
 
 export interface CartDrawerProps {
   isOpen: boolean;
@@ -51,6 +52,9 @@ export interface CartDrawerProps {
   onSubmitOrder: (
     payload: Omit<ProposalLead, 'id' | 'storeId' | 'createdAt' | 'status' | 'cartItems'> & {
       cartItems: Array<{ itemId: string; quantity: number; notes?: string }>;
+      website_hp?: string;
+      turnstileToken?: string;
+      form_started_at?: number;
     }
   ) => Promise<{ success: boolean; lead?: ProposalLead; error?: string }>;
   onOpenTrackOrder?: (orderCode: string) => void;
@@ -102,9 +106,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [confirmedOrder, setConfirmedOrder] = useState<ConfirmedOrderState | null>(null);
   const [copied, setCopied] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const formStartedAtRef = useRef<number>(Date.now());
 
   // Volta para a etapa do carrinho se abrir novamente com itens e não estiver no recibo
   useEffect(() => {
+    if (isOpen) {
+      formStartedAtRef.current = Date.now();
+    }
     if (isOpen && step === 'success' && !confirmedOrder) {
       setStep('cart');
     }
@@ -212,6 +222,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
         quantity: it.quantity,
         ...(it.notes?.trim() ? { notes: it.notes.trim() } : {}),
       })),
+      website_hp: honeypot,
+      ...(turnstileToken ? { turnstileToken } : {}),
+      form_started_at: formStartedAtRef.current,
     });
 
     setIsSubmitting(false);
@@ -491,6 +504,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
           {step === 'checkout' && (
             <form id="cart-checkout-form" onSubmit={handleConfirmOrder} className="space-y-4">
+              <InvisibleHumanCheck
+                fieldId="cart_website_hp"
+                honeypotValue={honeypot}
+                onHoneypotChange={setHoneypot}
+                onTokenChange={setTurnstileToken}
+              />
               {/* Resumo compacto do pedido */}
               <div
                 className={`p-3.5 rounded-2xl border flex items-center justify-between ${

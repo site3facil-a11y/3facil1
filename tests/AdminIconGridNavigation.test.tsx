@@ -216,7 +216,7 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
     buttons.forEach((btn) => {
       expect(btn.className).not.toMatch(COLORED_BORDER_STRIP_REGEX);
       expect(btn.className).toContain('min-h-[78px]');
-      expect(btn.innerHTML).toContain('w-10 h-10');
+      expect(btn.innerHTML).toContain('w-9 h-9');
     });
 
     // Verifica rótulos e contadores
@@ -331,7 +331,7 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
     buttons.forEach((btn) => {
       expect(btn.className).not.toMatch(COLORED_BORDER_STRIP_REGEX);
       expect(btn.className).toContain('min-h-[78px]');
-      expect(btn.innerHTML).toContain('w-10 h-10');
+      expect(btn.innerHTML).toContain('w-9 h-9');
     });
 
     const itemsBtn = within(grid).getByRole('button', { name: /Gerenciar Anúncios/i });
@@ -345,45 +345,37 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
     expect(newLeadsBadge.textContent).toBe('2');
     expect(within(crmBtn).getByText('(3)')).not.toBeNull();
 
-    // Cartões de números (KPIs) têm cores de função nos detalhes e bordas neutras
+    // Cartões de números (KPIs) usam degradê da cor da marca do lojista e bordas neutras
     expect(screen.getByText(/Itens Anunciados/i)).not.toBeNull();
     expect(screen.getByText(/Valor do Inventário/i)).not.toBeNull();
     expect(screen.getByText(/Propostas Recebidas/i)).not.toBeNull();
-    expect(screen.getByText(/Canais de Conversão/i)).not.toBeNull();
+    expect(screen.getByText(/Chave na Mão/i)).not.toBeNull();
+    expect(screen.queryByText(/Canais de Conversão/i)).toBeNull();
+    expect(screen.queryByText(/WhatsApp & E-mail/i)).toBeNull();
+    expect(screen.getByText(/Visitas à Loja/i)).not.toBeNull();
+    expect(screen.getByText(/Últimos 30 dias/i)).not.toBeNull();
 
     const merchantKpiCards = Array.from(kpis.children) as HTMLElement[];
-    expect(merchantKpiCards.length).toBe(4);
+    expect(merchantKpiCards.length).toBe(5);
     merchantKpiCards.forEach((card) => {
       expect(card.className).not.toMatch(COLORED_BORDER_STRIP_REGEX);
       expect(card.className).toContain('border-slate-200');
+      expect(card.style.background).toContain('linear-gradient');
+      const iconBox = card.querySelector('.w-9.h-9') as HTMLElement | null;
+      expect(iconBox).not.toBeNull();
+      expect(iconBox?.style.background).toContain('linear-gradient');
     });
 
-    // Cores específicas de cada métrica no Lojista com degradê no fundo e no ícone: azul, verde, roxo, laranja/amber
-    expect(merchantKpiCards[0].className).toContain('bg-gradient-to-br');
-    expect(merchantKpiCards[0].className).toContain('from-blue-100/60');
-    expect(merchantKpiCards[0].innerHTML).toContain('bg-gradient-to-br from-blue-600 to-blue-400');
     const merchantItemsNumber = merchantKpiCards[0].querySelector('.text-2xl');
     expect(merchantItemsNumber?.textContent).toContain('1');
-    expect(merchantItemsNumber?.className).toContain('text-blue-600');
-
-    expect(merchantKpiCards[1].className).toContain('bg-gradient-to-br');
-    expect(merchantKpiCards[1].className).toContain('from-emerald-100/60');
-    expect(merchantKpiCards[1].innerHTML).toContain('bg-gradient-to-br from-emerald-600 to-emerald-400');
     const merchantInventoryNumber = merchantKpiCards[1].querySelector('.text-2xl');
     expect(merchantInventoryNumber?.textContent).toMatch(/R\$\s*150/i);
-    expect(merchantInventoryNumber?.className).toContain('text-emerald-600');
-
-    expect(merchantKpiCards[2].className).toContain('bg-gradient-to-br');
-    expect(merchantKpiCards[2].className).toContain('from-purple-100/60');
-    expect(merchantKpiCards[2].innerHTML).toContain('bg-gradient-to-br from-purple-600 to-purple-400');
     const merchantProposalsNumber = merchantKpiCards[2].querySelector('.text-2xl');
     expect(merchantProposalsNumber?.textContent).toContain('3');
-    expect(merchantProposalsNumber?.className).toContain('text-purple-600');
-
-    expect(merchantKpiCards[3].className).toContain('bg-gradient-to-br');
-    expect(merchantKpiCards[3].className).toContain('from-amber-100/60');
-    expect(merchantKpiCards[3].innerHTML).toContain('bg-gradient-to-br from-amber-600 to-amber-400');
-    expect(within(merchantKpiCards[3]).getByText('WhatsApp & E-mail').className).toContain('text-amber-600');
+    expect(merchantKpiCards[3].textContent).toContain('Chave na Mão');
+    expect(merchantKpiCards[3].textContent).toContain('fechada');
+    expect(merchantKpiCards[4].textContent).toContain('Visitas à Loja');
+    expect(merchantKpiCards[4].textContent).toContain('Últimos 30 dias');
 
     // Navegação entre todas as áreas
     fireEvent.click(crmBtn);

@@ -24,10 +24,10 @@ import { apiService } from '../../services/apiService';
 import { sanitizeStoreSlug, isReservedStoreSlug } from '../../utils/urlRouting';
 import { trackSignupComplete } from '../../utils/analytics';
 import {
-  METRO_BELEM_CITIES,
   getAddressSuggestions,
   getMetroStreetPlaceholder,
 } from '../../data/belemAddresses';
+import { InvisibleHumanCheck } from '../common/InvisibleHumanCheck';
 
 export interface ApiErrorPayload {
   status?: number;
@@ -106,7 +106,7 @@ export const mapRegisterError = (result: ApiErrorPayload): string => {
 export const parseCityAndState = (rawValue: string): { city: string; state: string } => {
   const cleaned = String(rawValue || '').trim().replace(/\s+/g, ' ');
   if (!cleaned) {
-    return { city: 'Belém', state: 'PA' };
+    return { city: '', state: '' };
   }
 
   // Aceita formatos: "Cidade/UF", "Cidade / UF", "Cidade - UF", "Cidade, UF"
@@ -115,8 +115,8 @@ export const parseCityAndState = (rawValue: string): { city: string; state: stri
     const cityPart = sepMatch[1].trim();
     const statePart = sepMatch[2].toUpperCase();
     return {
-      city: cityPart || 'Belém',
-      state: statePart || 'PA',
+      city: cityPart,
+      state: statePart,
     };
   }
 
@@ -124,16 +124,22 @@ export const parseCityAndState = (rawValue: string): { city: string; state: stri
   const spaceMatch = cleaned.match(/^(.+?)\s+([a-zA-Z]{2})$/);
   if (spaceMatch) {
     return {
-      city: spaceMatch[1].trim() || 'Belém',
+      city: spaceMatch[1].trim(),
       state: spaceMatch[2].toUpperCase(),
     };
   }
 
   return {
     city: cleaned,
-    state: 'PA',
+    state: '',
   };
 };
+
+const BR_STATES = [
+  'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO',
+  'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI',
+  'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO',
+] as const;
 
 interface StoreCreatorModalProps {
   isOpen: boolean;
@@ -169,9 +175,13 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
   const [whatsapp, setWhatsapp] = useState('');
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
-  const [cityState, setCityState] = useState('Belém/PA');
+  const [city, setCity] = useState('');
+  const [stateUf, setStateUf] = useState('');
   const [bannerUrl, setBannerUrl] = useState('');
   const [password, setPassword] = useState('');
+  const [honeypot, setHoneypot] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const formStartedAtRef = useRef<number>(Date.now());
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -186,6 +196,12 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
   } | null>(null);
 
   const errorBannerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      formStartedAtRef.current = Date.now();
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen && !createdResult) {
@@ -322,7 +338,8 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
     const cleanEmail = email.toLowerCase().trim();
     const cleanWhatsapp = whatsapp.replace(/\D/g, '');
     const cleanAddress = address.trim();
-    const { city: cleanCity, state: cleanState } = parseCityAndState(cityState);
+    const cleanCity = city.trim();
+    const cleanState = stateUf.trim().toUpperCase().slice(0, 2);
 
     if (!cleanName || !cleanWhatsapp || !cleanEmail) {
       setErrorMessage('Por favor, preencha todos os campos obrigatórios (*).');
@@ -365,7 +382,10 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
           whatsapp: cleanWhatsapp,
           address: cleanAddress,
           city: cleanCity,
-          state: cleanState
+          state: cleanState,
+          website_hp: honeypot,
+          ...(turnstileToken ? { turnstileToken } : {}),
+          form_started_at: formStartedAtRef.current
         });
 
         if (!result.success || result.error) {
@@ -521,9 +541,12 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
     setWhatsapp('');
     setEmail('');
     setAddress('');
-    setCityState('Belém/PA');
+    setCity('');
+    setStateUf('');
     setBannerUrl('');
     setPassword('');
+    setHoneypot('');
+    setTurnstileToken('');
     onClose();
   };
 
@@ -677,6 +700,12 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
         ) : (
           /* FORMULÁRIO DE CADASTRO */
           <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto">
+            <InvisibleHumanCheck
+              fieldId="register_website_hp"
+              honeypotValue={honeypot}
+              onHoneypotChange={setHoneypot}
+              onTokenChange={setTurnstileToken}
+            />
             
             {/* Mensagem de Erro Real do Servidor */}
             {errorMessage && (
@@ -914,7 +943,7 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
                     maxLength={255}
                     autoComplete="off"
                     list="store-creator-address-suggestions"
-                    placeholder={getMetroStreetPlaceholder(cityState)}
+                    placeholder={getMetroStreetPlaceholder(city ? `${city}/${stateUf}` : '')}
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
                     className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${
@@ -922,31 +951,49 @@ export const StoreCreatorModal: React.FC<StoreCreatorModalProps> = ({
                     }`}
                   />
                   <datalist id="store-creator-address-suggestions">
-                    {getAddressSuggestions(cityState).map((suggestion) => (
+                    {getAddressSuggestions(city, stateUf).map((suggestion) => (
                       <option key={suggestion} value={suggestion} />
                     ))}
                   </datalist>
                 </div>
 
-                <div>
-                  <label className={`block text-xs mb-1 font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Cidade/UF</label>
-                  <input
-                    type="text"
-                    maxLength={105}
-                    autoComplete="off"
-                    list="store-creator-city-suggestions"
-                    placeholder="Ex: Belém/PA"
-                    value={cityState}
-                    onChange={(e) => setCityState(e.target.value)}
-                    className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${
-                      isDark ? 'bg-slate-950 text-slate-200 border-slate-800' : 'bg-slate-50 text-slate-900 border-slate-300'
-                    }`}
-                  />
-                  <datalist id="store-creator-city-suggestions">
-                    {METRO_BELEM_CITIES.map((cityOption) => (
-                      <option key={cityOption} value={cityOption} />
-                    ))}
-                  </datalist>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="col-span-2">
+                    <label htmlFor="store-creator-city" className={`block text-xs mb-1 font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                      Cidade
+                    </label>
+                    <input
+                      id="store-creator-city"
+                      type="text"
+                      maxLength={100}
+                      autoComplete="address-level2"
+                      placeholder="Ex: São Paulo"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${
+                        isDark ? 'bg-slate-950 text-slate-200 border-slate-800' : 'bg-slate-50 text-slate-900 border-slate-300'
+                      }`}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="store-creator-state" className={`block text-xs mb-1 font-medium ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                      Estado (UF)
+                    </label>
+                    <select
+                      id="store-creator-state"
+                      aria-label="Estado (UF)"
+                      value={stateUf}
+                      onChange={(e) => setStateUf(e.target.value)}
+                      className={`w-full text-xs sm:text-sm px-2.5 py-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${
+                        isDark ? 'bg-slate-950 text-slate-200 border-slate-800' : 'bg-slate-50 text-slate-900 border-slate-300'
+                      }`}
+                    >
+                      <option value="">UF</option>
+                      {BR_STATES.map((uf) => (
+                        <option key={uf} value={uf}>{uf}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>

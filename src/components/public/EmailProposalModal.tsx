@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
   Send, 
@@ -47,6 +47,7 @@ import {
 } from '../../utils/formatters';
 import { getStoreBrandTheme, getBrandButtonStyle } from '../../utils/brandTheme';
 import { trackProposalSent } from '../../utils/analytics';
+import { InvisibleHumanCheck } from '../common/InvisibleHumanCheck';
 
 interface EmailProposalModalProps {
   item: StoreItem | null;
@@ -70,6 +71,15 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
   const [createdProposal, setCreatedProposal] = useState<ProposalLead | null>(null);
   const [copied, setCopied] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const formStartedAtRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    if (isOpen) {
+      formStartedAtRef.current = Date.now();
+    }
+  }, [isOpen]);
 
   // Tipos de Negócio
   const isProduct = item?.itemType === 'produto';
@@ -256,6 +266,9 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
       preferredTime: isService && preferredTime.trim() ? preferredTime.trim() : undefined,
       serviceLocationType: isService ? serviceLocationType : undefined,
       appointmentStatus: isService ? ('pendente' as const) : undefined,
+      website_hp: honeypot,
+      ...(turnstileToken ? { turnstileToken } : {}),
+      form_started_at: formStartedAtRef.current,
     };
 
     if (isService) {
@@ -326,6 +339,8 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
     setServiceLocationType('estabelecimento');
     setErrorMsg('');
     setIsSubmitting(false);
+    setHoneypot('');
+    setTurnstileToken('');
     onClose();
   };
 
@@ -410,6 +425,12 @@ export const EmailProposalModal: React.FC<EmailProposalModalProps> = ({
           
           {step === 'form' ? (
             <form onSubmit={handleSubmit} className="space-y-4">
+              <InvisibleHumanCheck
+                fieldId="proposal_website_hp"
+                honeypotValue={honeypot}
+                onHoneypotChange={setHoneypot}
+                onTokenChange={setTurnstileToken}
+              />
               
               {/* Card Resumo do Item Selecionado */}
               <div className={`flex items-center space-x-3.5 p-3.5 rounded-2xl border ${

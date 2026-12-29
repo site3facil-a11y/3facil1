@@ -119,46 +119,18 @@ import { storeRepository } from '../server/repositories/storeRepository.js';
 import { StoreProfile } from '../types/store.js';
 import { pool, isPostgresAvailable } from '../../server/postgres.js';
 import { sanitizeStoreSlug, isReservedStoreSlug } from '../utils/urlRouting.js';
+import { verifyAntiBotSubmission } from '../server/middlewares/antiBot.js';
 
 // POST /api/auth/register (Cadastro público blindado)
 router.post('/register', registerIpLimiter, validateBody(registerSchema), async (req: Request, res: Response): Promise<void> => {
   try {
-    // 1. Verificação Honeypot (antibot silencioso)
-    const honeypot = req.body.website_hp || req.body.hp_field;
-    if (honeypot && String(honeypot).trim().length > 0) {
-      res.status(400).json({ error: 'Cadastro inválido.' });
+    // 1. Proteção invisível contra robôs (honeypot, tempo mínimo e Turnstile)
+    const antiBot = await verifyAntiBotSubmission(req, res, {
+      contextLabel: 'Cadastro',
+      honeypotErrorMessage: 'Cadastro inválido.'
+    });
+    if (!antiBot.allowed) {
       return;
-    }
-
-    // 2. Verificação Cloudflare Turnstile (se configurado em ambiente)
-    if (process.env.TURNSTILE_SECRET_KEY) {
-      const turnstileToken = req.body.turnstileToken || req.body['cf-turnstile-response'];
-      if (!turnstileToken) {
-        res.status(400).json({ error: 'Validação de segurança (Turnstile) obrigatória.' });
-        return;
-      }
-      try {
-        const formData = new URLSearchParams();
-        formData.append('secret', process.env.TURNSTILE_SECRET_KEY);
-        formData.append('response', turnstileToken);
-        const clientIp = getClientIp(req);
-        if (clientIp) formData.append('remoteip', clientIp);
-
-        const cfRes = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-          method: 'POST',
-          body: formData,
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-        });
-        const cfData = await cfRes.json() as any;
-        if (!cfData.success) {
-          res.status(400).json({ error: 'Falha na verificação de segurança antibot (Turnstile).' });
-          return;
-        }
-      } catch (cfErr: any) {
-        console.warn('[Auth Register] Erro ao validar Turnstile:', cfErr.message);
-        res.status(400).json({ error: 'Erro ao validar desafio de segurança antibot.' });
-        return;
-      }
     }
 
     // 3. Extração estrita dos campos permitidos (ignora id, role, plan, isVerified, etc. enviados pelo cliente)
@@ -267,7 +239,7 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
         whatsapp: String(whatsapp || '').slice(0, 20),
         phone: String(phone || whatsapp || '').slice(0, 20),
         address: cleanAddress,
-        city: (city || 'Belém').trim(),
+        city: (city || '').trim(),
         state: normalizedState,
         expiresAt: verificationExpiresAt,
         createdAt: nowIso
@@ -306,7 +278,7 @@ router.post('/register', registerIpLimiter, validateBody(registerSchema), async 
       whatsapp: whatsapp || '',
       phone: phone || whatsapp || '',
       address: cleanAddress,
-      city: city || 'Belém',
+      city: (city || '').trim(),
       state: normalizedState,
       ownerName: finalName,
       ownerEmail: cleanEmail,
@@ -453,7 +425,7 @@ router.get('/verify-email', verifyEmailIpLimiter, async (req: Request, res: Resp
         whatsapp: pending.whatsapp || '',
         phone: pending.phone || pending.whatsapp || '',
         address: pending.address || '',
-        city: pending.city || 'Belém',
+        city: (pending.city || '').trim(),
         state: normalizeStateUF(pending.state),
         ownerName: pending.name,
         ownerEmail: cleanEmail,

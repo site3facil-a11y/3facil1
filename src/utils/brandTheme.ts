@@ -151,3 +151,40 @@ export function getBrandBadgeStyle(tokens: BrandThemeTokens | null): React.CSSPr
     borderColor: tokens.borderColor,
   };
 }
+
+/**
+ * Generates a subtle directional gradient rooted in the store's chosen brand color:
+ * stronger on the left/top side and fading cleanly toward the opposite corner,
+ * keeping card borders neutral and text easy to read.
+ */
+export function getBrandCardGradientStyle(
+  tokens: BrandThemeTokens | null,
+  isDark = false
+): React.CSSProperties | undefined {
+  if (!tokens) return undefined;
+  const rgb = hexToRgb(tokens.color);
+  if (!rgb) return undefined;
+  if (isDark) {
+    return {
+      background: `linear-gradient(135deg, rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.34) 0%, rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.14) 55%, rgba(15, 23, 42, 0.92) 100%)`,
+    };
+  }
+  return {
+    background: `linear-gradient(135deg, rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.22) 0%, rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.08) 55%, rgba(255, 255, 255, 0.96) 100%)`,
+  };
+}
+
+/**
+ * Generates a directional gradient for icon badges matching the store's brand color:
+ * strong on one side and lighter on the other, with high-contrast foreground icon color.
+ */
+export function getBrandIconGradientStyle(
+  tokens: BrandThemeTokens | null
+): React.CSSProperties | undefined {
+  if (!tokens) return undefined;
+  const lighter = shiftHexLuminance(tokens.color, tokens.isLight ? -0.18 : 0.32);
+  return {
+    background: `linear-gradient(135deg, ${tokens.color} 0%, ${lighter} 100%)`,
+    color: tokens.textColor,
+  };
+}

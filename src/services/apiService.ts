@@ -231,6 +231,7 @@ export const apiService = {
     website_hp?: string;
     hp_field?: string;
     turnstileToken?: string;
+    form_started_at?: number;
   }): Promise<AuthResponse & { store?: StoreProfile; pendingConfirmation?: boolean; emailQueued?: boolean; status?: number; details?: any }> {
     try {
       const res = await apiFetch('/api/auth/register', {
@@ -668,7 +669,14 @@ export const apiService = {
   },
 
   // 5. Salvar / Criar Proposta ou Lead (público)
-  async saveLead(lead: ProposalLead): Promise<boolean> {
+  async saveLead(
+    lead: ProposalLead & {
+      website_hp?: string;
+      hp_field?: string;
+      turnstileToken?: string;
+      form_started_at?: number;
+    }
+  ): Promise<boolean> {
     try {
       const res = await apiFetch('/api/leads', {
         method: 'POST',
@@ -684,6 +692,10 @@ export const apiService = {
   async createLead(
     payload: Omit<ProposalLead, 'id' | 'createdAt' | 'status' | 'cartItems'> & {
       cartItems?: Array<{ itemId: string; quantity: number; notes?: string }>;
+      website_hp?: string;
+      hp_field?: string;
+      turnstileToken?: string;
+      form_started_at?: number;
     }
   ): Promise<{ success: boolean; lead?: ProposalLead; error?: string; status?: number }> {
     try {
@@ -714,6 +726,53 @@ export const apiService = {
         success: false,
         status: 0,
         error: err?.message || 'Erro de conexão ao registrar o pedido.'
+      };
+    }
+  },
+
+  // Visitas da vitrine via Google Analytics 4 Data API (somente dados da própria loja)
+  async getStoreAnalyticsVisits(
+    storeId: string,
+    days = 30
+  ): Promise<{
+    success: boolean;
+    configured: boolean;
+    storeSlug?: string;
+    periodLabel: string;
+    visits: number | null;
+    source?: 'ga4_event' | 'ga4_pageview' | 'none';
+    reason?: string;
+  }> {
+    try {
+      const res = await apiFetch(
+        `/api/stores/${encodeURIComponent(storeId)}/analytics-visits?days=${encodeURIComponent(String(days))}`
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          success: false,
+          configured: false,
+          periodLabel: `Últimos ${days} dias`,
+          visits: null,
+          reason: data?.error?.message || data?.error || `Erro ao consultar visitas (HTTP ${res.status}).`
+        };
+      }
+      return {
+        success: true,
+        configured: Boolean(data.configured),
+        storeSlug: data.storeSlug,
+        periodLabel: data.periodLabel || `Últimos ${days} dias`,
+        visits: typeof data.visits === 'number' ? data.visits : null,
+        source: data.source || 'none',
+        reason: data.reason
+      };
+    } catch {
+      return {
+        success: false,
+        configured: false,
+        periodLabel: `Últimos ${days} dias`,
+        visits: null,
+        reason: 'Não foi possível consultar o Google Analytics no momento.'
       };
     }
   },

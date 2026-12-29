@@ -33,8 +33,8 @@ export const tokenRepository = {
               pending.whatsapp,
               pending.phone || '',
               pending.address || '',
-              pending.city || 'Belém',
-              pending.state || 'PA',
+              pending.city || '',
+              pending.state || '',
               pending.expiresAt,
               pending.createdAt || new Date().toISOString()
             ]
@@ -82,8 +82,8 @@ export const tokenRepository = {
               whatsapp: row.whatsapp,
               phone: row.phone || '',
               address: row.address || '',
-              city: row.city || 'Belém',
-              state: row.state || 'PA',
+              city: row.city || '',
+              state: row.state || '',
               expiresAt: Number(row.expires_at_ms),
               createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString()
             };
@@ -127,8 +127,8 @@ export const tokenRepository = {
               whatsapp: row.whatsapp,
               phone: row.phone || '',
               address: row.address || '',
-              city: row.city || 'Belém',
-              state: row.state || 'PA',
+              city: row.city || '',
+              state: row.state || '',
               expiresAt: Number(row.expires_at_ms),
               createdAt: row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString()
             };

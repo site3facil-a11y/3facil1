@@ -86,7 +86,8 @@ describe('Página Sobre a 3facil', () => {
     expect(screen.getByText('Mestrado em Ciência da Computação na UFPA, cursando.')).toBeTruthy();
     expect(screen.getByText('Certificação ITIL Foundation em Gestão de Serviços de TI, PeopleCert e Axelos.')).toBeTruthy();
     expect(screen.getByText('Certificação ISO/IEC 20000 Foundation em Gestão de Serviços de TI.')).toBeTruthy();
-    expect(aboutPage.textContent).toContain('pequeno negócio paraense');
+    expect(aboutPage.textContent).toContain('pequeno negócio de todo o Brasil');
+    expect(aboutPage.textContent).not.toMatch(/paraense/i);
 
     // Convite à degustação abre o cadastro existente
     const ctaButton = screen.getByRole('button', { name: /Testar 3 Meses Grátis/i });

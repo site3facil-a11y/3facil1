@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import { authenticateToken } from '../../middlewares/auth.js';
 import { leadLimiter } from '../middlewares/rateLimiters.js';
+import { verifyAntiBotSubmission } from '../middlewares/antiBot.js';
 import { validateBody } from '../validation/validate.js';
 import {
   createLeadSchema,
@@ -65,6 +66,14 @@ router.post(
   validateBody(createLeadSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
+      const antiBot = await verifyAntiBotSubmission(req, res, {
+        contextLabel: 'Proposta',
+        honeypotErrorMessage: 'Envio de proposta inválido.'
+      });
+      if (!antiBot.allowed) {
+        return;
+      }
+
       const rawLead = req.body as ProposalLead & {
         cartItems?: Array<{ itemId: string; quantity: number; notes?: string }>;
       };

@@ -1013,8 +1013,8 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
           : 'bg-gradient-to-r from-white via-blue-50/50 to-indigo-50/50 border-slate-200 text-slate-900 shadow-slate-200/50'
       }`}>
         <div className="flex items-start sm:items-center space-x-4">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/20 shrink-0">
-            <Building2 className="h-7 w-7" />
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/20 shrink-0">
+            <Building2 className="h-5 w-5" />
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -1077,12 +1077,12 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+          <div className={`relative w-9 h-9 rounded-xl flex items-center justify-center transition ${
             activeTab === 'clients'
               ? 'bg-blue-600 text-white shadow-sm'
               : isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-600'
           }`}>
-            <Users className="h-5 w-5" />
+            <Users className="h-4 w-4" />
             <span className={`absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center shadow-sm ${
               isDark ? 'bg-slate-700 text-slate-100' : 'bg-slate-900 text-white'
             }`}>
@@ -1108,12 +1108,12 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+          <div className={`relative w-9 h-9 rounded-xl flex items-center justify-center transition ${
             activeTab === 'proposals'
               ? 'bg-gradient-to-br from-amber-600 to-orange-600 text-white shadow-sm'
               : isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-600'
           }`}>
-            <MessageSquare className="h-5 w-5" />
+            <MessageSquare className="h-4 w-4" />
             <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center bg-amber-500 text-white shadow-sm">
               {totalLeadsCount}
             </span>
@@ -1137,12 +1137,12 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+          <div className={`relative w-9 h-9 rounded-xl flex items-center justify-center transition ${
             activeTab === 'plans'
               ? 'bg-blue-600 text-white shadow-sm'
               : isDark ? 'bg-blue-500/15 text-blue-400' : 'bg-blue-50 text-blue-600'
           }`}>
-            <CreditCard className="h-5 w-5" />
+            <CreditCard className="h-4 w-4" />
           </div>
           <span className="text-[11px] font-bold leading-tight">
             Clientes & Mensalidades
@@ -1163,12 +1163,12 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+          <div className={`relative w-9 h-9 rounded-xl flex items-center justify-center transition ${
             activeTab === 'databases'
               ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm'
               : isDark ? 'bg-emerald-500/15 text-emerald-400' : 'bg-emerald-50 text-emerald-600'
           }`}>
-            <Database className="h-5 w-5" />
+            <Database className="h-4 w-4" />
             <span className="absolute -top-1 -right-2 px-1 h-[18px] rounded-full text-[9px] font-bold flex items-center justify-center shadow-sm bg-emerald-600 text-white">
               5 DBs
             </span>
@@ -1197,12 +1197,12 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+          <div className={`relative w-9 h-9 rounded-xl flex items-center justify-center transition ${
             activeTab === 'emails'
               ? 'bg-gradient-to-br from-sky-600 to-blue-600 text-white shadow-sm'
               : isDark ? 'bg-sky-500/15 text-sky-400' : 'bg-sky-50 text-sky-600'
           }`}>
-            <Mail className="h-5 w-5" />
+            <Mail className="h-4 w-4" />
           </div>
           <span className="text-[11px] font-bold leading-tight">
             Envio de E-mails & SMTP
@@ -1226,12 +1226,12 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+          <div className={`relative w-9 h-9 rounded-xl flex items-center justify-center transition ${
             activeTab === 'accounts'
               ? 'bg-gradient-to-br from-purple-600 to-indigo-600 text-white shadow-sm'
               : isDark ? 'bg-purple-500/15 text-purple-400' : 'bg-purple-50 text-purple-600'
           }`}>
-            <Key className="h-5 w-5" />
+            <Key className="h-4 w-4" />
             <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center shadow-sm bg-purple-600 text-white">
               {realSystemAccounts.length > 0 ? realSystemAccounts.length : 'DB'}
             </span>
@@ -1259,12 +1259,12 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
           }`}
         >
-          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+          <div className={`relative w-9 h-9 rounded-xl flex items-center justify-center transition ${
             activeTab === 'update'
               ? 'bg-gradient-to-br from-amber-600 to-orange-600 text-white shadow-sm'
               : isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-amber-50 text-amber-600'
           }`}>
-            <RefreshCw className={`h-5 w-5 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`h-4 w-4 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
             {updateStatus?.hasUpdate ? (
               <span className="absolute -top-1 -right-2 px-1 h-[18px] rounded-full text-[9px] font-black flex items-center justify-center bg-red-500 text-white animate-pulse shadow-sm shadow-red-500/50">
                 {updateStatus.commitsBehind > 1 ? updateStatus.commitsBehind : 'Nova'}
@@ -1309,10 +1309,10 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
           }`}
           title="Limpa cache e recarrega dados direto do PostgreSQL"
         >
-          <div className={`relative w-10 h-10 rounded-xl flex items-center justify-center transition ${
+          <div className={`relative w-9 h-9 rounded-xl flex items-center justify-center transition ${
             isDark ? 'bg-rose-500/15 text-rose-400' : 'bg-rose-50 text-rose-600'
           }`}>
-            <RotateCcw className="h-5 w-5" />
+            <RotateCcw className="h-4 w-4" />
           </div>
           <span className="text-[11px] font-bold leading-tight">
             Limpar Cache & Forçar PostgreSQL
@@ -1331,8 +1331,8 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
         }`}>
           <div className="flex items-center justify-between">
             <span className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>MRR Recorrente</span>
-            <div className="p-2 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-400 text-white shadow-xs">
-              <DollarSign className="h-5 w-5" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-400 text-white shadow-xs flex items-center justify-center shrink-0">
+              <DollarSign className="h-4 w-4" />
             </div>
           </div>
           <div className="mt-3">
@@ -1360,8 +1360,8 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
         }`}>
           <div className="flex items-center justify-between">
             <span className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Clientes & Lojas</span>
-            <div className="p-2 rounded-xl bg-gradient-to-br from-blue-600 to-blue-400 text-white shadow-xs">
-              <Users className="h-5 w-5" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-blue-400 text-white shadow-xs flex items-center justify-center shrink-0">
+              <Users className="h-4 w-4" />
             </div>
           </div>
           <div className="mt-3">
@@ -1388,8 +1388,8 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
         }`}>
           <div className="flex items-center justify-between">
             <span className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Catálogo Hospedado</span>
-            <div className="p-2 rounded-xl bg-gradient-to-br from-purple-600 to-purple-400 text-white shadow-xs">
-              <Package className="h-5 w-5" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-purple-600 to-purple-400 text-white shadow-xs flex items-center justify-center shrink-0">
+              <Package className="h-4 w-4" />
             </div>
           </div>
           <div className="mt-3">
@@ -1416,8 +1416,8 @@ export const MasterPlatformManager: React.FC<MasterPlatformManagerProps> = ({
         }`}>
           <div className="flex items-center justify-between">
             <span className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>Propostas Geradas</span>
-            <div className="p-2 rounded-xl bg-gradient-to-br from-amber-600 to-amber-400 text-white shadow-xs">
-              <MessageSquare className="h-5 w-5" />
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-600 to-amber-400 text-white shadow-xs flex items-center justify-center shrink-0">
+              <MessageSquare className="h-4 w-4" />
             </div>
           </div>
           <div className="mt-3">

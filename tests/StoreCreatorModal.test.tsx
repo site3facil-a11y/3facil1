@@ -107,7 +107,7 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
       expect(parseCityAndState('Belo Horizonte - mg')).toEqual({ city: 'Belo Horizonte', state: 'MG' });
       expect(parseCityAndState('Florianópolis, sc')).toEqual({ city: 'Florianópolis', state: 'SC' });
       expect(parseCityAndState('Porto Alegre RS')).toEqual({ city: 'Porto Alegre', state: 'RS' });
-      expect(parseCityAndState('')).toEqual({ city: 'Belém', state: 'PA' });
+      expect(parseCityAndState('')).toEqual({ city: '', state: '' });
     });
   });
 
@@ -330,8 +330,8 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
           expect.objectContaining({
             name: 'Prestação Ágil',
             type: 'servico',
-            city: 'Belém',
-            state: 'PA',
+            city: '',
+            state: '',
           })
         );
         expect(mockUpsertStoreInState).not.toHaveBeenCalled();
@@ -382,8 +382,8 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
             name: 'Serviços & Manutenção Ótima',
             slug: 'servicos_manutencao_otima',
             type: 'servico',
-            city: 'Belém',
-            state: 'PA',
+            city: '',
+            state: '',
           })
         );
         expect(mockUpsertStoreInState).toHaveBeenCalledWith(
@@ -421,11 +421,14 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
       fireEvent.change(screen.getByPlaceholderText(/Mínimo 8 caracteres/i), {
         target: { value: 'Senha123' }
       });
-      fireEvent.change(screen.getByPlaceholderText(/Av\. Nazaré, 1200/i), {
+      fireEvent.change(screen.getByPlaceholderText(/Rua Principal, 123/i), {
         target: { value: 'Av. Brasil, 500 - Centro' }
       });
-      fireEvent.change(screen.getByPlaceholderText(/Belém\/PA/i), {
-        target: { value: 'Campinas/SP' }
+      fireEvent.change(screen.getByLabelText(/^Cidade$/i), {
+        target: { value: 'Campinas' }
+      });
+      fireEvent.change(screen.getByLabelText(/Estado \(UF\)/i), {
+        target: { value: 'SP' }
       });
 
       fireEvent.click(screen.getByRole('button', { name: /Criar Loja/i }));
@@ -445,13 +448,14 @@ describe('StoreCreatorModal - Tratamento de Erros e Usabilidade', () => {
       });
     });
 
-    it('exibe campos Endereço e Cidade/UF e valida senha com mínimo de 8 caracteres', async () => {
+    it('exibe campos Cidade e Estado (UF) em branco para cadastro nacional e valida senha com mínimo de 8 caracteres', async () => {
       render(<StoreCreatorModal isOpen={true} onClose={onCloseMock} />);
 
-      expect(screen.getByPlaceholderText(/Av\. Nazaré, 1200/i)).not.toBeNull();
-      expect(screen.getByPlaceholderText(/Belém\/PA/i)).not.toBeNull();
-      expect((screen.getByPlaceholderText(/Belém\/PA/i) as HTMLInputElement).value).toBe('Belém/PA');
-      expect(screen.queryByPlaceholderText(/^Ex: SP$/i)).toBeNull();
+      expect(screen.getByPlaceholderText(/Rua Principal, 123/i)).not.toBeNull();
+      expect((screen.getByLabelText(/^Cidade$/i) as HTMLInputElement).value).toBe('');
+      expect((screen.getByLabelText(/Estado \(UF\)/i) as HTMLSelectElement).value).toBe('');
+      expect(screen.queryByDisplayValue('Belém/PA')).toBeNull();
+      expect(screen.queryByDisplayValue('Belém')).toBeNull();
 
       fireEvent.change(screen.getByPlaceholderText(/Elite Motors/i), {
         target: { value: 'Loja Oito Digitos' }
