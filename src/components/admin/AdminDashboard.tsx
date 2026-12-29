@@ -1,4 +1,4 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import {
   Package,
   DollarSign,
@@ -43,6 +43,7 @@ import {
 import { LeadStatus, StoreItem, StoreProfile } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
 import { SafeImage } from '../common/SafeImage';
+import { VirtualAttendantAvatar } from '../common/VirtualAttendantAvatar';
 import { PanelSkeleton, ModalSkeleton } from '../common/SuspenseFallbacks';
 import { formatCurrency, formatNumber } from '../../utils/formatters';
 import { formatTrialDateBr } from '../../utils/trial';
@@ -64,9 +65,13 @@ import { BrandLivePreview } from './BrandLivePreview';
 import { StoreLogoUploadField } from './StoreLogoUploadField';
 import { DEMO_DISABLED_BUTTON_CLASS, DEMO_READONLY_TITLE } from '../../utils/demoMode';
 import {
+  ASSISTANT_WELCOME_FEATURES,
+  ASSISTANT_WELCOME_MESSAGE,
   buildAssistantSummary,
   buildPopularItemsRanking,
   getSegmentFunnelLabels,
+  hasSeenAssistantWelcome,
+  markAssistantWelcomeSeen,
   PopularItemsRankingResult,
 } from '../../utils/merchantAssistant';
 
@@ -137,6 +142,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
   const [crmFocusTarget, setCrmFocusTarget] = useState<{ status: LeadStatus; nonce: number } | null>(null);
   const [showAllPopularItems, setShowAllPopularItems] = useState(false);
+  const evaluatedWelcomeStoreRef = useRef<string | null>(null);
+  const [showWelcomeBanner, setShowWelcomeBanner] = useState<boolean>(() =>
+    !readOnly && Boolean(activeStore?.id) && !hasSeenAssistantWelcome(activeStore?.id)
+  );
+
+  useEffect(() => {
+    if (readOnly || !activeStore?.id) {
+      evaluatedWelcomeStoreRef.current = null;
+      setShowWelcomeBanner(false);
+      return;
+    }
+    if (evaluatedWelcomeStoreRef.current !== activeStore.id) {
+      evaluatedWelcomeStoreRef.current = activeStore.id;
+      const firstAccess = !hasSeenAssistantWelcome(activeStore.id);
+      setShowWelcomeBanner(firstAccess);
+      if (firstAccess) {
+        markAssistantWelcomeSeen(activeStore.id);
+      }
+    }
+  }, [activeStore?.id, readOnly]);
 
   // Estados para edição direta das configurações da loja
   const [storeName, setStoreName] = useState(activeStore?.name || '');
@@ -615,58 +640,90 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             : 'bg-white border-slate-200 text-slate-900'
         }`}
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              if (assistantSummary.hasPending) {
-                handleOpenAssistantTarget(assistantSummary.primaryTargetStatus);
-              }
-            }}
-            className={`flex items-start gap-3 text-left flex-1 min-w-0 ${
-              assistantSummary.hasPending ? 'cursor-pointer group' : 'cursor-default'
-            }`}
-          >
-            {assistantSummary.hasPending ? (
-              <Clock className="h-5 w-5 shrink-0 mt-0.5" style={{ color: brandIconColor }} />
-            ) : (
-              <CheckCircle2 className="h-5 w-5 shrink-0 mt-0.5" style={{ color: brandIconColor }} />
-            )}
-            <div className="min-w-0">
+        {showWelcomeBanner && !readOnly ? (
+          <div className="flex flex-col sm:flex-row sm:items-start gap-3.5" data-testid="merchant-assistant-welcome">
+            <VirtualAttendantAvatar className="w-14 h-14 sm:w-16 sm:h-16" />
+            <div className="flex-1 min-w-0">
               <p className={`text-sm font-semibold leading-snug ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                {assistantSummary.message}
+                {ASSISTANT_WELCOME_MESSAGE}
               </p>
-              {assistantSummary.topItemNote && (
-                <p className={`text-xs mt-1 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                  {assistantSummary.topItemNote}
-                </p>
-              )}
-            </div>
-          </button>
-
-          {assistantSummary.hasPending && (
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {assistantSummary.actions.map((action) => (
+              <ul className={`mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
+                {ASSISTANT_WELCOME_FEATURES.map((feature) => (
+                  <li key={feature} className="flex items-start gap-2">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5" style={{ color: brandIconColor }} />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
-                  key={action.key}
                   type="button"
-                  onClick={() => handleOpenAssistantTarget(action.targetStatus)}
+                  onClick={() => {
+                    markAssistantWelcomeSeen(activeStore.id);
+                    setShowWelcomeBanner(false);
+                  }}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
                     isDark
                       ? 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-100'
                       : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
                   }`}
                 >
-                  <span>{action.stageLabel}</span>
-                  <span className={`font-bold tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-                    ({action.count})
-                  </span>
+                  <span>Ver avisos do painel</span>
                   <ArrowRight className="h-3 w-3 shrink-0" />
                 </button>
-              ))}
+              </div>
             </div>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                if (assistantSummary.hasPending) {
+                  handleOpenAssistantTarget(assistantSummary.primaryTargetStatus);
+                }
+              }}
+              className={`flex items-center gap-3.5 text-left flex-1 min-w-0 ${
+                assistantSummary.hasPending ? 'cursor-pointer group' : 'cursor-default'
+              }`}
+            >
+              <VirtualAttendantAvatar className="w-12 h-12 sm:w-14 sm:h-14" />
+              <div className="min-w-0">
+                <p className={`text-sm font-semibold leading-snug ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                  {assistantSummary.message}
+                </p>
+                {assistantSummary.topItemNote && (
+                  <p className={`text-xs mt-1 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                    {assistantSummary.topItemNote}
+                  </p>
+                )}
+              </div>
+            </button>
+
+            {assistantSummary.hasPending && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {assistantSummary.actions.map((action) => (
+                  <button
+                    key={action.key}
+                    type="button"
+                    onClick={() => handleOpenAssistantTarget(action.targetStatus)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ${
+                      isDark
+                        ? 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-100'
+                        : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-800'
+                    }`}
+                  >
+                    <span>{action.stageLabel}</span>
+                    <span className={`font-bold tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+                      ({action.count})
+                    </span>
+                    <ArrowRight className="h-3 w-3 shrink-0" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Aviso de Degustação de 3 Meses (somente para contas com degustação registrada) */}
