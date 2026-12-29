@@ -65,7 +65,6 @@ import { apiService } from '../../services/apiService';
 import {
   normalizeHexColor,
   buildBrandThemeTokens,
-  getContinuousBrandCardTheme,
 } from '../../utils/brandTheme';
 import { BrandLivePreview } from './BrandLivePreview';
 import { StoreLogoUploadField } from './StoreLogoUploadField';
@@ -356,11 +355,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     0
   );
 
-  // Cor da marca escolhida pelo lojista formando uma faixa contínua de degradê nos 5 cartões
+  // Cor da marca escolhida pelo lojista aplicada apenas nos ícones dos cartões (fundo branco limpo)
   const merchantBrandTokens = buildBrandThemeTokens(activeStore?.themeColor || '#2563eb');
-  const kpiCardThemes = [0, 1, 2, 3, 4].map((index) =>
-    getContinuousBrandCardTheme(merchantBrandTokens, index, 5)
-  );
+  const brandIconColor = isDark
+    ? merchantBrandTokens?.accentTextOnDark || '#60a5fa'
+    : merchantBrandTokens?.accentTextOnLight || '#2563eb';
 
   // Filtragem de Itens
   const filteredItems = currentStoreItems.filter((item) => {
@@ -794,7 +793,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </button>
       </div>
 
-      {/* Cards de Métricas Principais (faixa contínua de degradê da cor da marca do lojista, borda neutra) */}
+      {/* Cards de Métricas Principais (brancos e limpos, ícones na cor da marca sem quadro, borda neutra) */}
       <div
         data-testid="merchant-kpi-cards"
         className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4"
@@ -802,83 +801,79 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         
         {/* Card 1: Itens Anunciados */}
         <div
-          style={kpiCardThemes[0].style}
           className={`p-4 rounded-2xl border transition shadow-sm ${
-            isDark ? 'border-slate-800' : 'border-slate-200'
+            isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-white border-slate-200'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-sm font-semibold" style={{ color: kpiCardThemes[0].titleColor }}>Itens Anunciados</span>
-            <Package className={`h-4 w-4 text-white shrink-0 ${kpiCardThemes[0].iconNeedsShadow ? 'drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]' : ''}`} />
+            <span className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Itens Anunciados</span>
+            <Package className="h-4 w-4 shrink-0" style={{ color: brandIconColor }} />
           </div>
-          <div className="text-[26px] sm:text-3xl leading-tight font-bold tabular-nums" style={{ color: kpiCardThemes[0].numberColor }}>{totalItems}</div>
-          <div className="text-xs sm:text-sm mt-1.5 leading-snug" style={{ color: kpiCardThemes[0].subtitleColor }}>
-            <strong className="font-bold" style={{ color: kpiCardThemes[0].positiveColor }}>{activeItems}</strong> disponíveis para venda
+          <div className={`text-[26px] sm:text-3xl leading-tight font-bold tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>{totalItems}</div>
+          <div className={`text-xs sm:text-sm mt-1.5 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            <strong className="font-bold text-emerald-600 dark:text-emerald-400">{activeItems}</strong> disponíveis para venda
           </div>
         </div>
 
         {/* Card 2: Valor do Inventário */}
         <div
-          style={kpiCardThemes[1].style}
           className={`p-4 rounded-2xl border transition shadow-sm ${
-            isDark ? 'border-slate-800' : 'border-slate-200'
+            isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-white border-slate-200'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-sm font-semibold" style={{ color: kpiCardThemes[1].titleColor }}>Valor do Inventário</span>
-            <DollarSign className={`h-4 w-4 text-white shrink-0 ${kpiCardThemes[1].iconNeedsShadow ? 'drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]' : ''}`} />
+            <span className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Valor do Inventário</span>
+            <DollarSign className="h-4 w-4 shrink-0" style={{ color: brandIconColor }} />
           </div>
-          <div className="text-[26px] sm:text-3xl leading-tight font-bold truncate tabular-nums" style={{ color: kpiCardThemes[1].numberColor }}>
+          <div className={`text-[26px] sm:text-3xl leading-tight font-bold truncate tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>
             {formatCurrency(totalValue)}
           </div>
-          <div className="text-xs sm:text-sm mt-1.5 leading-snug" style={{ color: kpiCardThemes[1].subtitleColor }}>
+          <div className={`text-xs sm:text-sm mt-1.5 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
             Soma dos preços anunciados
           </div>
         </div>
 
         {/* Card 3: Propostas Recebidas */}
         <div
-          style={kpiCardThemes[2].style}
           className={`p-4 rounded-2xl border transition shadow-sm ${
-            isDark ? 'border-slate-800' : 'border-slate-200'
+            isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-white border-slate-200'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-sm font-semibold" style={{ color: kpiCardThemes[2].titleColor }}>
+            <span className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
               {isProduto ? 'Pedidos Recebidos' : isServico ? 'Agendamentos Recebidos' : 'Propostas Recebidas'}
             </span>
             {isProduto ? (
-              <ShoppingBag className={`h-4 w-4 text-white shrink-0 ${kpiCardThemes[2].iconNeedsShadow ? 'drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]' : ''}`} />
+              <ShoppingBag className="h-4 w-4 shrink-0" style={{ color: brandIconColor }} />
             ) : isServico ? (
-              <Calendar className={`h-4 w-4 text-white shrink-0 ${kpiCardThemes[2].iconNeedsShadow ? 'drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]' : ''}`} />
+              <Calendar className="h-4 w-4 shrink-0" style={{ color: brandIconColor }} />
             ) : (
-              <Mail className={`h-4 w-4 text-white shrink-0 ${kpiCardThemes[2].iconNeedsShadow ? 'drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]' : ''}`} />
+              <Mail className="h-4 w-4 shrink-0" style={{ color: brandIconColor }} />
             )}
           </div>
-          <div className="text-[26px] sm:text-3xl leading-tight font-bold tabular-nums" style={{ color: kpiCardThemes[2].numberColor }}>{totalLeads}</div>
-          <div className="text-xs sm:text-sm mt-1.5 leading-snug" style={{ color: kpiCardThemes[2].subtitleColor }}>
-            <strong className="font-bold" style={{ color: kpiCardThemes[2].alertColor }}>{newLeads} novos</strong> {isProduto ? 'pedidos pendentes' : isServico ? 'agendamentos pendentes' : 'leads pendentes'}
+          <div className={`text-[26px] sm:text-3xl leading-tight font-bold tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>{totalLeads}</div>
+          <div className={`text-xs sm:text-sm mt-1.5 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+            <strong className="font-bold text-rose-600 dark:text-rose-400">{newLeads} novos</strong> {isProduto ? 'pedidos pendentes' : isServico ? 'agendamentos pendentes' : 'leads pendentes'}
           </div>
         </div>
 
         {/* Card 4: Finalizado (Propostas Concluídas do CRM no mês) */}
         <div
           data-testid="merchant-closed-card"
-          style={kpiCardThemes[3].style}
           className={`p-4 rounded-2xl border transition shadow-sm ${
-            isDark ? 'border-slate-800' : 'border-slate-200'
+            isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-white border-slate-200'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-sm font-semibold" style={{ color: kpiCardThemes[3].titleColor }}>Finalizado</span>
-            <Key className={`h-4 w-4 text-white shrink-0 ${kpiCardThemes[3].iconNeedsShadow ? 'drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]' : ''}`} />
+            <span className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Finalizado</span>
+            <Key className="h-4 w-4 shrink-0" style={{ color: brandIconColor }} />
           </div>
-          <div className="text-[26px] sm:text-3xl leading-tight font-bold tabular-nums" style={{ color: kpiCardThemes[3].numberColor }}>
+          <div className={`text-[26px] sm:text-3xl leading-tight font-bold tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>
             {closedMonthCount}
           </div>
-          <div className="text-xs sm:text-sm mt-1.5 leading-snug" style={{ color: kpiCardThemes[3].subtitleColor }}>
+          <div className={`text-xs sm:text-sm mt-1.5 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
             {closedMonthCount === 1 ? 'fechada no mês' : 'fechadas no mês'} ·{' '}
-            <strong className="font-semibold tabular-nums" style={{ color: kpiCardThemes[3].numberColor }}>
+            <strong className={`font-semibold tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>
               {formatCurrency(closedMonthValue)}
             </strong>
           </div>
@@ -887,23 +882,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         {/* Card 5: Visitas à Loja (Google Analytics somente desta loja) */}
         <div
           data-testid="merchant-visits-card"
-          style={kpiCardThemes[4].style}
           className={`p-4 rounded-2xl border transition shadow-sm col-span-2 md:col-span-1 ${
-            isDark ? 'border-slate-800' : 'border-slate-200'
+            isDark ? 'bg-slate-900/60 border-slate-800' : 'bg-white border-slate-200'
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-sm font-semibold" style={{ color: kpiCardThemes[4].titleColor }}>Visitas à Loja</span>
-            <BarChart3 className={`h-4 w-4 text-white shrink-0 ${kpiCardThemes[4].iconNeedsShadow ? 'drop-shadow-[0_1px_2px_rgba(15,23,42,0.45)]' : ''}`} />
+            <span className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>Visitas à Loja</span>
+            <BarChart3 className="h-4 w-4 shrink-0" style={{ color: brandIconColor }} />
           </div>
-          <div className="text-[26px] sm:text-3xl leading-tight font-bold tabular-nums" style={{ color: kpiCardThemes[4].numberColor }}>
+          <div className={`text-[26px] sm:text-3xl leading-tight font-bold tabular-nums ${isDark ? 'text-white' : 'text-slate-900'}`}>
             {storeVisitsState.loading
               ? '...'
               : storeVisitsState.visits !== null
                 ? formatNumber(storeVisitsState.visits)
                 : '—'}
           </div>
-          <div className="text-xs sm:text-sm mt-1.5 leading-snug" style={{ color: kpiCardThemes[4].subtitleColor }}>
+          <div className={`text-xs sm:text-sm mt-1.5 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
             {storeVisitsState.periodLabel}
             {!storeVisitsState.loading && !storeVisitsState.configured && (
               <span className="block opacity-80">Integração GA4 pendente</span>
