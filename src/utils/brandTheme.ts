@@ -188,3 +188,75 @@ export function getBrandIconGradientStyle(
     color: tokens.textColor,
   };
 }
+
+export interface ContinuousBrandCardTheme {
+  startColor: string;
+  endColor: string;
+  midpointColor: string;
+  isDarkBackground: boolean;
+  style: React.CSSProperties;
+  titleColor: string;
+  numberColor: string;
+  subtitleColor: string;
+  positiveColor: string;
+  alertColor: string;
+  iconNeedsShadow: boolean;
+}
+
+/**
+ * Generates the slice theme for one card in a continuous horizontal brand gradient band
+ * spanning `total` side-by-side cards: card 0 starts at the full saturated brand color
+ * and each subsequent card picks up seamlessly where the previous card ended, fading to
+ * a very light tint on the final card while keeping readable text contrast on every card.
+ */
+export function getContinuousBrandCardTheme(
+  tokens: BrandThemeTokens | null,
+  index: number,
+  total = 5
+): ContinuousBrandCardTheme {
+  const baseColor = tokens?.color || DEFAULT_STORE_THEME_COLOR;
+  const count = Math.max(1, total);
+  const clampedIndex = Math.max(0, Math.min(count - 1, index));
+
+  // Progress curve: rich & saturated at start, progressively lighter toward the final card
+  const defaultStops = [0, 0.14, 0.34, 0.56, 0.76, 0.92];
+  const stopAt = (boundary: number) => {
+    if (count === 5 && boundary >= 0 && boundary <= 5) {
+      return defaultStops[boundary];
+    }
+    const ratio = boundary / count;
+    return Math.min(0.92, ratio * 0.92);
+  };
+
+  const startMix = stopAt(clampedIndex);
+  const endMix = stopAt(clampedIndex + 1);
+  const midMix = (startMix + endMix) / 2;
+
+  const startColor = shiftHexLuminance(baseColor, startMix);
+  const endColor = shiftHexLuminance(baseColor, endMix);
+  const midpointColor = shiftHexLuminance(baseColor, midMix);
+
+  const midpointText = getContrastTextColor(midpointColor);
+  const isDarkBackground = midpointText === '#ffffff';
+
+  const brandDarkAccent = getRelativeLuminance(baseColor) > 0.45
+    ? shiftHexLuminance(baseColor, -0.58)
+    : shiftHexLuminance(baseColor, -0.16);
+
+  return {
+    startColor,
+    endColor,
+    midpointColor,
+    isDarkBackground,
+    style: {
+      background: `linear-gradient(90deg, ${startColor} 0%, ${endColor} 100%)`,
+    },
+    titleColor: isDarkBackground ? 'rgba(255, 255, 255, 0.94)' : '#1e293b',
+    numberColor: isDarkBackground ? '#ffffff' : brandDarkAccent,
+    subtitleColor: isDarkBackground ? 'rgba(255, 255, 255, 0.88)' : '#334155',
+    positiveColor: isDarkBackground ? '#ffffff' : '#047857',
+    alertColor: isDarkBackground ? '#ffffff' : '#be123c',
+    iconNeedsShadow: !isDarkBackground,
+  };
+}
+

@@ -358,10 +358,13 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
 
     const merchantKpiCards = Array.from(kpis.children) as HTMLElement[];
     expect(merchantKpiCards.length).toBe(5);
+    const backgrounds = merchantKpiCards.map((card) => card.style.background);
+    expect(new Set(backgrounds).size).toBe(5);
     merchantKpiCards.forEach((card) => {
       expect(card.className).not.toMatch(COLORED_BORDER_STRIP_REGEX);
       expect(card.className).toContain('border-slate-200');
       expect(card.style.background).toContain('linear-gradient');
+      expect(card.style.background).toContain('90deg');
       expect(card.querySelector('.w-9.h-9')).toBeNull();
       const iconSvg = card.querySelector('svg');
       expect(iconSvg).not.toBeNull();
@@ -371,6 +374,17 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
       expect(card.querySelector('.sm\\:text-3xl')).not.toBeNull();
       expect(card.querySelector('.sm\\:text-sm')).not.toBeNull();
     });
+    // Primeiro cartão começa na cor forte da marca (#2563eb = rgb(37, 99, 235))
+    expect(backgrounds[0]).toContain('rgb(37, 99, 235)');
+    // Cada cartão continua exatamente na cor onde o anterior terminou
+    const extractStops = (bg: string) => bg.match(/rgb\(\d+,\s*\d+,\s*\d+\)/g) || [];
+    for (let i = 0; i < 4; i++) {
+      const currentStops = extractStops(backgrounds[i]);
+      const nextStops = extractStops(backgrounds[i + 1]);
+      expect(currentStops.length).toBe(2);
+      expect(nextStops.length).toBe(2);
+      expect(nextStops[0]).toBe(currentStops[1]);
+    }
 
     const merchantItemsNumber = merchantKpiCards[0].querySelector('.sm\\:text-3xl');
     expect(merchantItemsNumber?.textContent).toContain('1');
