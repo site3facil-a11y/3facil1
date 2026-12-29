@@ -20,10 +20,8 @@ import {
   Send, 
   Sparkles, 
   Check, 
-  Layers, 
   Phone, 
   Mail, 
-  Filter, 
   Eye, 
   ShieldCheck, 
   QrCode, 
@@ -34,18 +32,13 @@ import {
   ShoppingBag,
   Briefcase,
   Store,
-  FileText,
   Database,
-  HardDrive,
   Download,
   RefreshCw,
   Server,
   GitBranch,
   GitPullRequest,
   ArrowUpCircle,
-  Sparkle,
-  Upload,
-  Lock,
   Key,
   EyeOff,
   RotateCcw,
@@ -56,7 +49,7 @@ import {
 import { StoreProfile, StoreType, SaaSPlanTier, SubscriptionStatus } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
 import { formatCurrency } from '../../utils/formatters';
-import { apiService, EmailStatusResponse, DiagnosticResponse, ConfigSource } from '../../services/apiService';
+import { apiService, EmailStatusResponse, DiagnosticResponse } from '../../services/apiService';
 import { BillingControlPanel } from './BillingControlPanel';
 import {
   SINGLE_PLAN_FEE,

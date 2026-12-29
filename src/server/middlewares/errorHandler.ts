@@ -2,7 +2,6 @@ import { Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 import { ZodError } from 'zod';
 import { AppError } from '../errors/AppError.js';
-import { env } from '../config/env.js';
 
 export const errorHandler = (
   err: any,

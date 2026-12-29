@@ -2,7 +2,6 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { pool, isPostgresAvailable } from './postgres.js';
 import { diskStorage, UserAccount } from './diskStorage.js';
-import { INITIAL_STORES } from '../src/data/demoStores.js';
 
 const BCRYPT_ROUNDS = 12;
 

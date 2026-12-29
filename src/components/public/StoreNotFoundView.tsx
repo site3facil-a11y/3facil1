@@ -1,5 +1,5 @@
 import React from 'react';
-import { Store, ArrowLeft, Search, ShoppingBag } from 'lucide-react';
+import { Store, ArrowLeft } from 'lucide-react';
 import { useStoreContext } from '../../context/StoreContext';
 
 interface StoreNotFoundViewProps {

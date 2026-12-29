@@ -1,30 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
-  Plus, 
   Trash2, 
   Image as ImageIcon, 
-  Sparkles, 
-  DollarSign, 
   Check, 
   Car, 
   Home, 
   ShoppingBag, 
   Briefcase,
-  Shield,
-  Calendar,
   Upload,
   Building2,
   KeyRound,
   Tag,
   Bath,
-  Coins,
   ArrowLeft,
   ArrowRight,
   Loader2,
   AlertCircle
 } from 'lucide-react';
-import { StoreItem, StoreProfile, StoreType } from '../../types/store';
+import { StoreItem, StoreProfile } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
 import { formatCurrency } from '../../utils/formatters';
 import { CurrencyInput } from '../common/CurrencyInput';

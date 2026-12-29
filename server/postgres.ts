@@ -1,7 +1,7 @@
 import fs from 'fs';
 import pg from 'pg';
 import { INITIAL_STORES, INITIAL_ITEMS, INITIAL_LEADS, DEFAULT_PLATFORM_SETTINGS } from '../src/data/demoStores.js';
-import { StoreProfile, StoreItem, ProposalLead, VehicleItem, RealEstateItem, ProductItem, ServiceItem } from '../src/types/store.js';
+import { VehicleItem, RealEstateItem, ProductItem, ServiceItem } from '../src/types/store.js';
 
 const { Pool } = pg;
 

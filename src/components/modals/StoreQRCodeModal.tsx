@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, QrCode, Copy, Check, Download, Printer, ExternalLink, Sparkles } from 'lucide-react';
+import { X, QrCode, Copy, Check, Download, Printer, Sparkles } from 'lucide-react';
 import { StoreProfile } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
 

@@ -9,13 +9,7 @@ import {
   Check, 
   Printer, 
   FileText, 
-  DollarSign, 
-  User, 
-  Phone, 
   Calendar,
-  Sparkles,
-  ArrowRight,
-  Clock,
   ShoppingBag,
   Truck,
   Store,
@@ -23,11 +17,7 @@ import {
   Plus,
   Minus,
   Car,
-  Home,
-  Briefcase,
-  Wrench,
-  CheckSquare,
-  Shield
+  Home
 } from 'lucide-react';
 import { StoreItem, StoreProfile, ProposalLead } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';

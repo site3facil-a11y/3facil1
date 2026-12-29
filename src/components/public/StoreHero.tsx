@@ -1,17 +1,12 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import {
   Phone,
-  Mail,
   MapPin,
   Instagram,
   ShieldCheck,
-  Sparkles,
   Search,
   MessageCircle,
-  Building2,
-  Car,
   ShoppingBag,
-  Briefcase,
   QrCode,
   Pencil,
   PackageCheck

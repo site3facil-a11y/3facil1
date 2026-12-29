@@ -1,5 +1,5 @@
 import React from 'react';
-import { Filter, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { StoreType } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
 

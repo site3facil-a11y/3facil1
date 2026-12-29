@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { X, Download, Share2, Sparkles, Image, Check, Smartphone } from 'lucide-react';
+import { X, Download, Share2, Sparkles, Smartphone } from 'lucide-react';
 import { StoreItem, StoreProfile } from '../../types/store';
 import { formatCurrency, formatNumber } from '../../utils/formatters';
 import { useStoreContext } from '../../context/StoreContext';

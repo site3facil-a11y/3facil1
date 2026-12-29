@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { pool, isPostgresAvailable } from '../../../server/postgres.js';
 import { diskStorage } from '../../../server/diskStorage.js';
 import { DEFAULT_PLATFORM_SETTINGS } from '../../data/demoStores.js';
-import { StoreProfile, StoreItem } from '../../types/store.js';
+import { StoreItem } from '../../types/store.js';
 import { normalizeStoreType, normalizeStateUF } from '../validation/schemas.js';
 import { optionalAuthenticateToken } from '../../middlewares/auth.js';
 import { storeRepository } from '../repositories/storeRepository.js';

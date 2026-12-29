@@ -2,7 +2,6 @@ import React, { useState, useEffect, lazy, Suspense } from 'react';
 import {
   Package,
   DollarSign,
-  Users,
   Sparkles,
   Plus,
   Search,
@@ -14,7 +13,6 @@ import {
   Eye,
   CheckCircle2,
   Clock,
-  Archive,
   Download,
   Upload,
   RefreshCw,
@@ -23,34 +21,28 @@ import {
   Home,
   ShoppingBag,
   Briefcase,
-  Layers,
-  ArrowUpRight,
-  Filter,
   Key,
   Phone,
   Lock,
   Globe,
   Palette,
-  Image as ImageIcon,
   MapPin,
   Save,
   ShieldCheck,
   Building,
-  Truck,
   Store as StoreIcon,
   Calendar,
-  Wrench,
   Kanban,
   Instagram,
   X,
   AlertTriangle,
   BarChart3
 } from 'lucide-react';
-import { StoreItem, StoreProfile, ProposalLead } from '../../types/store';
+import { StoreItem, StoreProfile } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
 import { SafeImage } from '../common/SafeImage';
 import { PanelSkeleton, ModalSkeleton } from '../common/SuspenseFallbacks';
-import { formatCurrency, formatNumber, generateProposalWhatsAppLink } from '../../utils/formatters';
+import { formatCurrency, formatNumber } from '../../utils/formatters';
 import { formatTrialDateBr } from '../../utils/trial';
 import { getBelemCurrentMonth, getBelemMonthFromDate } from '../../utils/billing';
 import {
@@ -130,7 +122,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     onTabChange?.(tab);
   };
   const [searchTerm, setSearchTerm] = useState('');
-  const [leadStatusFilter, setLeadStatusFilter] = useState<string>('todos');
   const [importText, setImportText] = useState('');
   const [importStatus, setImportStatus] = useState<string | null>(null);
   const [instagramModalItem, setInstagramModalItem] = useState<StoreItem | null>(null);
@@ -369,12 +360,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       (item.itemType === 'produto' && (item.sku || '').toLowerCase().includes(searchTerm.toLowerCase())) ||
       (item.itemType === 'servico' && (item.category || '').toLowerCase().includes(searchTerm.toLowerCase()));
     return matchText;
-  });
-
-  // Filtragem de Leads
-  const filteredLeads = currentStoreLeads.filter((lead) => {
-    if (leadStatusFilter !== 'todos' && lead.status !== leadStatusFilter) return false;
-    return true;
   });
 
   const handleExport = () => {

@@ -5,7 +5,6 @@ import {
   Server, 
   Boxes, 
   Award, 
-  ShieldCheck, 
   BadgeCheck, 
   Cpu, 
   CheckCircle2,

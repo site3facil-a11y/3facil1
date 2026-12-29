@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { 
   Store, 
-  Layers, 
   Settings, 
   Eye, 
   Plus, 
@@ -17,10 +16,7 @@ import {
   Sun,
   Moon,
   LogIn,
-  LogOut,
-  User,
-  ShieldCheck,
-  Shield
+  LogOut
 } from 'lucide-react';
 import { useStoreContext } from '../../context/StoreContext';
 import { StoreType } from '../../types/store';

@@ -10,7 +10,6 @@ import {
   ItemCard
 } from './ItemCard';
 import {
-  StoreProfile,
   StoreItem
 } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
@@ -18,22 +17,14 @@ import { ModalSkeleton } from '../common/SuspenseFallbacks';
 import {
   MessageCircle,
   PackageSearch,
-  Sparkles,
-  PhoneCall,
-  Mail,
-  HelpCircle,
-  Car,
-  Home,
   ShoppingBag,
-  Briefcase,
-  KeyRound,
   QrCode,
   ShieldCheck,
   Lock,
   FileText,
   PackageCheck
 } from 'lucide-react';
-import { generateGeneralWhatsAppLink, generateWhatsAppLeadLink, formatCurrency } from '../../utils/formatters';
+import { generateWhatsAppLeadLink, formatCurrency } from '../../utils/formatters';
 import { useStoreCart } from '../../hooks/useStoreCart';
 import { trackItemOpen, trackProposalSent } from '../../utils/analytics';
 import {
@@ -321,8 +312,6 @@ export const PublicStoreView: React.FC<PublicStoreViewProps> = ({
     () => currentStoreItems.filter((item) => (item.status as string) !== 'inativo' && item.status !== 'pausado').length,
     [currentStoreItems]
   );
-
-  const generalWaUrl = activeStore.whatsapp ? generateGeneralWhatsAppLink(activeStore) : '#';
 
   return (
     <div className="space-y-6 pb-8 sm:pb-6">

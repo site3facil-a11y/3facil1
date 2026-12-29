@@ -12,13 +12,8 @@ import {
   Smartphone, 
   ShieldCheck, 
   QrCode, 
-  Zap, 
-  Layers, 
-  DollarSign, 
   ExternalLink,
   ChevronRight,
-  TrendingUp,
-  Clock,
   Palette
 } from 'lucide-react';
 import { useStoreContext } from '../../context/StoreContext';

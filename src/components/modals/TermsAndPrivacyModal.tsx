@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, ShieldCheck, FileText, Lock, CheckCircle2, Mail, ExternalLink } from 'lucide-react';
+import { X, ShieldCheck, FileText, Lock, CheckCircle2 } from 'lucide-react';
 import { useStoreContext } from '../../context/StoreContext';
 
 interface TermsAndPrivacyModalProps {

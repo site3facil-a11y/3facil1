@@ -4,10 +4,6 @@ import {
   LogIn, 
   Store, 
   ShieldCheck, 
-  Car, 
-  Home, 
-  ShoppingBag, 
-  Briefcase,
   KeyRound,
   Eye,
   EyeOff,
@@ -18,7 +14,6 @@ import {
   Mail
 } from 'lucide-react';
 import { useStoreContext } from '../../context/StoreContext';
-import { StoreType } from '../../types/store';
 import { apiService } from '../../services/apiService';
 
 interface LoginModalProps {

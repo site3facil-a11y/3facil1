@@ -6,7 +6,7 @@ import { authenticateToken } from '../../middlewares/auth.js';
 import { validateBody } from '../validation/validate.js';
 import { createItemSchema } from '../validation/schemas.js';
 import { itemRepository, SupportedItemType } from '../repositories/itemRepository.js';
-import { pool, isPostgresAvailable } from '../../../server/postgres.js';
+import { isPostgresAvailable } from '../../../server/postgres.js';
 import { diskStorage } from '../../../server/diskStorage.js';
 import { AppError } from '../errors/AppError.js';
 import { StoreItem } from '../../types/store.js';

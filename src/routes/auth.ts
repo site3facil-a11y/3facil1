@@ -7,7 +7,6 @@ import {
   generateToken, 
   findUserByEmail, 
   findUserById, 
-  registerAccount, 
   updateLoginAttempts, 
   DUMMY_HASH 
 } from '../../server/authService.js';
@@ -31,7 +30,6 @@ import {
   formatRetryMinutes,
   sendRateLimitResponse,
 } from '../server/middlewares/rateLimiters.js';
-import { getClientIp } from '../server/utils/clientIp.js';
 import { computeTrialWindow, formatTrialDateBr } from '../utils/trial.js';
 
 const router = Router();

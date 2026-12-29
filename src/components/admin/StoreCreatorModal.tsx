@@ -15,7 +15,6 @@ import {
   AlertCircle,
   Loader2,
   Mail,
-  ShieldCheck,
   Globe
 } from 'lucide-react';
 import { StoreType, StoreProfile } from '../../types/store';

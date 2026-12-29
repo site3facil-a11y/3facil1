@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { StoreItem, StoreProfile } from '../../types/store';
-import { formatCurrency, formatNumber, getDefaultImageForItem, normalizeImageUrl } from '../../utils/formatters';
+import { formatCurrency, getDefaultImageForItem, normalizeImageUrl } from '../../utils/formatters';
 import { MessageCircle, X, ShieldCheck, ArrowRight, User, Phone } from 'lucide-react';
 
 interface WhatsAppLeadModalProps {

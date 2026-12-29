@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, Store, Trash2, Eye, EyeOff, ShieldCheck, Phone, Mail, MapPin, Palette } from 'lucide-react';
+import { X, Save, Store, Trash2, ShieldCheck, Palette } from 'lucide-react';
 import { StoreProfile } from '../../types/store';
 import { useStoreContext } from '../../context/StoreContext';
 import {
