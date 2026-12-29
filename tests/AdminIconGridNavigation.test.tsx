@@ -349,7 +349,8 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
     expect(screen.getByText(/Itens Anunciados/i)).not.toBeNull();
     expect(screen.getByText(/Valor do Inventário/i)).not.toBeNull();
     expect(screen.getByText(/Propostas Recebidas/i)).not.toBeNull();
-    expect(screen.getByText(/Chave na Mão/i)).not.toBeNull();
+    expect(screen.getByText(/Finalizado/i)).not.toBeNull();
+    expect(screen.queryByText(/Chave na Mão/i)).toBeNull();
     expect(screen.queryByText(/Canais de Conversão/i)).toBeNull();
     expect(screen.queryByText(/WhatsApp & E-mail/i)).toBeNull();
     expect(screen.getByText(/Visitas à Loja/i)).not.toBeNull();
@@ -372,7 +373,7 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
     expect(merchantInventoryNumber?.textContent).toMatch(/R\$\s*150/i);
     const merchantProposalsNumber = merchantKpiCards[2].querySelector('.text-2xl');
     expect(merchantProposalsNumber?.textContent).toContain('3');
-    expect(merchantKpiCards[3].textContent).toContain('Chave na Mão');
+    expect(merchantKpiCards[3].textContent).toContain('Finalizado');
     expect(merchantKpiCards[3].textContent).toContain('fechada');
     expect(merchantKpiCards[4].textContent).toContain('Visitas à Loja');
     expect(merchantKpiCards[4].textContent).toContain('Últimos 30 dias');

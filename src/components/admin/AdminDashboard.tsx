@@ -343,7 +343,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const totalLeads = currentStoreLeads.length;
   const newLeads = currentStoreLeads.filter((l) => l.status === 'novo').length;
 
-  // Propostas concluídas do CRM ("Chave na Mão") no mês corrente
+  // Propostas concluídas do CRM ("Finalizado") no mês corrente
   const currentMonthKey = getBelemCurrentMonth();
   const closedMonthLeads = currentStoreLeads.filter(
     (l) => l.status === 'fechado' && getBelemMonthFromDate(l.createdAt) === currentMonthKey
@@ -818,7 +818,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           </div>
         </div>
 
-        {/* Card 4: Chave na Mão (Propostas Concluídas do CRM no mês) */}
+        {/* Card 4: Finalizado (Propostas Concluídas do CRM no mês) */}
         <div
           data-testid="merchant-closed-card"
           style={brandCardStyle}
@@ -827,7 +827,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Chave na Mão</span>
+            <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Finalizado</span>
             <div style={brandIconStyle} className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-xs">
               <Key className="h-4 w-4" />
             </div>
