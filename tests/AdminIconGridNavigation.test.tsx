@@ -366,13 +366,17 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
       const iconSvg = card.querySelector('svg');
       expect(iconSvg).not.toBeNull();
       expect(iconSvg?.getAttribute('class')).toContain('text-white');
+      const titleEl = card.querySelector('span.text-sm');
+      expect(titleEl).not.toBeNull();
+      expect(card.querySelector('.sm\\:text-3xl')).not.toBeNull();
+      expect(card.querySelector('.sm\\:text-sm')).not.toBeNull();
     });
 
-    const merchantItemsNumber = merchantKpiCards[0].querySelector('.text-2xl');
+    const merchantItemsNumber = merchantKpiCards[0].querySelector('.sm\\:text-3xl');
     expect(merchantItemsNumber?.textContent).toContain('1');
-    const merchantInventoryNumber = merchantKpiCards[1].querySelector('.text-2xl');
+    const merchantInventoryNumber = merchantKpiCards[1].querySelector('.sm\\:text-3xl');
     expect(merchantInventoryNumber?.textContent).toMatch(/R\$\s*150/i);
-    const merchantProposalsNumber = merchantKpiCards[2].querySelector('.text-2xl');
+    const merchantProposalsNumber = merchantKpiCards[2].querySelector('.sm\\:text-3xl');
     expect(merchantProposalsNumber?.textContent).toContain('3');
     expect(merchantKpiCards[3].textContent).toContain('Finalizado');
     expect(merchantKpiCards[3].textContent).toContain('fechada');

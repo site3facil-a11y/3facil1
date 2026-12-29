@@ -763,11 +763,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Itens Anunciados</span>
+            <span className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Itens Anunciados</span>
             <Package className="h-4 w-4 text-white shrink-0" />
           </div>
-          <div className="text-2xl font-bold tabular-nums" style={{ color: brandAccentText }}>{totalItems}</div>
-          <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+          <div className="text-[26px] sm:text-3xl leading-tight font-bold tabular-nums" style={{ color: brandAccentText }}>{totalItems}</div>
+          <div className={`text-xs sm:text-sm mt-1.5 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
             <strong className="text-emerald-600 dark:text-emerald-400">{activeItems}</strong> disponíveis para venda
           </div>
         </div>
@@ -780,13 +780,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Valor do Inventário</span>
+            <span className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Valor do Inventário</span>
             <DollarSign className="h-4 w-4 text-white shrink-0" />
           </div>
-          <div className="text-2xl font-bold truncate tabular-nums" style={{ color: brandAccentText }}>
+          <div className="text-[26px] sm:text-3xl leading-tight font-bold truncate tabular-nums" style={{ color: brandAccentText }}>
             {formatCurrency(totalValue)}
           </div>
-          <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+          <div className={`text-xs sm:text-sm mt-1.5 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
             Soma dos preços anunciados
           </div>
         </div>
@@ -799,13 +799,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+            <span className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               {isProduto ? 'Pedidos Recebidos' : isServico ? 'Agendamentos Recebidos' : 'Propostas Recebidas'}
             </span>
             {isProduto ? <ShoppingBag className="h-4 w-4 text-white shrink-0" /> : isServico ? <Calendar className="h-4 w-4 text-white shrink-0" /> : <Mail className="h-4 w-4 text-white shrink-0" />}
           </div>
-          <div className="text-2xl font-bold tabular-nums" style={{ color: brandAccentText }}>{totalLeads}</div>
-          <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+          <div className="text-[26px] sm:text-3xl leading-tight font-bold tabular-nums" style={{ color: brandAccentText }}>{totalLeads}</div>
+          <div className={`text-xs sm:text-sm mt-1.5 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
             <strong className="text-rose-600 dark:text-rose-400">{newLeads} novos</strong> {isProduto ? 'pedidos pendentes' : isServico ? 'agendamentos pendentes' : 'leads pendentes'}
           </div>
         </div>
@@ -819,13 +819,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Finalizado</span>
+            <span className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Finalizado</span>
             <Key className="h-4 w-4 text-white shrink-0" />
           </div>
-          <div className="text-2xl font-bold tabular-nums" style={{ color: brandAccentText }}>
+          <div className="text-[26px] sm:text-3xl leading-tight font-bold tabular-nums" style={{ color: brandAccentText }}>
             {closedMonthCount}
           </div>
-          <div className={`text-[11px] mt-1 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+          <div className={`text-xs sm:text-sm mt-1.5 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
             {closedMonthCount === 1 ? 'fechada no mês' : 'fechadas no mês'} ·{' '}
             <strong className="font-semibold tabular-nums" style={{ color: brandAccentText }}>
               {formatCurrency(closedMonthValue)}
@@ -842,17 +842,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           }`}
         >
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Visitas à Loja</span>
+            <span className={`text-sm font-semibold ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Visitas à Loja</span>
             <BarChart3 className="h-4 w-4 text-white shrink-0" />
           </div>
-          <div className="text-2xl font-bold tabular-nums" style={{ color: brandAccentText }}>
+          <div className="text-[26px] sm:text-3xl leading-tight font-bold tabular-nums" style={{ color: brandAccentText }}>
             {storeVisitsState.loading
               ? '...'
               : storeVisitsState.visits !== null
                 ? formatNumber(storeVisitsState.visits)
                 : '—'}
           </div>
-          <div className={`text-[11px] mt-1 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+          <div className={`text-xs sm:text-sm mt-1.5 leading-snug ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
             {storeVisitsState.periodLabel}
             {!storeVisitsState.loading && !storeVisitsState.configured && (
               <span className="block opacity-80">Integração GA4 pendente</span>
