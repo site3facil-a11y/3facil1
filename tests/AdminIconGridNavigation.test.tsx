@@ -362,9 +362,10 @@ describe('Navegação em Grade de Ícones (Painel Master e Painel do Lojista)', 
       expect(card.className).not.toMatch(COLORED_BORDER_STRIP_REGEX);
       expect(card.className).toContain('border-slate-200');
       expect(card.style.background).toContain('linear-gradient');
-      const iconBox = card.querySelector('.w-9.h-9') as HTMLElement | null;
-      expect(iconBox).not.toBeNull();
-      expect(iconBox?.style.background).toContain('linear-gradient');
+      expect(card.querySelector('.w-9.h-9')).toBeNull();
+      const iconSvg = card.querySelector('svg');
+      expect(iconSvg).not.toBeNull();
+      expect(iconSvg?.getAttribute('class')).toContain('text-white');
     });
 
     const merchantItemsNumber = merchantKpiCards[0].querySelector('.text-2xl');

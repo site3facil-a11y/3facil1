@@ -66,7 +66,6 @@ import {
   normalizeHexColor,
   buildBrandThemeTokens,
   getBrandCardGradientStyle,
-  getBrandIconGradientStyle,
 } from '../../utils/brandTheme';
 import { BrandLivePreview } from './BrandLivePreview';
 import { StoreLogoUploadField } from './StoreLogoUploadField';
@@ -357,7 +356,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   // Cor da marca escolhida pelo lojista para o degradê dos cartões do painel
   const merchantBrandTokens = buildBrandThemeTokens(activeStore?.themeColor || '#2563eb');
   const brandCardStyle = getBrandCardGradientStyle(merchantBrandTokens, isDark);
-  const brandIconStyle = getBrandIconGradientStyle(merchantBrandTokens);
   const brandAccentText = isDark
     ? merchantBrandTokens?.accentTextOnDark || '#60a5fa'
     : merchantBrandTokens?.accentTextOnLight || '#2563eb';
@@ -766,9 +764,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         >
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Itens Anunciados</span>
-            <div style={brandIconStyle} className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-xs">
-              <Package className="h-4 w-4" />
-            </div>
+            <Package className="h-4 w-4 text-white shrink-0" />
           </div>
           <div className="text-2xl font-bold tabular-nums" style={{ color: brandAccentText }}>{totalItems}</div>
           <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
@@ -785,9 +781,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         >
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Valor do Inventário</span>
-            <div style={brandIconStyle} className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-xs">
-              <DollarSign className="h-4 w-4" />
-            </div>
+            <DollarSign className="h-4 w-4 text-white shrink-0" />
           </div>
           <div className="text-2xl font-bold truncate tabular-nums" style={{ color: brandAccentText }}>
             {formatCurrency(totalValue)}
@@ -808,9 +802,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
               {isProduto ? 'Pedidos Recebidos' : isServico ? 'Agendamentos Recebidos' : 'Propostas Recebidas'}
             </span>
-            <div style={brandIconStyle} className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-xs">
-              {isProduto ? <ShoppingBag className="h-4 w-4" /> : isServico ? <Calendar className="h-4 w-4" /> : <Mail className="h-4 w-4" />}
-            </div>
+            {isProduto ? <ShoppingBag className="h-4 w-4 text-white shrink-0" /> : isServico ? <Calendar className="h-4 w-4 text-white shrink-0" /> : <Mail className="h-4 w-4 text-white shrink-0" />}
           </div>
           <div className="text-2xl font-bold tabular-nums" style={{ color: brandAccentText }}>{totalLeads}</div>
           <div className={`text-[11px] mt-1 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
@@ -828,9 +820,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         >
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Finalizado</span>
-            <div style={brandIconStyle} className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-xs">
-              <Key className="h-4 w-4" />
-            </div>
+            <Key className="h-4 w-4 text-white shrink-0" />
           </div>
           <div className="text-2xl font-bold tabular-nums" style={{ color: brandAccentText }}>
             {closedMonthCount}
@@ -853,9 +843,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         >
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className={`text-xs font-medium ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>Visitas à Loja</span>
-            <div style={brandIconStyle} className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-xs">
-              <BarChart3 className="h-4 w-4" />
-            </div>
+            <BarChart3 className="h-4 w-4 text-white shrink-0" />
           </div>
           <div className="text-2xl font-bold tabular-nums" style={{ color: brandAccentText }}>
             {storeVisitsState.loading
