@@ -68,7 +68,21 @@ export async function setupSpaAndSeo(app: Express): Promise<void> {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
+    app.use(
+      express.static(distPath, {
+        setHeaders: (res, filePath) => {
+          const base = path.basename(filePath);
+          if (base === 'sw.js') {
+            res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            res.setHeader('Service-Worker-Allowed', '/');
+          } else if (base === 'manifest.webmanifest') {
+            res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+          }
+        },
+      })
+    );
 
     app.get('*', (req, res) => {
       const requestedSlug = req.path.replace(/^\/+/, '').split('/')[0]?.toLowerCase();
@@ -79,7 +93,7 @@ export async function setupSpaAndSeo(app: Express): Promise<void> {
         return res.sendFile(indexPath);
       }
 
-      if (requestedSlug && !['admin', 'master', 'landing', 'login', 'api', 'assets', 'uploads', 'sobre'].includes(requestedSlug)) {
+      if (requestedSlug && !['admin', 'painel', 'painel-demo', 'master', 'landing', 'login', 'api', 'assets', 'icons', 'uploads', 'sobre', 'sw.js', 'manifest.webmanifest'].includes(requestedSlug)) {
         try {
           const stores = diskStorage.getStores();
           const matched = stores.find(s => s.slug?.toLowerCase() === requestedSlug);
