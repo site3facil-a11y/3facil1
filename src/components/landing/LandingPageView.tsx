@@ -454,55 +454,72 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               : 'bg-white border-slate-200 shadow-sm'
           }`}
         >
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h2
-                id="em-dia-app-band-title"
-                className={`text-lg sm:text-xl font-bold tracking-tight ${
-                  isDark ? 'text-white' : 'text-slate-900'
-                }`}
-              >
-                Em Dia
-              </h2>
-              <span
-                className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                  isDark
-                    ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
-                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                }`}
-              >
-                Aplicativo gratuito da 3facil
-              </span>
-            </div>
-
-            <p
-              className={`text-sm mt-1.5 leading-relaxed max-w-2xl ${
-                isDark ? 'text-slate-300' : 'text-slate-600'
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
+            <div
+              className={`w-fit p-2.5 rounded-2xl border shrink-0 ${
+                isDark
+                  ? 'bg-slate-950 border-slate-800'
+                  : 'bg-slate-50 border-slate-200'
               }`}
             >
-              Controle suas contas e receitas no celular e faça o dinheiro durar até o fim do mês.
-            </p>
+              <img
+                src="/icons/em-dia-icon.png"
+                alt="Aplicativo Em Dia"
+                draggable={false}
+                className="h-10 w-10 rounded-xl object-cover shrink-0 select-none"
+              />
+            </div>
 
-            <ul className="mt-3 flex flex-col sm:flex-row sm:flex-wrap gap-x-5 gap-y-1.5 text-xs sm:text-sm">
-              <li className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>
-                  Contas a pagar com aviso de vencimento
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2
+                  id="em-dia-app-band-title"
+                  className={`text-lg sm:text-xl font-bold tracking-tight ${
+                    isDark ? 'text-white' : 'text-slate-900'
+                  }`}
+                >
+                  Em Dia
+                </h2>
+                <span
+                  className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+                    isDark
+                      ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
+                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  }`}
+                >
+                  Aplicativo gratuito da 3facil
                 </span>
-              </li>
-              <li className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>
-                  Receitas e saldo do mês
-                </span>
-              </li>
-              <li className="flex items-center gap-1.5">
-                <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>
-                  Cópia de segurança dos seus dados
-                </span>
-              </li>
-            </ul>
+              </div>
+
+              <p
+                className={`text-sm mt-1.5 leading-relaxed max-w-2xl ${
+                  isDark ? 'text-slate-300' : 'text-slate-600'
+                }`}
+              >
+                Controle suas contas e receitas no celular e faça o dinheiro durar até o fim do mês.
+              </p>
+
+              <ul className="mt-3 flex flex-col sm:flex-row sm:flex-wrap gap-x-5 gap-y-1.5 text-xs sm:text-sm">
+                <li className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                  <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>
+                    Contas a pagar com aviso de vencimento
+                  </span>
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                  <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>
+                    Receitas e saldo do mês
+                  </span>
+                </li>
+                <li className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                  <span className={isDark ? 'text-slate-300' : 'text-slate-700'}>
+                    Cópia de segurança dos seus dados
+                  </span>
+                </li>
+              </ul>
+            </div>
           </div>
 
           <a

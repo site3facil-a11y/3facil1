@@ -108,4 +108,36 @@ describe('Seção do Aplicativo Em Dia na LandingPageView', () => {
     expect(downloadLink.className).not.toContain('fixed');
     expect(downloadLink.className).not.toContain('sticky');
   });
+
+  it('exibe o ícone oficial atual do Em Dia à esquerda do nome, no mesmo padrão do Aplicativo do lojista', () => {
+    render(
+      <LandingPageView
+        onOpenRegister={() => {}}
+        onOpenLogin={() => {}}
+        onSelectStoreAndGoToPublic={() => {}}
+        onSelectStoreAndGoToAdmin={() => {}}
+        onGoToMasterAdmin={() => {}}
+      />
+    );
+
+    const emDiaBand = screen.getByTestId('em-dia-app-band');
+    const emDiaIcon = screen.getByRole('img', { name: 'Aplicativo Em Dia' });
+    const emDiaHeading = screen.getByRole('heading', { name: 'Em Dia' });
+
+    expect(emDiaBand.contains(emDiaIcon)).toBe(true);
+    expect(emDiaIcon.getAttribute('src')).toBe('/icons/em-dia-icon.png');
+    expect(emDiaIcon.className).toContain('h-10');
+    expect(emDiaIcon.className).toContain('w-10');
+    expect(emDiaIcon.className).toContain('rounded-xl');
+    expect(emDiaIcon.className).toContain('object-cover');
+
+    // Posicionado antes/à esquerda do título "Em Dia"
+    expect(emDiaIcon.compareDocumentPosition(emDiaHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Mesmo padrão de moldura discreta da faixa do Aplicativo do lojista
+    const iconBox = emDiaIcon.parentElement!;
+    expect(iconBox.className).toContain('p-2.5');
+    expect(iconBox.className).toContain('rounded-2xl');
+    expect(iconBox.className).toContain('border');
+  });
 });
