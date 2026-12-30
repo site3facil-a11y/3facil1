@@ -139,5 +139,12 @@ describe('Seção do Aplicativo Em Dia na LandingPageView', () => {
     expect(iconBox.className).toContain('p-2.5');
     expect(iconBox.className).toContain('rounded-2xl');
     expect(iconBox.className).toContain('border');
+
+    // Mantém ícone sempre à esquerda do nome (nunca empilhado acima no celular)
+    const identityRow = iconBox.parentElement!;
+    expect(identityRow.className).toContain('flex');
+    expect(identityRow.className).not.toContain('flex-col');
+    expect(identityRow.className).toContain('items-start');
+    expect(identityRow.className).toContain('sm:items-center');
   });
 });

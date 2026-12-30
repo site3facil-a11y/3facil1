@@ -454,7 +454,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               : 'bg-white border-slate-200 shadow-sm'
           }`}
         >
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 min-w-0">
+          <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
             <div
               className={`w-fit p-2.5 rounded-2xl border shrink-0 ${
                 isDark
