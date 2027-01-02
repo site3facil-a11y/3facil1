@@ -69,7 +69,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
       tag: 'Automotivo',
       headline: 'Venda carros, motos e seminovos com ficha técnica completa',
       features: [
-        'Comparativo com Tabela FIPE oficial',
+        'Propostas organizadas no quadro de etapas',
         'Ficha com KM, Ano, Câmbio e Combustível',
         'Filtros por marcas, valores e carroceria',
         'Simulação e proposta rápida no WhatsApp'

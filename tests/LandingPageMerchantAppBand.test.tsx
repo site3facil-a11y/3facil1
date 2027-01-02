@@ -212,4 +212,25 @@ describe('Faixa do Aplicativo Android do Lojista na LandingPageView', () => {
     fireEvent.click(screen.getByRole('button', { name: /Ver Demo \(Imóveis Certo\)/i }));
     expect(onSelectStoreAndGoToPublic).toHaveBeenCalledWith('store-imoveis');
   });
+
+  it('não exibe promessa de Tabela FIPE na página principal e mostra o novo item no cartão de veículos', () => {
+    const { container } = render(
+      <LandingPageView
+        onOpenRegister={() => {}}
+        onOpenLogin={() => {}}
+        onSelectStoreAndGoToPublic={() => {}}
+        onSelectStoreAndGoToAdmin={() => {}}
+        onGoToMasterAdmin={() => {}}
+      />
+    );
+
+    const pageText = container.textContent || '';
+    expect(pageText).not.toMatch(/Comparativo com Tabela FIPE oficial/i);
+    expect(pageText).not.toMatch(/Tabela FIPE/i);
+    expect(pageText).not.toMatch(/\bFIPE\b/i);
+
+    const vehicleCardTitle = screen.getByText('Concessionárias & Revendas');
+    const newFeature = screen.getByText('Propostas organizadas no quadro de etapas');
+    expect(vehicleCardTitle.compareDocumentPosition(newFeature) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
