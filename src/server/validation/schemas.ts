@@ -6,19 +6,32 @@ import { z } from 'zod';
 
 export type NormalizedStoreType = 'veiculo' | 'imovel' | 'produto' | 'servico';
 
-export function normalizeStoreType(rawType?: string | null): NormalizedStoreType {
-  const val = (rawType || '').toLowerCase().trim();
+export function normalizeItemTypeStrict(rawType?: unknown): NormalizedStoreType | undefined {
+  if (typeof rawType !== 'string') return undefined;
+  const val = rawType
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
   const map: Record<string, NormalizedStoreType> = {
     veiculo: 'veiculo',
     veiculos: 'veiculo',
+    auto: 'veiculo',
+    autos: 'veiculo',
     imovel: 'imovel',
     imoveis: 'imovel',
     produto: 'produto',
     produtos: 'produto',
     servico: 'servico',
-    servicos: 'servico'
+    servicos: 'servico',
+    service: 'servico',
+    services: 'servico'
   };
-  return map[val] || 'produto';
+  return map[val];
+}
+
+export function normalizeStoreType(rawType?: string | null): NormalizedStoreType {
+  return normalizeItemTypeStrict(rawType) || 'produto';
 }
 
 const BR_STATE_MAP: Record<string, string> = {
@@ -213,63 +226,239 @@ export const billingActionSchema = z.object({
 // 3. SCHEMAS DE ITENS DO CATÁLOGO
 // ==========================================
 
-export const createItemSchema = z.object({
-  id: z.string().trim().max(100).optional(),
-  storeId: z.string().trim().min(1, { message: 'storeId é obrigatório.' }).max(100),
-  title: z.string().trim().min(2, { message: 'Título é obrigatório.' }).max(200),
-  itemType: z.enum(['veiculo', 'imovel', 'produto', 'servico'], {
-    message: 'Tipo de item inválido (deve ser veiculo, imovel, produto ou servico).'
-  }),
-  price: z.number().nonnegative().finite({ message: 'Preço deve ser um número não negativo.' }),
-  promotionalPrice: z.number().nonnegative().finite().optional().nullable(),
-  description: z.string().trim().max(5000).optional().default(''),
-  images: z.array(z.string().trim()).max(50).optional().default([]),
-  featured: z.boolean().optional().default(false),
-  status: z.enum(['disponivel', 'vendido', 'reservado', 'alugado', 'ativo', 'esgotado', 'pausado', 'inativo']).optional().default('disponivel'),
-  
-  // Atributos de Veículos
-  brand: z.string().trim().max(100).optional(),
-  model: z.string().trim().max(100).optional(),
-  version: z.string().trim().max(100).optional(),
-  yearFab: z.number().int().min(1900).max(2100).optional(),
-  yearModel: z.number().int().min(1900).max(2100).optional(),
-  mileage: z.number().nonnegative().finite().optional(),
-  fuel: z.string().trim().max(50).optional(),
-  transmission: z.string().trim().max(50).optional(),
-  color: z.string().trim().max(50).optional(),
-  plateEnd: z.string().trim().max(10).optional(),
-  fipePrice: z.number().nonnegative().finite().optional().nullable(),
-  accessories: z.array(z.string().trim()).optional(),
+function parseOptionalNumberInput(val: unknown): unknown {
+  if (val === null || val === undefined) return undefined;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : undefined;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed || trimmed.toLowerCase() === 'null' || trimmed.toLowerCase() === 'undefined') {
+      return undefined;
+    }
+    // Aceita formato pt-BR (ex: "1.500,50") e formato decimal padrão (ex: "1500.50")
+    const cleaned = trimmed
+      .replace(/^R\$\s*/i, '')
+      .replace(/\s+/g, '');
+    const normalized = cleaned.includes(',')
+      ? cleaned.replace(/\./g, '').replace(',', '.')
+      : cleaned;
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : val;
+  }
+  return val;
+}
 
-  // Atributos de Imóveis
-  propertyType: z.string().trim().max(50).optional(),
-  transactionType: z.enum(['venda', 'aluguel', 'locacao', 'temporada']).optional(),
-  areaUtil: z.number().nonnegative().finite().optional(),
-  areaTotal: z.number().nonnegative().finite().optional(),
-  bedrooms: z.number().int().nonnegative().optional(),
-  suites: z.number().int().nonnegative().optional(),
-  bathrooms: z.number().int().nonnegative().optional(),
-  garageSpots: z.number().int().nonnegative().optional(),
-  condoFee: z.number().nonnegative().finite().optional().nullable(),
-  iptu: z.number().nonnegative().finite().optional().nullable(),
-  neighborhood: z.string().trim().max(100).optional(),
-  city: z.string().trim().max(100).optional(),
-  state: z.string().trim().max(50).optional(),
-  address: z.string().trim().max(255).optional(),
-  amenities: z.array(z.string().trim()).optional(),
+const OPTIONAL_STRING_ITEM_FIELDS = [
+  'id',
+  'brand',
+  'model',
+  'version',
+  'fuel',
+  'transmission',
+  'color',
+  'plateEnd',
+  'propertyType',
+  'neighborhood',
+  'city',
+  'state',
+  'address',
+  'sku',
+  'category',
+  'estimatedDuration'
+] as const;
 
-  // Atributos de Produtos
-  sku: z.string().trim().max(100).optional(),
-  category: z.string().trim().max(100).optional(),
-  stockQuantity: z.number().int().nonnegative().optional(),
-  inStock: z.boolean().optional(),
-  condition: z.enum(['novo', 'usado', 'recondicionado', 'reembalado']).optional(),
+const OPTIONAL_NUMBER_ITEM_FIELDS = [
+  'promotionalPrice',
+  'fipePrice',
+  'condoFee',
+  'iptu',
+  'yearFab',
+  'yearModel',
+  'mileage',
+  'areaUtil',
+  'areaTotal',
+  'bedrooms',
+  'suites',
+  'bathrooms',
+  'garageSpots',
+  'stockQuantity'
+] as const;
 
-  // Atributos de Serviços
-  priceType: z.enum(['fixo', 'a_partir', 'a_partir_de', 'sob_consulta', 'hora']).optional(),
-  estimatedDuration: z.string().trim().max(100).optional(),
-  includedItems: z.array(z.string().trim()).optional()
-}).passthrough(); // passthrough permite dados extras de templates sem quebrar
+const OPTIONAL_ARRAY_ITEM_FIELDS = ['accessories', 'amenities', 'includedItems', 'colors'] as const;
+
+const OPTIONAL_BOOLEAN_ITEM_FIELDS = ['inStock', 'uniqueOwner', 'inspectionsDone'] as const;
+
+export function cleanItemPayloadInput(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return raw;
+  }
+
+  const data: Record<string, unknown> = { ...(raw as Record<string, unknown>) };
+  const normalizedType = normalizeItemTypeStrict(data.itemType);
+
+  if (normalizedType) {
+    data.itemType = normalizedType;
+  }
+
+  for (const field of OPTIONAL_STRING_ITEM_FIELDS) {
+    if (data[field] === null) {
+      delete data[field];
+    }
+  }
+
+  if (data.description === null || data.description === undefined) {
+    data.description = '';
+  }
+
+  if (data.images === null || data.images === undefined) {
+    data.images = [];
+  } else if (Array.isArray(data.images)) {
+    data.images = data.images.filter((img): img is string => typeof img === 'string' && img.trim().length > 0);
+  }
+
+  if (data.featured === null || data.featured === undefined) {
+    data.featured = false;
+  }
+
+  if (data.status === null || data.status === undefined || data.status === '') {
+    data.status =
+      normalizedType === 'servico' || normalizedType === 'produto' ? 'ativo' : 'disponivel';
+  }
+
+  if (
+    data.priceType === null ||
+    data.priceType === undefined ||
+    data.priceType === '' ||
+    (typeof data.priceType === 'string' && data.priceType.trim().toLowerCase() === 'null')
+  ) {
+    delete data.priceType;
+  }
+
+  if (
+    data.transactionType === null ||
+    data.transactionType === '' ||
+    (typeof data.transactionType === 'string' && data.transactionType.trim().toLowerCase() === 'null')
+  ) {
+    delete data.transactionType;
+  }
+
+  if (
+    data.condition === null ||
+    data.condition === '' ||
+    (typeof data.condition === 'string' && data.condition.trim().toLowerCase() === 'null')
+  ) {
+    delete data.condition;
+  }
+
+  for (const field of OPTIONAL_BOOLEAN_ITEM_FIELDS) {
+    if (data[field] === null || data[field] === '') {
+      delete data[field];
+    }
+  }
+
+  for (const field of OPTIONAL_ARRAY_ITEM_FIELDS) {
+    if (data[field] === null) {
+      delete data[field];
+    } else if (Array.isArray(data[field])) {
+      data[field] = (data[field] as unknown[]).filter(
+        (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0
+      );
+    }
+  }
+
+  for (const field of OPTIONAL_NUMBER_ITEM_FIELDS) {
+    const parsed = parseOptionalNumberInput(data[field]);
+    if (parsed === undefined) {
+      delete data[field];
+    } else {
+      data[field] = parsed;
+    }
+  }
+
+  // Serviços aceitam preço opcional/nulo (ex.: "Sob Consulta") -> normaliza para 0
+  if (normalizedType === 'servico' && (data.price === null || data.price === undefined || data.price === '')) {
+    data.price = 0;
+  } else {
+    const parsedPrice = parseOptionalNumberInput(data.price);
+    if (parsedPrice !== undefined) {
+      data.price = parsedPrice;
+    }
+  }
+
+  return data;
+}
+
+export const createItemSchema = z.preprocess(
+  cleanItemPayloadInput,
+  z.object({
+    id: z.string().trim().max(100).optional(),
+    storeId: z.string().trim().min(1, {
+      message: 'Não foi possível identificar a loja deste anúncio. Atualize a página e tente novamente.'
+    }).max(100),
+    title: z.string().trim().min(2, {
+      message: 'Falta preencher o título do anúncio (mínimo de 2 letras).'
+    }).max(200, {
+      message: 'O título do anúncio está muito longo. Use até 200 caracteres.'
+    }),
+    itemType: z.enum(['veiculo', 'imovel', 'produto', 'servico'], {
+      message: 'Não foi possível identificar o tipo do anúncio. Reabra o formulário e tente novamente.'
+    }),
+    price: z.number({
+      message: 'Informe um preço válido para o anúncio (não pode ser negativo).'
+    }).nonnegative({
+      message: 'Informe um preço válido para o anúncio (não pode ser negativo).'
+    }).finite({
+      message: 'Informe um preço válido para o anúncio (não pode ser negativo).'
+    }),
+    promotionalPrice: z.number().nonnegative().finite().optional().nullable(),
+    description: z.string().trim().max(5000).optional().default(''),
+    images: z.array(z.string().trim()).max(50).optional().default([]),
+    featured: z.boolean().optional().default(false),
+    status: z.enum(['disponivel', 'vendido', 'reservado', 'alugado', 'ativo', 'esgotado', 'pausado', 'inativo']).optional().default('disponivel'),
+
+    // Atributos de Veículos
+    brand: z.string().trim().max(100).optional().nullable(),
+    model: z.string().trim().max(100).optional().nullable(),
+    version: z.string().trim().max(100).optional().nullable(),
+    yearFab: z.number().int().min(1900).max(2100).optional().nullable(),
+    yearModel: z.number().int().min(1900).max(2100).optional().nullable(),
+    mileage: z.number().nonnegative().finite().optional().nullable(),
+    fuel: z.string().trim().max(50).optional().nullable(),
+    transmission: z.string().trim().max(50).optional().nullable(),
+    color: z.string().trim().max(50).optional().nullable(),
+    plateEnd: z.string().trim().max(10).optional().nullable(),
+    fipePrice: z.number().nonnegative().finite().optional().nullable(),
+    accessories: z.array(z.string().trim()).optional().nullable(),
+
+    // Atributos de Imóveis
+    propertyType: z.string().trim().max(50).optional().nullable(),
+    transactionType: z.enum(['venda', 'aluguel', 'locacao', 'temporada']).optional().nullable(),
+    areaUtil: z.number().nonnegative().finite().optional().nullable(),
+    areaTotal: z.number().nonnegative().finite().optional().nullable(),
+    bedrooms: z.number().int().nonnegative().optional().nullable(),
+    suites: z.number().int().nonnegative().optional().nullable(),
+    bathrooms: z.number().int().nonnegative().optional().nullable(),
+    garageSpots: z.number().int().nonnegative().optional().nullable(),
+    condoFee: z.number().nonnegative().finite().optional().nullable(),
+    iptu: z.number().nonnegative().finite().optional().nullable(),
+    neighborhood: z.string().trim().max(100).optional().nullable(),
+    city: z.string().trim().max(100).optional().nullable(),
+    state: z.string().trim().max(50).optional().nullable(),
+    address: z.string().trim().max(255).optional().nullable(),
+    amenities: z.array(z.string().trim()).optional().nullable(),
+
+    // Atributos de Produtos
+    sku: z.string().trim().max(100).optional().nullable(),
+    category: z.string().trim().max(100).optional().nullable(),
+    stockQuantity: z.number().int().nonnegative().optional().nullable(),
+    inStock: z.boolean().optional().nullable(),
+    condition: z.enum(['novo', 'usado', 'recondicionado', 'reembalado']).optional().nullable(),
+
+    // Atributos de Serviços
+    priceType: z.enum(['fixo', 'a_partir', 'a_partir_de', 'sob_consulta', 'hora']).optional().nullable(),
+    estimatedDuration: z.string().trim().max(100).optional().nullable(),
+    includedItems: z.array(z.string().trim()).optional().nullable()
+  }).passthrough()
+); // passthrough permite dados extras de templates sem quebrar
 
 // ==========================================
 // 4. SCHEMAS DE LEADS / PROPOSTAS

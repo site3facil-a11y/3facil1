@@ -178,6 +178,11 @@ describe('ItemFormModal - sem botões rápidos e gravação exata nos 4 segmento
     fireEvent.click(screen.getByRole('button', { name: /Aluguel/i }));
     expectNoQuickPresetButtons();
 
+    const neighborhoodInput = document.querySelector(
+      'input[list="item-form-neighborhood-suggestions"]'
+    ) as HTMLInputElement;
+    fireEvent.change(neighborhoodInput, { target: { value: 'Umarizal' } });
+
     const rentInput = screen.getByPlaceholderText('Ex: 2.500,00');
     fireEvent.change(rentInput, { target: { value: '2.500,75' } });
     expect(screen.getAllByText(/R\$\s*2\.500,75/).length).toBeGreaterThanOrEqual(1);
@@ -207,6 +212,12 @@ describe('ItemFormModal - sem botões rápidos e gravação exata nos 4 segmento
 
     expectNoQuickPresetButtons();
 
+    fireEvent.change(screen.getByPlaceholderText('Ex: Toyota, Honda, BMW'), {
+      target: { value: 'Toyota' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Ex: Corolla, Civic, 320i'), {
+      target: { value: 'Corolla' },
+    });
     const priceInput = screen.getByPlaceholderText('Ex: 85.000,00');
     fireEvent.change(priceInput, { target: { value: '85.000,50' } });
     fireEvent.submit(priceInput.closest('form')!);
@@ -222,6 +233,9 @@ describe('ItemFormModal - sem botões rápidos e gravação exata nos 4 segmento
 
     expectNoQuickPresetButtons();
 
+    fireEvent.change(screen.getByPlaceholderText('Ex: Headphone Bluetooth Pro 850 ANC'), {
+      target: { value: 'Headphone Bluetooth' },
+    });
     const priceInput = screen.getByPlaceholderText('Ex: 299,90');
     const promoInput = screen.getByPlaceholderText('Ex: 249,90');
     fireEvent.change(priceInput, { target: { value: '299,90' } });
@@ -240,6 +254,9 @@ describe('ItemFormModal - sem botões rápidos e gravação exata nos 4 segmento
 
     expectNoQuickPresetButtons();
 
+    fireEvent.change(screen.getByPlaceholderText('Ex: Projeto Completo de Arquitetura de Interiores'), {
+      target: { value: 'Consultoria de Interiores' },
+    });
     const priceInput = screen.getByPlaceholderText('Ex: 1.500,00');
     fireEvent.change(priceInput, { target: { value: '1.500,75' } });
     fireEvent.submit(priceInput.closest('form')!);

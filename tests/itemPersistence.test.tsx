@@ -258,6 +258,10 @@ describe('Persistência de anúncios (regressão loja Silva)', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Aluguel/i }));
+    const neighborhoodInput = document.querySelector(
+      'input[list="item-form-neighborhood-suggestions"]'
+    ) as HTMLInputElement;
+    fireEvent.change(neighborhoodInput, { target: { value: 'Batista Campos' } });
     const rentInput = screen.getByPlaceholderText('Ex: 2.500,00');
     fireEvent.change(rentInput, { target: { value: '2.500,00' } });
     fireEvent.submit(rentInput.closest('form')!);

@@ -27,6 +27,8 @@ import {
   getMetroNeighborhoodPlaceholder,
   getNeighborhoodSuggestions,
 } from '../../data/belemAddresses';
+import { normalizeClientStoreType } from '../../utils/urlRouting';
+import { sanitizeUserErrorMessage } from '../../utils/friendlyErrors';
 
 const DEFAULT_PRODUCT_CATEGORIES = [
   'Geral',
@@ -87,6 +89,39 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const activeItemType = normalizeClientStoreType(itemToEdit?.itemType || store.type);
+  const activeItemTypeLabel =
+    activeItemType === 'servico'
+      ? 'serviço'
+      : activeItemType === 'veiculo'
+      ? 'veículo'
+      : activeItemType === 'imovel'
+      ? 'imóvel'
+      : 'produto';
+
+  const clearFieldError = (field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const fieldErrorCls = (field: string) =>
+    fieldErrors[field] ? '!border-rose-500 ring-1 ring-rose-500/40' : '';
+
+  const renderFieldError = (field: string) =>
+    fieldErrors[field] ? (
+      <p
+        className={`mt-1 text-[11px] font-medium ${isDark ? 'text-rose-400' : 'text-rose-600'}`}
+        role="status"
+      >
+        {fieldErrors[field]}
+      </p>
+    ) : null;
 
   // 1. Veículo (Venda)
   const [brand, setBrand] = useState('');
@@ -144,9 +179,9 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     const fromItems = items
       .map((it) => ('category' in it && it.category ? it.category.trim() : ''))
       .filter(Boolean);
-    const base = store.type === 'servico' ? DEFAULT_SERVICE_CATEGORIES : DEFAULT_PRODUCT_CATEGORIES;
+    const base = activeItemType === 'servico' ? DEFAULT_SERVICE_CATEGORIES : DEFAULT_PRODUCT_CATEGORIES;
     return Array.from(new Set([...base, ...fromItems]));
-  }, [currentStoreItems, store.type]);
+  }, [currentStoreItems, activeItemType]);
 
   const existingCategoriesRef = useRef(existingCategories);
   existingCategoriesRef.current = existingCategories;
@@ -154,6 +189,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     setSaveError(null);
+    setUploadError(null);
+    setFieldErrors({});
     setIsSaving(false);
     const knownCategories = existingCategoriesRef.current;
 
@@ -207,12 +244,19 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
         setColorsText((itemToEdit.colors || []).join('\n'));
       } else if (itemToEdit.itemType === 'servico') {
         const cat = itemToEdit.category || 'Consultoria';
+        const rawPt = (itemToEdit as any).priceType;
+        const normalizedPt: 'fixo' | 'a_partir_de' | 'sob_consulta' =
+          rawPt === 'fixo' || rawPt === 'sob_consulta' || rawPt === 'a_partir_de'
+            ? rawPt
+            : 'a_partir_de';
         setCategoryService(cat);
         setIsCustomServiceCategory(!DEFAULT_SERVICE_CATEGORIES.includes(cat) && !knownCategories.includes(cat));
-        setPriceService(itemToEdit.price);
-        setPriceType(itemToEdit.priceType);
+        setPriceService(Number(itemToEdit.price) || 0);
+        setPriceType(normalizedPt);
         setEstimatedDuration(itemToEdit.estimatedDuration || '');
-        setIncludedText((itemToEdit.includedItems || []).join('\n'));
+        setIncludedText(
+          (Array.isArray(itemToEdit.includedItems) ? itemToEdit.includedItems : []).join('\n')
+        );
       }
     } else {
       // Defaults para novo item
@@ -238,6 +282,8 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
       setPriceProduct(0);
       setPromotionalPrice(0);
       setPriceService(0);
+      setPriceType('a_partir_de');
+      setEstimatedDuration('');
       setNeighborhood('');
       setCityProperty(store.city || 'Belém');
       setAmenitiesText('');
@@ -291,11 +337,17 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
         if (!response.ok) {
           if (response.status === 413) {
-            throw new Error(`A foto "${file.name}" excede o tamanho máximo permitido de 5MB.`);
+            throw new Error(`A foto "${file.name}" ultrapassa o limite de 5MB. Escolha uma imagem menor.`);
           } else if (response.status === 401 || response.status === 403) {
-            throw new Error('Sessão expirada ou sem permissão para enviar arquivos.');
+            throw new Error('Sua sessão expirou ou você não tem permissão para enviar fotos.');
           } else {
-            throw new Error(data?.error?.message || `Falha ao processar a foto "${file.name}".`);
+            console.warn('[ItemFormModal] Falha no upload:', response.status, data);
+            throw new Error(
+              sanitizeUserErrorMessage(data?.error?.message, {
+                status: response.status,
+                context: 'upload',
+              })
+            );
           }
         }
 
@@ -308,7 +360,12 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
         setImagesList((prev) => [...prev, ...uploadedUrls]);
       }
     } catch (err: any) {
-      setUploadError(err.message || 'Erro durante o envio de fotos.');
+      console.warn('[ItemFormModal] Erro ao enviar fotos:', err);
+      setUploadError(
+        sanitizeUserErrorMessage(err?.message, {
+          context: 'upload',
+        })
+      );
     } finally {
       setIsUploading(false);
       setUploadProgress(null);
@@ -353,21 +410,94 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
     setImagesList((prev) => prev.filter((_, idx) => idx !== indexToRemove));
   };
 
+  const validateBeforeSubmit = (): Record<string, string> => {
+    const errors: Record<string, string> = {};
+    const trimmedTitle = title.trim();
+
+    if (activeItemType === 'servico') {
+      if (!trimmedTitle) {
+        errors.title = 'Falta preencher o título do anúncio.';
+      } else if (trimmedTitle.length < 2) {
+        errors.title = 'O título do anúncio precisa ter pelo menos 2 letras.';
+      }
+      if (isCustomServiceCategory && !categoryService.trim()) {
+        errors.categoryService = 'Falta preencher a categoria do serviço.';
+      }
+      if (priceService < 0) {
+        errors.priceService = 'O valor do serviço não pode ser negativo.';
+      } else if (priceType !== 'sob_consulta' && priceService <= 0) {
+        errors.priceService = "Informe o valor do serviço ou mude o tipo de preço para 'Sob Consulta'.";
+      }
+    } else if (activeItemType === 'produto') {
+      if (!trimmedTitle) {
+        errors.title = 'Falta preencher o título do anúncio.';
+      } else if (trimmedTitle.length < 2) {
+        errors.title = 'O título do anúncio precisa ter pelo menos 2 letras.';
+      }
+      if (isCustomProductCategory && !categoryProduct.trim()) {
+        errors.categoryProduct = 'Falta preencher a categoria do produto.';
+      }
+      if (priceProduct <= 0) {
+        errors.priceProduct = 'Informe o preço normal do produto.';
+      }
+      if (promotionalPrice > 0 && priceProduct > 0 && promotionalPrice >= priceProduct) {
+        errors.promotionalPrice = 'O preço promocional deve ser menor que o preço normal.';
+      }
+    } else if (activeItemType === 'veiculo') {
+      if (!brand.trim()) {
+        errors.brand = 'Falta preencher a marca do veículo.';
+      }
+      if (!model.trim()) {
+        errors.model = 'Falta preencher o modelo do veículo.';
+      }
+      if (priceCar <= 0) {
+        errors.priceCar = 'Informe o preço de venda do veículo.';
+      }
+    } else if (activeItemType === 'imovel') {
+      if (priceProperty <= 0) {
+        errors.priceProperty =
+          transactionType === 'venda'
+            ? 'Informe o valor de venda do imóvel.'
+            : 'Informe o valor do aluguel do imóvel.';
+      }
+      if (!neighborhood.trim()) {
+        errors.neighborhood = 'Falta preencher o bairro do imóvel.';
+      }
+    }
+
+    return errors;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSaving) return;
 
     setSaveError(null);
+    const validationErrors = validateBeforeSubmit();
+    if (Object.keys(validationErrors).length > 0) {
+      setFieldErrors(validationErrors);
+      setSaveError(Object.values(validationErrors)[0]);
+      return;
+    }
+    setFieldErrors({});
     setIsSaving(true);
 
     try {
       const finalImages = imagesList;
       let result: { success: boolean; item?: StoreItem; error?: string } | null = null;
+      const editIdentity = itemToEdit
+        ? {
+            id: itemToEdit.id,
+            storeId: itemToEdit.storeId,
+            createdAt: itemToEdit.createdAt,
+            updatedAt: itemToEdit.updatedAt,
+          }
+        : null;
 
-      if (store.type === 'veiculo') {
+      if (activeItemType === 'veiculo') {
         const vehiclePayload = {
           itemType: 'veiculo' as const,
-          title: title.trim() || `${brand} ${model} ${version}`.trim(),
+          title: title.trim() || `${brand.trim()} ${model.trim()} ${version.trim()}`.trim(),
           description: description.trim(),
           images: finalImages,
           featured,
@@ -389,13 +519,15 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           status: (itemToEdit?.status as any) || 'disponivel',
         };
 
-        result = itemToEdit
-          ? await updateItem({ ...itemToEdit, ...vehiclePayload })
+        result = editIdentity
+          ? await updateItem({ ...editIdentity, ...vehiclePayload } as StoreItem)
           : await addItem(vehiclePayload);
-      } else if (store.type === 'imovel') {
+      } else if (activeItemType === 'imovel') {
         const propertyPayload = {
           itemType: 'imovel' as const,
-          title: title.trim() || `${propertyType === 'apartamento' ? 'Apartamento' : propertyType === 'casa' ? 'Casa' : propertyType === 'ponto_comercial' ? 'Ponto Comercial' : propertyType === 'terreno' ? 'Terreno' : 'Cobertura'} para ${transactionType === 'venda' ? 'Venda' : 'Aluguel'}${neighborhood ? ` em ${neighborhood}` : ''}`,
+          title:
+            title.trim() ||
+            `${propertyType === 'apartamento' ? 'Apartamento' : propertyType === 'casa' ? 'Casa' : propertyType === 'ponto_comercial' ? 'Ponto Comercial' : propertyType === 'terreno' ? 'Terreno' : 'Cobertura'} para ${transactionType === 'venda' ? 'Venda' : 'Aluguel'}${neighborhood.trim() ? ` em ${neighborhood.trim()}` : ''}`,
           description: description.trim(),
           images: finalImages,
           featured,
@@ -416,10 +548,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           status: (itemToEdit?.status as any) || 'disponivel',
         };
 
-        result = itemToEdit
-          ? await updateItem({ ...itemToEdit, ...propertyPayload })
+        result = editIdentity
+          ? await updateItem({ ...editIdentity, ...propertyPayload } as StoreItem)
           : await addItem(propertyPayload);
-      } else if (store.type === 'produto') {
+      } else if (activeItemType === 'produto') {
         const productPayload = {
           itemType: 'produto' as const,
           title: title.trim(),
@@ -438,10 +570,10 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           status: (itemToEdit?.status as any) || 'ativo',
         };
 
-        result = itemToEdit
-          ? await updateItem({ ...itemToEdit, ...productPayload })
+        result = editIdentity
+          ? await updateItem({ ...editIdentity, ...productPayload } as StoreItem)
           : await addItem(productPayload);
-      } else if (store.type === 'servico') {
+      } else if (activeItemType === 'servico') {
         const servicePayload = {
           itemType: 'servico' as const,
           title: title.trim(),
@@ -449,21 +581,26 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           images: finalImages,
           featured,
           category: categoryService.trim() || 'Geral',
-          price: Number(priceService) || 0,
+          price: priceType === 'sob_consulta' && !(Number(priceService) > 0) ? 0 : Number(priceService) || 0,
           priceType,
           estimatedDuration: estimatedDuration.trim(),
           includedItems: includedText.split('\n').map((s) => s.trim()).filter(Boolean),
           status: (itemToEdit?.status as any) || 'ativo',
         };
 
-        result = itemToEdit
-          ? await updateItem({ ...itemToEdit, ...servicePayload })
+        result = editIdentity
+          ? await updateItem({ ...editIdentity, ...servicePayload } as StoreItem)
           : await addItem(servicePayload);
       }
 
       if (!result || !result.success || !result.item) {
+        if (result?.error) {
+          console.warn('[ItemFormModal] Servidor recusou gravação do anúncio:', result.error);
+        }
         setSaveError(
-          result?.error || 'Não foi possível confirmar a gravação do anúncio no servidor. Seus dados foram mantidos; tente novamente.'
+          sanitizeUserErrorMessage(result?.error, {
+            context: 'save_item',
+          })
         );
         return;
       }
@@ -474,8 +611,11 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
       onClose();
     } catch (err: any) {
+      console.error('[ItemFormModal] Erro inesperado ao salvar anúncio:', err);
       setSaveError(
-        err?.message || 'Erro inesperado ao salvar o anúncio. Seus dados foram mantidos; tente novamente.'
+        sanitizeUserErrorMessage(err?.message, {
+          context: 'save_item',
+        })
       );
     } finally {
       setIsSaving(false);
@@ -506,17 +646,17 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
             <div className={`p-2 rounded-xl border ${
               isDark ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' : 'bg-blue-50 text-blue-600 border-blue-200'
             }`}>
-              {store.type === 'veiculo' && <Car className="h-4 w-4" />}
-              {store.type === 'imovel' && <Home className={`h-4 w-4 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />}
-              {store.type === 'produto' && <ShoppingBag className="h-4 w-4" />}
-              {store.type === 'servico' && <Briefcase className="h-4 w-4" />}
+              {activeItemType === 'veiculo' && <Car className="h-4 w-4" />}
+              {activeItemType === 'imovel' && <Home className={`h-4 w-4 ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`} />}
+              {activeItemType === 'produto' && <ShoppingBag className="h-4 w-4" />}
+              {activeItemType === 'servico' && <Briefcase className="h-4 w-4" />}
             </div>
             <div>
               <h3 className={`text-sm sm:text-base font-semibold ${isDark ? 'text-white' : 'text-slate-900'}`}>
                 {itemToEdit ? 'Editar Anúncio' : 'Publicar Novo Item'}
               </h3>
               <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                Modelo: <span className={`font-medium capitalize ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{store.type}</span> ({store.name})
+                Modelo: <span className={`font-medium capitalize ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>{activeItemTypeLabel}</span> ({store.name})
               </p>
             </div>
           </div>
@@ -534,12 +674,12 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
         </div>
 
         {/* Formulário com Scroll */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
+        <form noValidate onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
           
           {/* ========================================================================= */}
           {/* CASO SEJA IMÓVEL: INICIA DIRETO COM TIPO DE NEGÓCIO E TIPO DO IMÓVEL */}
           {/* ========================================================================= */}
-          {store.type === 'imovel' && (
+          {activeItemType === 'imovel' && (
             <div className={`space-y-4 p-4 sm:p-5 rounded-2xl border ${softCardCls}`}>
               <h4 className={`text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5 ${
                 isDark ? 'text-emerald-400' : 'text-emerald-700'
@@ -627,10 +767,15 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     required
                     placeholder={transactionType === 'venda' ? 'Ex: 1.200.000,00' : 'Ex: 2.500,00'}
                     value={priceProperty}
-                    onChange={setPriceProperty}
+                    onChange={(val) => {
+                      setPriceProperty(val);
+                      if (val > 0) clearFieldError('priceProperty');
+                    }}
+                    className={fieldErrorCls('priceProperty')}
                     colorTheme="emerald"
                     isDark={isDark}
                   />
+                  {renderFieldError('priceProperty')}
                 </div>
 
                 <div>
@@ -713,9 +858,13 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     list="item-form-neighborhood-suggestions"
                     placeholder={getMetroNeighborhoodPlaceholder(cityProperty)}
                     value={neighborhood}
-                    onChange={(e) => setNeighborhood(e.target.value)}
-                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
+                    onChange={(e) => {
+                      setNeighborhood(e.target.value);
+                      if (e.target.value.trim()) clearFieldError('neighborhood');
+                    }}
+                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls} ${fieldErrorCls('neighborhood')}`}
                   />
+                  {renderFieldError('neighborhood')}
                   <datalist id="item-form-neighborhood-suggestions">
                     {getNeighborhoodSuggestions(cityProperty, store.state).map((suggestion) => (
                       <option key={suggestion} value={suggestion} />
@@ -762,27 +911,35 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           {/* Informações Principais (Título e Descrição) */}
           <div className="space-y-3">
             <h4 className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              {store.type === 'imovel' ? '2. Título & Descrição do Anúncio' : '1. Título & Descrição Geral'}
+              {activeItemType === 'imovel' ? '2. Título & Descrição do Anúncio' : '1. Título & Descrição Geral'}
             </h4>
 
             <div>
-              <label className={`block text-xs mb-1 ${labelCls}`}>Título do Anúncio *</label>
+              <label htmlFor="item-form-title" className={`block text-xs mb-1 ${labelCls}`}>
+                Título do Anúncio *
+              </label>
               <input
+                id="item-form-title"
                 type="text"
                 required
+                aria-invalid={Boolean(fieldErrors.title)}
                 placeholder={
-                  store.type === 'veiculo'
+                  activeItemType === 'veiculo'
                     ? 'Ex: Toyota Corolla 2.0 XEi Flex Automático'
-                    : store.type === 'imovel'
+                    : activeItemType === 'imovel'
                     ? 'Ex: Apartamento 3 Quartos com Varanda Gourmet no Umarizal'
-                    : store.type === 'produto'
+                    : activeItemType === 'produto'
                     ? 'Ex: Headphone Bluetooth Pro 850 ANC'
                     : 'Ex: Projeto Completo de Arquitetura de Interiores'
                 }
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${fieldBaseCls}`}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  if (e.target.value.trim().length >= 2) clearFieldError('title');
+                }}
+                className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border focus:outline-none focus:border-blue-500 ${fieldBaseCls} ${fieldErrorCls('title')}`}
               />
+              {renderFieldError('title')}
             </div>
 
             <div>
@@ -1014,11 +1171,11 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                   </div>
                   <div className="p-3 space-y-1">
                     <span className={`text-[10px] font-bold uppercase tracking-wide ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>
-                      {store.type === 'produto'
+                      {activeItemType === 'produto'
                         ? categoryProduct || 'Geral'
-                        : store.type === 'servico'
+                        : activeItemType === 'servico'
                         ? categoryService || 'Serviço'
-                        : store.type === 'veiculo'
+                        : activeItemType === 'veiculo'
                         ? `${brand || 'Marca'} ${model || ''}`.trim()
                         : neighborhood || 'Imóvel'}
                     </span>
@@ -1026,13 +1183,13 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                       {title.trim() || 'Título do anúncio aparecerá aqui'}
                     </p>
                     <p className={`text-xs font-extrabold ${isDark ? 'text-emerald-400' : 'text-emerald-600'}`}>
-                      {store.type === 'servico' && priceType === 'sob_consulta'
+                      {activeItemType === 'servico' && priceType === 'sob_consulta'
                         ? 'Sob Consulta'
-                        : store.type === 'produto'
+                        : activeItemType === 'produto'
                         ? formatCurrency(promotionalPrice > 0 ? promotionalPrice : priceProduct)
-                        : store.type === 'servico'
+                        : activeItemType === 'servico'
                         ? formatCurrency(priceService)
-                        : store.type === 'veiculo'
+                        : activeItemType === 'veiculo'
                         ? formatCurrency(priceCar)
                         : formatCurrency(priceProperty)}
                     </p>
@@ -1064,7 +1221,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           {/* ========================================================================= */}
           {/* CAMPOS ESPECÍFICOS: MODELO VEÍCULO (VENDA) */}
           {/* ========================================================================= */}
-          {store.type === 'veiculo' && (
+          {activeItemType === 'veiculo' && (
             <div className={`space-y-4 pt-4 border-t ${sectionDividerCls}`}>
               <h4 className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-red-400' : 'text-red-600'}`}>
                 2. Ficha Técnica do Veículo
@@ -1078,9 +1235,13 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     required
                     placeholder="Ex: Toyota, Honda, BMW"
                     value={brand}
-                    onChange={(e) => setBrand(e.target.value)}
-                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
+                    onChange={(e) => {
+                      setBrand(e.target.value);
+                      if (e.target.value.trim()) clearFieldError('brand');
+                    }}
+                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls} ${fieldErrorCls('brand')}`}
                   />
+                  {renderFieldError('brand')}
                 </div>
 
                 <div>
@@ -1090,9 +1251,13 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     required
                     placeholder="Ex: Corolla, Civic, 320i"
                     value={model}
-                    onChange={(e) => setModel(e.target.value)}
-                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
+                    onChange={(e) => {
+                      setModel(e.target.value);
+                      if (e.target.value.trim()) clearFieldError('model');
+                    }}
+                    className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls} ${fieldErrorCls('model')}`}
                   />
+                  {renderFieldError('model')}
                 </div>
 
                 <div>
@@ -1144,10 +1309,15 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     required
                     placeholder="Ex: 85.000,00"
                     value={priceCar}
-                    onChange={setPriceCar}
+                    onChange={(val) => {
+                      setPriceCar(val);
+                      if (val > 0) clearFieldError('priceCar');
+                    }}
+                    className={fieldErrorCls('priceCar')}
                     colorTheme="blue"
                     isDark={isDark}
                   />
+                  {renderFieldError('priceCar')}
                 </div>
               </div>
 
@@ -1169,7 +1339,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           {/* ========================================================================= */}
           {/* CAMPOS ESPECÍFICOS: MODELO PRODUTO */}
           {/* ========================================================================= */}
-          {store.type === 'produto' && (
+          {activeItemType === 'produto' && (
             <div className={`space-y-4 pt-4 border-t ${sectionDividerCls}`}>
               <h4 className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>
                 2. Detalhes do Produto
@@ -1209,15 +1379,20 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                         required
                         placeholder="Digite a nova categoria (ex: Marmitas)"
                         value={categoryProduct}
-                        onChange={(e) => setCategoryProduct(e.target.value)}
+                        onChange={(e) => {
+                          setCategoryProduct(e.target.value);
+                          if (e.target.value.trim()) clearFieldError('categoryProduct');
+                        }}
                         className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border border-blue-500/60 focus:outline-none ${
                           isDark ? 'bg-slate-950 text-slate-200' : 'bg-white text-slate-900'
-                        }`}
+                        } ${fieldErrorCls('categoryProduct')}`}
                       />
+                      {renderFieldError('categoryProduct')}
                       <button
                         type="button"
                         onClick={() => {
                           setIsCustomProductCategory(false);
+                          clearFieldError('categoryProduct');
                           if (!categoryProduct.trim()) setCategoryProduct(existingCategories[0] || 'Geral');
                         }}
                         className={`text-[11px] hover:underline ${isDark ? 'text-blue-400' : 'text-blue-600'}`}
@@ -1234,10 +1409,15 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     required
                     placeholder="Ex: 299,90"
                     value={priceProduct}
-                    onChange={setPriceProduct}
+                    onChange={(val) => {
+                      setPriceProduct(val);
+                      if (val > 0) clearFieldError('priceProduct');
+                    }}
+                    className={fieldErrorCls('priceProduct')}
                     colorTheme="blue"
                     isDark={isDark}
                   />
+                  {renderFieldError('priceProduct')}
                 </div>
 
                 <div>
@@ -1245,10 +1425,15 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                     label="Preço Promocional (R$)"
                     placeholder="Ex: 249,90"
                     value={promotionalPrice}
-                    onChange={setPromotionalPrice}
+                    onChange={(val) => {
+                      setPromotionalPrice(val);
+                      clearFieldError('promotionalPrice');
+                    }}
+                    className={fieldErrorCls('promotionalPrice')}
                     colorTheme="emerald"
                     isDark={isDark}
                   />
+                  {renderFieldError('promotionalPrice')}
                 </div>
               </div>
             </div>
@@ -1257,7 +1442,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
           {/* ========================================================================= */}
           {/* CAMPOS ESPECÍFICOS: MODELO SERVIÇO */}
           {/* ========================================================================= */}
-          {store.type === 'servico' && (
+          {activeItemType === 'servico' && (
             <div className={`space-y-4 pt-4 border-t ${sectionDividerCls}`}>
               <h4 className={`text-xs font-semibold uppercase tracking-wider ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>
                 2. Detalhes do Serviço
@@ -1297,15 +1482,20 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                         required
                         placeholder="Digite a nova categoria (ex: Elétrica)"
                         value={categoryService}
-                        onChange={(e) => setCategoryService(e.target.value)}
+                        onChange={(e) => {
+                          setCategoryService(e.target.value);
+                          if (e.target.value.trim()) clearFieldError('categoryService');
+                        }}
                         className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border border-purple-500/60 focus:outline-none ${
                           isDark ? 'bg-slate-950 text-slate-200' : 'bg-white text-slate-900'
-                        }`}
+                        } ${fieldErrorCls('categoryService')}`}
                       />
+                      {renderFieldError('categoryService')}
                       <button
                         type="button"
                         onClick={() => {
                           setIsCustomServiceCategory(false);
+                          clearFieldError('categoryService');
                           if (!categoryService.trim()) setCategoryService(existingCategories[0] || 'Consultoria');
                         }}
                         className={`text-[11px] hover:underline ${isDark ? 'text-purple-400' : 'text-purple-600'}`}
@@ -1317,10 +1507,17 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
                 </div>
 
                 <div>
-                  <label className={`block text-xs mb-1 ${labelCls}`}>Tipo de Preço</label>
+                  <label htmlFor="service-price-type-select" className={`block text-xs mb-1 ${labelCls}`}>
+                    Tipo de Preço
+                  </label>
                   <select
+                    id="service-price-type-select"
                     value={priceType}
-                    onChange={(e) => setPriceType(e.target.value as any)}
+                    onChange={(e) => {
+                      const nextType = e.target.value as 'fixo' | 'a_partir_de' | 'sob_consulta';
+                      setPriceType(nextType);
+                      if (nextType === 'sob_consulta') clearFieldError('priceService');
+                    }}
                     className={`w-full text-xs sm:text-sm px-3 py-2 rounded-xl border ${fieldBaseCls}`}
                   >
                     <option value="fixo">Preço Fixo</option>
@@ -1331,13 +1528,22 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
 
                 <div>
                   <CurrencyInput
-                    label="Valor do Serviço (R$)"
+                    label={
+                      priceType === 'sob_consulta'
+                        ? 'Valor do Serviço (R$ — opcional em Sob Consulta)'
+                        : 'Valor do Serviço (R$) *'
+                    }
                     placeholder="Ex: 1.500,00"
                     value={priceService}
-                    onChange={setPriceService}
+                    onChange={(val) => {
+                      setPriceService(val);
+                      if (val > 0) clearFieldError('priceService');
+                    }}
+                    className={fieldErrorCls('priceService')}
                     colorTheme="purple"
                     isDark={isDark}
                   />
+                  {renderFieldError('priceService')}
                 </div>
               </div>
 
@@ -1388,7 +1594,7 @@ export const ItemFormModal: React.FC<ItemFormModalProps> = ({
               disabled={isSaving}
               className="flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-semibold shadow-md transition disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <Check className="h-4 w-4" />
+              {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
               <span>
                 {isSaving
                   ? itemToEdit

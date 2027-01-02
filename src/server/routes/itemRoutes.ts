@@ -172,7 +172,7 @@ router.post(
 
         if (existingStoreId) {
           if (!isSuper && existingStoreId !== userStoreId) {
-            throw AppError.forbidden('Acesso negado: este item pertence a outra loja.');
+            throw AppError.forbidden('Você não tem permissão para editar este anúncio.');
           }
           // Nunca permite alterar o storeId de um item existente
           rawItem.storeId = existingStoreId;
@@ -182,10 +182,10 @@ router.post(
       // 2. Se for novo item e o usuário for lojista, valida correspondência exata do storeId
       if (!isSuper) {
         if (!userStoreId) {
-          throw AppError.forbidden('Usuário sem loja vinculada.');
+          throw AppError.forbidden('Sua conta ainda não está vinculada a uma loja.');
         }
         if (rawItem.storeId && rawItem.storeId !== userStoreId) {
-          throw AppError.forbidden('Acesso negado: o storeId informado não corresponde à loja do usuário autenticado.');
+          throw AppError.forbidden('Não foi possível salvar: este anúncio não pertence à sua loja.');
         }
         rawItem.storeId = userStoreId;
       }
@@ -206,18 +206,21 @@ router.post(
           await itemRepository.upsertItem(item);
           pgSaved = true;
         } catch (dbErr: any) {
+          console.error('[ItemRoutes] Falha ao gravar item no PostgreSQL:', dbErr);
           if (dbErr instanceof AppError) throw dbErr;
-          throw new AppError(503, 'DB_UNAVAILABLE', 'Banco de dados PostgreSQL indisponível para gravação de itens.');
+          throw new AppError(503, 'DB_UNAVAILABLE', 'Não foi possível salvar o anúncio agora. Aguarde alguns instantes e tente novamente.');
         }
       } else if (process.env.NODE_ENV === 'production') {
-        throw new AppError(503, 'DB_UNAVAILABLE', 'Banco de dados PostgreSQL indisponível para gravação de itens.');
+        console.error('[ItemRoutes] PostgreSQL indisponível ao criar/editar item.');
+        throw new AppError(503, 'DB_UNAVAILABLE', 'Não foi possível salvar o anúncio agora. Aguarde alguns instantes e tente novamente.');
       }
 
       // Grava espelho em disco e confirma resultado
       const diskResult = diskStorage.saveItemChecked(item);
       if (!diskResult.success) {
         if (!pgSaved) {
-          throw new AppError(500, 'STORAGE_WRITE_FAILED', 'Falha ao gravar o anúncio no armazenamento persistente.');
+          console.error(`[ItemRoutes] Falha ao gravar item '${item.id}' em disco.`);
+          throw new AppError(500, 'STORAGE_WRITE_FAILED', 'Não foi possível salvar o anúncio agora. Tente novamente em instantes.');
         }
         console.error(`[ItemRoutes] ATENÇÃO: item '${item.id}' salvo no PostgreSQL, mas falha ao espelhar em disco.`);
       }
@@ -253,11 +256,11 @@ router.put(
       const existingStoreId = dbItem?.storeId || diskItem?.storeId;
 
       if (!existingStoreId) {
-        throw AppError.notFound('Item não encontrado para atualização.');
+        throw AppError.notFound('Anúncio não encontrado para atualização.');
       }
 
       if (!isSuper && existingStoreId !== userStoreId) {
-        throw AppError.forbidden('Acesso negado: este item pertence a outra loja.');
+        throw AppError.forbidden('Você não tem permissão para editar este anúncio.');
       }
 
       const item: StoreItem = {
@@ -270,16 +273,24 @@ router.put(
       const pgReady = await isPostgresAvailable();
       let pgSaved = false;
       if (pgReady) {
-        await itemRepository.upsertItem(item);
-        pgSaved = true;
+        try {
+          await itemRepository.upsertItem(item);
+          pgSaved = true;
+        } catch (dbErr: any) {
+          console.error('[ItemRoutes] Falha ao atualizar item no PostgreSQL:', dbErr);
+          if (dbErr instanceof AppError) throw dbErr;
+          throw new AppError(503, 'DB_UNAVAILABLE', 'Não foi possível atualizar o anúncio agora. Aguarde alguns instantes e tente novamente.');
+        }
       } else if (process.env.NODE_ENV === 'production') {
-        throw new AppError(503, 'DB_UNAVAILABLE', 'Banco de dados PostgreSQL indisponível para atualização de itens.');
+        console.error('[ItemRoutes] PostgreSQL indisponível ao atualizar item.');
+        throw new AppError(503, 'DB_UNAVAILABLE', 'Não foi possível atualizar o anúncio agora. Aguarde alguns instantes e tente novamente.');
       }
 
       const diskResult = diskStorage.saveItemChecked(item);
       if (!diskResult.success) {
         if (!pgSaved) {
-          throw new AppError(500, 'STORAGE_WRITE_FAILED', 'Falha ao atualizar o anúncio no armazenamento persistente.');
+          console.error(`[ItemRoutes] Falha ao atualizar item '${item.id}' em disco.`);
+          throw new AppError(500, 'STORAGE_WRITE_FAILED', 'Não foi possível atualizar o anúncio agora. Tente novamente em instantes.');
         }
         console.error(`[ItemRoutes] ATENÇÃO: item '${item.id}' atualizado no PostgreSQL, mas falha ao espelhar em disco.`);
       }
@@ -335,18 +346,19 @@ router.delete(
       const targetType = (dbItem?.itemType || diskItem?.itemType || 'produto') as SupportedItemType;
 
       if (!targetStoreId) {
-        throw AppError.notFound('Item não encontrado.');
+        throw AppError.notFound('Anúncio não encontrado.');
       }
 
       if (req.user?.role !== 'superadmin' && req.user?.storeId !== targetStoreId) {
-        throw AppError.forbidden('Acesso negado: este item pertence a outra loja.');
+        throw AppError.forbidden('Você não tem permissão para excluir este anúncio.');
       }
 
       const pgReady = await isPostgresAvailable();
       if (pgReady) {
         await itemRepository.deleteItem(id, targetType);
       } else if (process.env.NODE_ENV === 'production') {
-        throw new AppError(503, 'DB_UNAVAILABLE', 'Banco de dados PostgreSQL indisponível para exclusão de itens.');
+        console.error('[ItemRoutes] PostgreSQL indisponível ao excluir item.');
+        throw new AppError(503, 'DB_UNAVAILABLE', 'Não foi possível excluir o anúncio agora. Aguarde alguns instantes e tente novamente.');
       }
 
       diskStorage.deleteItem(id);

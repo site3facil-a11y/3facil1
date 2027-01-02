@@ -102,16 +102,24 @@ export function parseAppUrl(
 }
 
 export function normalizeClientStoreType(rawType?: string | null): StoreType {
-  const val = (rawType || '').toLowerCase().trim();
+  const val = (rawType || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
   const map: Record<string, StoreType> = {
     veiculo: 'veiculo',
     veiculos: 'veiculo',
+    auto: 'veiculo',
+    autos: 'veiculo',
     imovel: 'imovel',
     imoveis: 'imovel',
     produto: 'produto',
     produtos: 'produto',
     servico: 'servico',
     servicos: 'servico',
+    service: 'servico',
+    services: 'servico',
   };
   return map[val] || 'produto';
 }

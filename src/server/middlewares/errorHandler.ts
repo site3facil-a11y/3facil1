@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import multer from 'multer';
 import { ZodError } from 'zod';
 import { AppError } from '../errors/AppError.js';
+import { translateZodIssueToPtBr } from '../../utils/friendlyErrors.js';
 
 export const errorHandler = (
   err: any,
@@ -11,14 +12,24 @@ export const errorHandler = (
 ): void => {
   // 1. Zod Validation Error
   if (err instanceof ZodError) {
+    console.warn(`[Validation Error] ${req.method} ${req.path}:`, err.issues);
+    const details = err.issues.map((i) => ({
+      field: i.path.join('.'),
+      message: translateZodIssueToPtBr({
+        path: i.path,
+        code: i.code,
+        message: i.message
+      })
+    }));
+    const uniqueMessages = Array.from(new Set(details.map((d) => d.message).filter(Boolean)));
     res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: 'Os dados fornecidos contêm erros de validação.',
-        details: err.issues.map(i => ({
-          field: i.path.join('.'),
-          message: i.message
-        }))
+        message:
+          uniqueMessages.length > 0
+            ? uniqueMessages.join(' ')
+            : 'Confira os campos destacados e tente novamente.',
+        details
       }
     });
     return;
@@ -26,13 +37,14 @@ export const errorHandler = (
 
   // 2. Multer Upload Errors (LIMIT_FILE_SIZE -> 413, outros -> 400)
   if (err instanceof multer.MulterError || err?.name === 'MulterError') {
+    console.warn(`[Upload Error] ${req.method} ${req.path}:`, err?.code, err?.message);
     const isSizeLimit = err.code === 'LIMIT_FILE_SIZE';
     res.status(isSizeLimit ? 413 : 400).json({
       error: {
         code: err.code || 'UPLOAD_ERROR',
         message: isSizeLimit
-          ? 'O arquivo excede o limite máximo permitido de 5MB.'
-          : (err.message || 'Erro durante o envio do arquivo.')
+          ? 'O arquivo enviado ultrapassa o limite de 5MB. Escolha uma imagem menor.'
+          : 'Não foi possível enviar o arquivo. Tente novamente com uma imagem JPG, PNG ou WebP.'
       }
     });
     return;
@@ -50,38 +62,38 @@ export const errorHandler = (
     return;
   }
 
-  // 4. PostgreSQL Known Errors
+  // 4. PostgreSQL Known Errors (detalhe técnico fica somente no log do servidor)
   if (err?.code === '23505') {
-    // Unique violation
+    console.warn(`[DB Duplicate] ${req.method} ${req.path}:`, err?.constraint, err?.detail);
     res.status(409).json({
       error: {
         code: 'DUPLICATE_ENTRY',
-        message: 'Já existe um registro com os identificadores fornecidos (e-mail, slug ou chave única duplicada).'
+        message: 'Já existe um cadastro com essas informações. Verifique os dados e tente novamente.'
       }
     });
     return;
   }
 
   if (err?.code === '23503') {
-    // Foreign key violation (ex: loja_id ou item_id inexistente)
+    console.warn(`[DB FK] ${req.method} ${req.path}:`, err?.constraint, err?.detail);
     const isLojaFk = err?.detail?.includes('loja_id') || err?.constraint?.includes('loja_id');
     res.status(404).json({
       error: {
         code: 'RESOURCE_NOT_FOUND',
         message: isLojaFk
-          ? 'A loja destinatária ou recurso associado não foi encontrado.'
-          : 'O recurso referenciado não existe no sistema.'
+          ? 'Não foi possível encontrar a loja selecionada. Atualize a página e tente novamente.'
+          : 'Não foi possível encontrar o registro relacionado.'
       }
     });
     return;
   }
 
   if (err?.code === '23502') {
-    // Not null violation
+    console.error(`[DB Not-Null] ${req.method} ${req.path}:`, err?.column, err?.table);
     res.status(400).json({
       error: {
         code: 'VALIDATION_ERROR',
-        message: 'Campo obrigatório não fornecido no banco de dados.'
+        message: 'Faltou preencher um campo obrigatório. Revise o formulário e tente novamente.'
       }
     });
     return;
@@ -94,10 +106,11 @@ export const errorHandler = (
     err?.message?.includes('PostgreSQL indisponível') ||
     err?.message?.includes('Connection terminated')
   ) {
+    console.error(`[DB Unavailable] ${req.method} ${req.path}:`, err?.code || err?.message);
     res.status(503).json({
       error: {
         code: 'DB_UNAVAILABLE',
-        message: 'O serviço de banco de dados está temporariamente inacessível. Tente novamente em instantes.'
+        message: 'O servidor está temporariamente indisponível. Aguarde alguns instantes e tente novamente.'
       }
     });
     return;
@@ -108,7 +121,7 @@ export const errorHandler = (
   res.status(500).json({
     error: {
       code: 'INTERNAL_SERVER_ERROR',
-      message: 'Ocorreu um erro interno no servidor.'
+      message: 'Não foi possível concluir a ação no servidor agora. Tente novamente em instantes.'
     }
   });
 };

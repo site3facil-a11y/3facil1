@@ -8,6 +8,7 @@ import {
   MessageChannel
 } from '../types/store';
 import { apiFetch, setAuthToken, removeAuthToken, getAuthToken } from './api';
+import { sanitizeUserErrorMessage } from '../utils/friendlyErrors';
 
 export interface BootstrapResponse {
   stores: StoreProfile[];
@@ -604,17 +605,24 @@ export const apiService = {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.success) {
-        const details = Array.isArray(data?.error?.details)
-          ? data.error.details.map((d: any) => d?.message).filter(Boolean).join(' ')
-          : '';
-        const baseError =
+        const rawMessage =
           (typeof data?.error === 'object' ? data?.error?.message : data?.error) ||
-          data?.message ||
-          `Não foi possível salvar o anúncio (HTTP ${res.status}).`;
+          data?.message;
+        const details = Array.isArray(data?.error?.details) ? data.error.details : undefined;
+        console.warn('[API Service] Falha ao salvar anúncio:', {
+          status: res.status,
+          code: data?.error?.code,
+          rawMessage,
+          details
+        });
         return {
           success: false,
           status: res.status,
-          error: details ? `${baseError} ${details}` : baseError
+          error: sanitizeUserErrorMessage(rawMessage, {
+            status: res.status,
+            context: 'save_item',
+            details
+          })
         };
       }
       return {
@@ -628,7 +636,10 @@ export const apiService = {
       return {
         success: false,
         status: 0,
-        error: err?.message || 'Erro de conexão ao salvar o anúncio. Tente novamente.'
+        error: sanitizeUserErrorMessage(err?.message, {
+          status: 0,
+          context: 'save_item'
+        })
       };
     }
   },
@@ -646,11 +657,22 @@ export const apiService = {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data?.success === false) {
-        const msg =
+        const rawMessage =
           (typeof data?.error === 'object' ? data?.error?.message : data?.error) ||
-          data?.message ||
-          `Não foi possível excluir o anúncio (HTTP ${res.status}).`;
-        return { success: false, status: res.status, error: msg };
+          data?.message;
+        console.warn('[API Service] Falha ao excluir anúncio:', {
+          status: res.status,
+          code: data?.error?.code,
+          rawMessage
+        });
+        return {
+          success: false,
+          status: res.status,
+          error: sanitizeUserErrorMessage(rawMessage, {
+            status: res.status,
+            context: 'delete_item'
+          })
+        };
       }
       return { success: true, status: res.status };
     } catch (err: any) {
@@ -658,7 +680,10 @@ export const apiService = {
       return {
         success: false,
         status: 0,
-        error: err?.message || 'Erro de conexão ao excluir o anúncio.'
+        error: sanitizeUserErrorMessage(err?.message, {
+          status: 0,
+          context: 'delete_item'
+        })
       };
     }
   },
