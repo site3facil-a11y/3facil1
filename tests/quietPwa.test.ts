@@ -110,10 +110,9 @@ describe('PWA quieto da 3facil para iPhone', () => {
     expect(parsed.requestedSlug).toBe('');
   });
 
-  it('não existe nenhum aviso, popup, banner, botão ou passo a passo de instalação de PWA nem promessa de iPhone na loja da Apple', () => {
+  it('não existe nenhum aviso, popup, banner ou convite automático de instalação de PWA nem promessa de iPhone na loja da Apple (exceto a linha discreta aprovada na faixa do app)', () => {
     const forbiddenPatterns = [
       /beforeinstallprompt/i,
-      /adicionar à tela de início/i,
       /instalar o pwa/i,
       /instalar pwa/i,
       /instale o pwa/i,
@@ -122,6 +121,9 @@ describe('PWA quieto da 3facil para iPhone', () => {
       /App Store/i,
       /loja da Apple/i,
     ];
+    const approvedTipLine =
+      'iPhone: no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.';
+    const landingPagePath = path.join(ROOT, 'src', 'components', 'landing', 'LandingPageView.tsx');
 
     const filesToScan = [
       path.join(ROOT, 'index.html'),
@@ -132,6 +134,17 @@ describe('PWA quieto da 3facil para iPhone', () => {
       const content = fs.readFileSync(filePath, 'utf-8');
       for (const pattern of forbiddenPatterns) {
         expect(pattern.test(content), `Padrão proibido ${pattern} encontrado em ${filePath}`).toBe(false);
+      }
+
+      if (path.resolve(filePath) === path.resolve(landingPagePath)) {
+        const matches = content.match(/adicionar à tela de início/gi) || [];
+        expect(matches).toHaveLength(1);
+        expect(content).toContain(approvedTipLine);
+      } else {
+        expect(
+          /adicionar à tela de início/i.test(content),
+          `Texto "adicionar à tela de início" encontrado fora da faixa aprovada em ${filePath}`
+        ).toBe(false);
       }
     }
 

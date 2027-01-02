@@ -10,6 +10,7 @@ import {
   MessageCircle, 
   Mail, 
   Smartphone, 
+  Monitor,
   ShieldCheck, 
   QrCode, 
   ExternalLink,
@@ -376,14 +377,14 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </div>
       </section>
 
-      {/* 2.5. FAIXA DISCRETA: APLICATIVO ANDROID DO LOJISTA */}
+      {/* 2.5. FAIXA DISCRETA: APLICATIVO DO LOJISTA (ANDROID, WINDOWS E IPHONE PWA) */}
       <section
         data-testid="merchant-app-band"
         aria-labelledby="merchant-app-band-title"
         className="max-w-7xl mx-auto px-4 sm:px-6"
       >
         <div
-          className={`rounded-3xl border p-6 sm:p-7 flex flex-col md:flex-row md:items-center md:justify-between gap-5 transition-colors ${
+          className={`rounded-3xl border p-6 sm:p-7 flex flex-col gap-5 transition-colors ${
             isDark
               ? 'bg-slate-900/90 border-slate-800'
               : 'bg-white border-slate-200 shadow-sm'
@@ -428,16 +429,47 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             </div>
           </div>
 
-          <a
-            href="https://site3facil-a11y.github.io/3facil-download/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full md:w-auto shrink-0 min-h-[48px] py-3.5 px-6 rounded-2xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2 text-center"
-          >
-            <Smartphone className="h-4 w-4 shrink-0" />
-            <span>Baixar aplicativo Android</span>
-            <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-85" />
-          </a>
+          <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
+              <a
+                href="https://site3facil-a11y.github.io/3facil-download/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto shrink-0 min-h-[48px] py-3.5 px-5 rounded-2xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2 text-center"
+              >
+                <Smartphone className="h-4 w-4 shrink-0" />
+                <span>Baixar aplicativo Android</span>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-85" />
+              </a>
+
+              <a
+                href="https://apps.microsoft.com/detail/9pg05hwjhngg"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto shrink-0 min-h-[48px] py-3.5 px-5 rounded-2xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2 text-center"
+              >
+                <Monitor className="h-4 w-4 shrink-0" />
+                <span>Baixar aplicativo Windows</span>
+                <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-85" />
+              </a>
+
+              <a
+                href="/painel"
+                className="w-full sm:w-auto shrink-0 min-h-[48px] py-3.5 px-5 rounded-2xl bg-blue-600 hover:bg-blue-500 active:scale-95 text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2 text-center"
+              >
+                <Smartphone className="h-4 w-4 shrink-0" />
+                <span>Usar no iPhone (PWA)</span>
+              </a>
+            </div>
+
+            <p
+              className={`text-xs leading-snug ${
+                isDark ? 'text-slate-400' : 'text-slate-500'
+              }`}
+            >
+              iPhone: no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.
+            </p>
+          </div>
         </div>
       </section>
 

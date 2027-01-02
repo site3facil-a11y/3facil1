@@ -141,25 +141,51 @@ describe('Faixa do Aplicativo Android do Lojista na LandingPageView', () => {
       )
     ).toBeTruthy();
 
-    // Botão de download
-    const downloadLink = screen.getByRole('link', { name: /Baixar aplicativo Android/i });
-    expect(downloadLink.getAttribute('href')).toBe('https://site3facil-a11y.github.io/3facil-download/');
-    expect(downloadLink.getAttribute('target')).toBe('_blank');
-    expect(downloadLink.getAttribute('rel')).toContain('noopener');
+    // Botões de download e uso (Android, Windows e iPhone PWA)
+    const androidLink = screen.getByRole('link', { name: /Baixar aplicativo Android/i });
+    expect(androidLink.getAttribute('href')).toBe('https://site3facil-a11y.github.io/3facil-download/');
+    expect(androidLink.getAttribute('target')).toBe('_blank');
+    expect(androidLink.getAttribute('rel')).toContain('noopener');
+    expect(androidLink.getAttribute('rel')).toContain('noreferrer');
 
-    // Não é flutuante
+    const windowsLink = screen.getByRole('link', { name: /Baixar aplicativo Windows/i });
+    expect(windowsLink.getAttribute('href')).toBe('https://apps.microsoft.com/detail/9pg05hwjhngg');
+    expect(windowsLink.getAttribute('target')).toBe('_blank');
+    expect(windowsLink.getAttribute('rel')).toContain('noopener');
+    expect(windowsLink.getAttribute('rel')).toContain('noreferrer');
+
+    const iphoneLink = screen.getByRole('link', { name: /Usar no iPhone \(PWA\)/i });
+    expect(iphoneLink.getAttribute('href')).toBe('/painel');
+    expect(iphoneLink.getAttribute('target')).toBeNull();
+
+    // Linha discreta de dica para iPhone, logo abaixo da fileira de botões, dentro da mesma faixa
+    const tipText = screen.getByText(
+      'iPhone: no Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.'
+    );
+    expect(band.contains(tipText)).toBe(true);
+    expect(androidLink.compareDocumentPosition(windowsLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(windowsLink.compareDocumentPosition(iphoneLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(iphoneLink.compareDocumentPosition(tipText) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Não é flutuante nem popup
     expect(band.className).not.toContain('fixed');
     expect(band.className).not.toContain('sticky');
-    expect(downloadLink.className).not.toContain('fixed');
-    expect(downloadLink.className).not.toContain('sticky');
+    for (const link of [androidLink, windowsLink, iphoneLink]) {
+      expect(link.className).not.toContain('fixed');
+      expect(link.className).not.toContain('sticky');
+      expect(link.className).toContain('w-full');
+      expect(link.className).toContain('sm:w-auto');
+      expect(link.className).toContain('min-h-[48px]');
+    }
+    expect(screen.queryByRole('dialog')).toBeNull();
 
-    // Responsivo para celular (empilha verticalmente e botão largo/tocável)
+    // Responsivo para celular e desktop (fileira com quebra limpa sem estourar largura)
     const card = band.firstElementChild!;
     expect(card.className).toContain('flex-col');
-    expect(card.className).toContain('md:flex-row');
-    expect(downloadLink.className).toContain('w-full');
-    expect(downloadLink.className).toContain('md:w-auto');
-    expect(downloadLink.className).toContain('min-h-[48px]');
+    const buttonRow = androidLink.parentElement!;
+    expect(buttonRow.className).toContain('flex-col');
+    expect(buttonRow.className).toContain('sm:flex-row');
+    expect(buttonRow.className).toContain('sm:flex-wrap');
   });
 
   it('mantém degustação de 3 meses grátis, login e vitrines de demonstração funcionando', () => {
